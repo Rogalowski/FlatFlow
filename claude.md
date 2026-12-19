@@ -1,12 +1,13 @@
-# CLAUDE.md — Lokato
+# CLAUDE.md — FlatFlow
 
 ## 1. Przegląd projektu
 
-**Lokato** to dwujęzyczna (PL/EN) aplikacja webowa do zarządzania mediami, najmem, wspólnymi zakupami domowymi, kalendarzem sprzątania i serwisem w jednym lub wielu mieszkaniach.
+**FlatFlow** to dwujęzyczna (PL/EN) aplikacja webowa do zarządzania mediami, najmem, wspólnymi zakupami domowymi, kalendarzem sprzątania i serwisem w jednym lub wielu mieszkaniach.
 
 * **Źródła prawdy w repozytorium:**
-  * `Lokato_Specyfikacja_Final.docx` (v3.1) — pełna specyfikacja modeli, API, UI, powiadomień i testów.
+  * `FlatFlow_Specyfikacja_Final.docx` (v3.1) — pełna specyfikacja modeli, API, UI, powiadomień i testów.
   * `NaKrzywka_Wydatki_Sprzątanko (1).xlsx` — arkusz źródłowy do seedu za 2026 r. (Styczeń–Listopad, **bez Grudnia**).
+  * `DEPLOYMENT_OUTLINE.md` — wstępny zarys deploymentu oraz skryptów utrzymaniowych i aktualizacji paczek (wzorowany na projekcie Imponderium).
 * **Model wdrożenia:** Multi-tenant od dnia 1 (wszystkie zasoby izolowane po `Apartment`). Start w trybie prywatnym (`ALLOW_PUBLIC_SIGNUP=False` w `.env`).
 
 ---
