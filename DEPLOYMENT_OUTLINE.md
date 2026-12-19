@@ -1,6 +1,6 @@
 # FlatFlow — Wstępny zarys deploymentu i skryptów utrzymaniowych
 
-> **Status:** Wstępny zarys koncepcyjny (przed implementacją kodu i skryptów).  
+> **Status:** Wstępny zarys koncepcyjny — lustrzanka skryptów (`deploy.sh`, `scripts/*`, `backend/scripts/*`, `.gitattributes`, `.gitignore`, `.pre-commit-config.yaml`) została przeniesiona do repozytorium; kod aplikacji, zależności, `.env*` oraz docelowy serwer i porty czekają na kolejne etapy.  
 > **Punkt odniesienia:** Architektura i skrypty z projektu **Imponderium**, zaadaptowane pod potrzeby **FlatFlow** (Django 5 + Django Ninja + PostgreSQL + Vue 3 / Vite).
 
 ---
