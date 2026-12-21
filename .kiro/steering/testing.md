@@ -75,7 +75,7 @@ Pod pytest (`PYTEST_VERSION` w środowisku) `config/settings.py` nadpisuje zmien
 | Test | Etap | Plik |
 |---|---|---|
 | 5 — podmiana lokatora + `access_revoked` | 1 | `apps/apartments/tests/test_handover.py` |
-| 1 — regresja 2026 (11 mies., ≤ 0,02 zł) | 2 | `apps/utilities/tests/test_seed_2026.py` (potrzebuje arkusza `NaKrzywka*.xlsx` w korzeniu repo) |
+| 1 — regresja 2026 (11 mies., ≤ 0,02 zł) | 2 | `apps/utilities/tests/test_seed_2026.py` |
 | 2 — wyprowadzka + najem, 6 — wpłaty częściowe + `due_date` | 2 | `apps/utilities/tests/test_billing.py` |
 | 3 — wakat, 4 — opt-out Internetu | 2 | `apps/utilities/tests/test_calculator.py` |
 | 7 — kolejka zakupów (wyrównanie + przeniesienie roku) | 3 | `apps/expenses/tests/test_expenses.py` |

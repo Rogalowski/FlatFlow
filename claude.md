@@ -58,7 +58,7 @@ mypy .
 pytest
 
 # Seed 2026 (musi być idempotentny)
-python manage.py seed_2026 --file "../NaKrzywka_Wydatki_Sprzątanko (1).xlsx"
+python manage.py seed_2026 --owner-email ty@example.com
 
 # Frontend
 cd frontend

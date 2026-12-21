@@ -3,10 +3,9 @@
 from collections.abc import Callable
 from decimal import Decimal as D
 from io import StringIO
-from pathlib import Path
 
 import pytest
-from django.core.management import call_command
+from django.core.management import CommandError, call_command
 from django.test import Client
 
 from apps.accounts.models import User
@@ -18,7 +17,6 @@ from apps.notifications.models import Notification
 from apps.utilities.models import BillingPeriod, MeterReading, SharePayment, UtilityEntry
 from apps.utilities.services.billing import entry_warnings, period_total
 
-SHEETS = sorted(Path(__file__).resolve().parents[4].glob("NaKrzywka*.xlsx"))
 OWNER = "jacek@example.com"
 # Spec section 9: month -> utilities total, rooms 1-3 (who and how much)
 REFERENCE = {
@@ -39,11 +37,9 @@ TOLERANCE = D("0.02")
 
 @pytest.fixture
 def seed(db: None) -> Callable[[], str]:
-    assert SHEETS, "NaKrzywka*.xlsx not found in the repository root"
-
     def run() -> str:
         out = StringIO()
-        call_command("seed_2026", file=SHEETS[0], owner_email=OWNER, stdout=out)
+        call_command("seed_2026", owner_email=OWNER, stdout=out)
         return out.getvalue()
 
     return run
@@ -163,3 +159,12 @@ def test_seed_fills_missing_sections_of_an_existing_apartment(seed: Callable[[],
     assert "4 purchases" in out and "4 maintenance items" in out and "periods" not in out
     assert BillingPeriod.objects.count() == 11
     assert Notification.objects.count() == 0  # the history is imported silently
+
+
+def test_seed_without_owner_email_uses_sole_superuser(db: None) -> None:
+    with pytest.raises(CommandError, match="--owner-email"):
+        call_command("seed_2026")
+    User.objects.create_superuser(OWNER, display_name="Jacek")
+    out = StringIO()
+    call_command("seed_2026", stdout=out)
+    assert f"for {OWNER}:" in out.getvalue()

@@ -1,10 +1,11 @@
-"""``manage.py seed_2026 --file <xlsx>``: the apartment "Na Krzywka" with January-November 2026.
+"""``manage.py seed_2026 [--owner-email <email>] [--file <xlsx>]``: the apartment "Na Krzywka"
+with January-November 2026.
 
 Idempotent per section: utilities (stage 2), purchases, cleaning and maintenance (stage 3) are
 each added only when the apartment has none of them yet, every run in one transaction. People,
-rooms, tariffs and maintenance come from the spec (section 9 and the 2026 tariff table); meter
-readings, purchases and the cleaning weeks from the sheet "2026" (water: one addend per meter,
-``=461+268.5``). Each sheet month (read on the 2nd of the next month) becomes a calendar-month
+rooms, tariffs, maintenance, January-November meter readings, purchases and cleaning weeks live in
+Python (extracted from the 2026 sheet without personal e-mails); ``--file`` remains as an optional
+spreadsheet override. Each sheet month (read on the 2nd of the next month) becomes a calendar-month
 period (design M1).
 """
 
@@ -167,6 +168,164 @@ MAINTENANCE: list[tuple[str, date, int | None, str]] = [
     ("Czujniki czadu i gazu", date(2025, 12, 17), None, ""),
 ]
 
+# Built-in 2026 dataset (months 1-11, purchases, cleaning weeks) without personal e-mails:
+# (month, reading_date, note, gas_before/after, electricity_before/after, water_meters_before/after)
+_BUILTIN_MONTHS: list[
+    tuple[
+        int,
+        date,
+        str,
+        tuple[str, str],
+        tuple[str, str],
+        list[tuple[str, str]],
+    ]
+] = [
+    (
+        1,
+        date(2026, 2, 2),
+        "",
+        ("2920.000", "3096.000"),
+        ("6260.000", "6408.000"),
+        [("461", "464"), ("268.5", "271.3")],
+    ),
+    (
+        2,
+        date(2026, 3, 2),
+        "",
+        ("3096.000", "3233.000"),
+        ("6408.000", "6543.900"),
+        [("464", "466.7"), ("271.3", "273.6")],
+    ),
+    (
+        3,
+        date(2026, 3, 27),
+        "liczniki spisane 27.03.2026",
+        ("3233.000", "3268.000"),
+        ("6543.900", "6645.000"),
+        [("466.7", "468.5"), ("273.6", "275.4")],
+    ),
+    (
+        4,
+        date(2026, 5, 2),
+        "liczniki od wprowadzki Kamila 10.04.2026",
+        ("3289.900", "3300.800"),
+        ("6713.500", "6810.700"),
+        [("469.4", "471.7"), ("276.4", "278.5")],
+    ),
+    (
+        5,
+        date(2026, 6, 2),
+        "",
+        ("3300.800", "3313.100"),
+        ("6810.700", "6947.900"),
+        [("471.7", "475"), ("278.5", "281.9")],
+    ),
+    (
+        6,
+        date(2026, 7, 2),
+        "",
+        ("3313.100", "3323.900"),
+        ("6947.900", "7090.000"),
+        [("475", "478.2"), ("281.9", "285.45")],
+    ),
+    (
+        7,
+        date(2026, 8, 2),
+        "",
+        ("3323.900", "3336.500"),
+        ("7090.000", "7220.600"),
+        [("478.2", "481.8"), ("285.45", "289.6")],
+    ),
+    (
+        8,
+        date(2026, 9, 2),
+        "",
+        ("3336.500", "3343.600"),
+        ("7220.600", "7357.600"),
+        [("481.8", "484.6"), ("289.6", "294.1")],
+    ),
+    (
+        9,
+        date(2026, 10, 2),
+        "",
+        ("3343.600", "3353.700"),
+        ("7357.600", "7482.400"),
+        [("484.6", "487.6"), ("294.1", "297.3")],
+    ),
+    (
+        10,
+        date(2026, 11, 2),
+        "",
+        ("3353.700", "3406.100"),
+        ("7482.400", "7644.000"),
+        [("487.6", "492"), ("297.3", "301")],
+    ),
+    (
+        11,
+        date(2026, 12, 2),
+        "",
+        ("3406.100", "3518.900"),
+        ("7644.000", "7809.000"),
+        [("492", "496.4"), ("301", "304.9")],
+    ),
+]
+_BUILTIN_PURCHASES: list[tuple[date, str, str, str]] = [
+    (date(2026, 1, 7), "Jacek", "31.00", "Reczniki papierowe x6"),
+    (date(2026, 1, 22), "Jacek", "16.00", "2x pronto do podlóg"),
+    (date(2026, 2, 2), "Jacek", "9.00", "Odświeżacz powietrza"),
+    (date(2026, 3, 9), "Jacek", "50.00", "6x8szt"),
+]
+_BUILTIN_WEEKS: list[tuple[date, str]] = [
+    (date(2025, 12, 29), "NIKT"),
+    (date(2026, 1, 5), "Jacek"),
+    (date(2026, 1, 12), "Krzysiek"),
+    (date(2026, 1, 19), "Krzysiek"),
+    (date(2026, 1, 26), "Mikołaj"),
+    (date(2026, 2, 2), "Mikołaj"),
+    (date(2026, 2, 9), "Jacek"),
+    (date(2026, 2, 16), "Jacek"),
+    (date(2026, 2, 23), "Krzysiek"),
+    (date(2026, 3, 2), "Krzysiek"),
+    (date(2026, 3, 9), "Mikołaj"),
+    (date(2026, 3, 16), "Mikołaj"),
+    (date(2026, 3, 23), "Jacek"),
+    (date(2026, 3, 30), "Jacek"),
+    (date(2026, 4, 6), "Mikołaj"),
+    (date(2026, 4, 13), "Mikołaj"),
+    (date(2026, 4, 20), "Jacek"),
+    (date(2026, 4, 27), "Jacek"),
+    (date(2026, 5, 4), "Mikołaj"),
+    (date(2026, 5, 11), "Mikołaj"),
+    (date(2026, 5, 18), "Kamil"),
+    (date(2026, 5, 25), "Kamil"),
+    (date(2026, 6, 1), "Jacek"),
+    (date(2026, 6, 8), "Jacek"),
+    (date(2026, 6, 15), "Mikołaj"),
+    (date(2026, 6, 22), "Mikołaj"),
+    (date(2026, 6, 29), "Kamil"),
+    (date(2026, 7, 6), "Kamil"),
+    (date(2026, 7, 13), "Mikołaj"),
+    (date(2026, 7, 20), "Mikołaj"),
+    (date(2026, 7, 27), "Kamil"),
+    (date(2026, 8, 3), "Kamil"),
+    (date(2026, 8, 10), "Janek"),
+    (date(2026, 8, 17), "Jacek"),
+    (date(2026, 8, 24), "Janek"),
+    (date(2026, 8, 31), "Jacek"),
+    (date(2026, 9, 7), "Jacek"),
+    (date(2026, 9, 14), "Kamil"),
+    (date(2026, 9, 21), "Kamil"),
+    (date(2026, 9, 28), "Jacek"),
+    (date(2026, 10, 5), "Jacek"),
+    (date(2026, 10, 12), "Kamil"),
+    (date(2026, 10, 19), "NIKT"),
+    (date(2026, 10, 26), "Kamil"),
+    (date(2026, 11, 2), "Jacek"),
+    (date(2026, 11, 9), "Jacek"),
+    (date(2026, 11, 16), "Kamil"),
+    (date(2026, 11, 23), "Kamil"),
+]
+
 
 @dataclass
 class Sheet:
@@ -273,21 +432,71 @@ def _weeks(rows: list[tuple[Any, ...]]) -> list[tuple[date, str]]:
     return sorted(weeks.items())
 
 
+def builtin_sheet() -> Sheet:
+    """Built-in January-November 2026 data (same numbers as the spreadsheet, without e-mails)."""
+
+    def pairs(items: list[tuple[str, str]]) -> list[tuple[Decimal, Decimal]]:
+        return [(Decimal(b), Decimal(a)) for b, a in items]
+
+    months = [
+        Month(
+            month=month,
+            reading_date=reading_date,
+            note=note,
+            readings={
+                Code.GAS: pairs([gas]),
+                Code.ELECTRICITY: pairs([electricity]),
+                Code.WATER: pairs(water),
+            },
+        )
+        for month, reading_date, note, gas, electricity, water in _BUILTIN_MONTHS
+    ]
+    purchases = [(day, who, Decimal(amount), what) for day, who, amount, what in _BUILTIN_PURCHASES]
+    return Sheet(owner_email="", months=months, purchases=purchases, weeks=list(_BUILTIN_WEEKS))
+
+
+def _resolve_owner_email(sheet_email: str, option: str | None) -> str:
+    if option:
+        email = option.strip().lower()
+    elif sheet_email:
+        email = sheet_email.strip().lower()
+    else:
+        superusers = list(
+            User.objects.filter(is_superuser=True)
+            .order_by("pk")
+            .values_list("email", flat=True)[:2]
+        )
+        if len(superusers) != 1:
+            raise CommandError("Pass --owner-email <email>")
+        email = superusers[0]
+    if "@" not in email:
+        raise CommandError("Invalid or missing owner e-mail: pass --owner-email")
+    return email
+
+
 class Command(BaseCommand):
-    help = "Seed the apartment 'Na Krzywka' with January-November 2026 from the spreadsheet."
+    help = "Seed the apartment 'Na Krzywka' with January-November 2026."
 
     def add_arguments(self, parser: CommandParser) -> None:
-        parser.add_argument("--file", required=True, type=Path)
-        parser.add_argument("--owner-email", help="default: the e-mail in cell B4 of the sheet")
+        parser.add_argument(
+            "--file",
+            type=Path,
+            help="optional .xlsx override (defaults to the built-in 2026 dataset)",
+        )
+        parser.add_argument(
+            "--owner-email",
+            help="owner e-mail (defaults to cell B4 with --file, or the sole superuser)",
+        )
 
     def handle(self, *args: Any, **options: Any) -> None:
-        path: Path = options["file"]
-        if not path.is_file():
-            raise CommandError(f"No such file: {path}")
-        sheet = read_sheet(path)
-        email = (options["owner_email"] or sheet.owner_email).strip().lower()
-        if "@" not in email:
-            raise CommandError("No owner e-mail in cell B4: pass --owner-email")
+        path: Path | None = options["file"]
+        if path is not None:
+            if not path.is_file():
+                raise CommandError(f"No such file: {path}")
+            sheet = read_sheet(path)
+        else:
+            sheet = builtin_sheet()
+        email = _resolve_owner_email(sheet.owner_email, options["owner_email"])
         owner = User.objects.filter(email=email).first()
         apartment = Apartment.objects.filter(owner=owner, name=APARTMENT).first() if owner else None
         added = []

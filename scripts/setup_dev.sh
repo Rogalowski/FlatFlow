@@ -1045,13 +1045,24 @@ info "manage.py migrate…"
 "$PY" manage.py migrate --noinput >/dev/null || die "Migracje nie powiodły się."
 # seed_2026 jest idempotentny (powtórzenie nie dubluje danych ani nie czyści bazy).
 if "$PY" manage.py help seed_2026 >/dev/null 2>&1; then
-  SEED_FILE="$REPO_DIR/NaKrzywka_Wydatki_Sprzątanko.xlsx"
-  [ -f "$SEED_FILE" ] || SEED_FILE="$REPO_DIR/NaKrzywka_Wydatki_Sprzątanko (1).xlsx"
-  if [ -f "$SEED_FILE" ]; then
+  SEED_OWNER="${SEED_OWNER_EMAIL:-}"
+  if [ -n "$SEED_OWNER" ]; then
     info "manage.py seed_2026…"
-    "$PY" manage.py seed_2026 --file "$SEED_FILE" >/dev/null || die "Seed (seed_2026) nie powiódł się."
+    "$PY" manage.py seed_2026 --owner-email "$SEED_OWNER" >/dev/null || die "Seed (seed_2026) nie powiódł się."
+  elif SEED_ERR="$("$PY" manage.py seed_2026 2>&1 >/dev/null)"; then
+    :
+  elif printf '%s' "$SEED_ERR" | grep -q -- '--owner-email'; then
+    SEED_FILE="$REPO_DIR/NaKrzywka_Wydatki_Sprzątanko.xlsx"
+    [ -f "$SEED_FILE" ] || SEED_FILE="$REPO_DIR/NaKrzywka_Wydatki_Sprzątanko (1).xlsx"
+    if [ -f "$SEED_FILE" ]; then
+      info "manage.py seed_2026…"
+      "$PY" manage.py seed_2026 --file "$SEED_FILE" >/dev/null || die "Seed (seed_2026) nie powiódł się."
+    else
+      warn "Pominięto seed_2026: utwórz superusera (createsuperuser) albo podaj SEED_OWNER_EMAIL=..."
+    fi
   else
-    warn "Pominięto seed_2026: brak arkusza NaKrzywka_Wydatki_Sprzątanko.xlsx w katalogu repo."
+    printf '%s\n' "$SEED_ERR" >&2
+    die "Seed (seed_2026) nie powiódł się."
   fi
 fi
 ok "Migracje + seed"

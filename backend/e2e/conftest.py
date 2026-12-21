@@ -1,6 +1,5 @@
 import re
 from collections.abc import Iterator
-from pathlib import Path
 
 import pytest
 from django.core.management import call_command
@@ -10,7 +9,6 @@ from pytest_django.live_server_helper import LiveServer
 
 from apps.apartments.models import Apartment
 
-SHEETS = sorted(Path(__file__).resolve().parents[2].glob("NaKrzywka*.xlsx"))
 OWNER = "jacek@example.com"
 TENANT = "przemek@flatflow.invalid"  # seeded tenants have reserved addresses
 
@@ -28,8 +26,7 @@ def _database_calls_beside_playwright() -> Iterator[None]:
 @pytest.fixture
 def site(live_server: LiveServer, settings: Settings) -> str:
     """Na Krzywka with January-November 2026 and a bank account (the QR code needs one)."""
-    assert SHEETS, "NaKrzywka*.xlsx not found in the repository root"
-    call_command("seed_2026", file=SHEETS[0], owner_email=OWNER, verbosity=0)
+    call_command("seed_2026", owner_email=OWNER, verbosity=0)
     Apartment.objects.update(
         bank_account_iban="PL61109010140000071219812874", bank_recipient_name="Jacek"
     )
