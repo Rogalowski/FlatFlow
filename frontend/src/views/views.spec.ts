@@ -13,6 +13,8 @@ const ME: Schemas['MeOut'] = {
   email: 'ola@example.com',
   display_name: 'Ola',
   preferred_language: 'pl',
+  color_hex: '#2563EB',
+  theme_from_color: false,
   is_staff: false,
   apartments: [{ id: 1, name: 'Na Krzywka', is_owner: false }],
   unread_notifications: 0,
@@ -64,7 +66,9 @@ describe('the share panel', () => {
     id: 5,
     billing_period_id: 3,
     tenancy_id: 2,
+    user_id: 7,
     display_name: 'Ola',
+    color_hex: '#1D4ED8',
     days_present: 31,
     room_weight_snapshot: '0.2971',
     effective_weight_snapshot: '0.4021',
@@ -163,7 +167,7 @@ describe('the bell', () => {
     const pinia = freshPinia()
     useSessionStore(pinia).me = ME
     const store = useNotificationsStore(pinia)
-    const person = (id: number, name: string) => ({ id, display_name: name })
+    const person = (id: number, name: string) => ({ id, display_name: name, color_hex: '#1B4332' })
     const swap = (id: number, target: number, status: string) => ({
       id,
       apartment_id: 1,
@@ -252,7 +256,9 @@ describe('a draft period for the owner', () => {
       id,
       billing_period_id: 4,
       tenancy_id: id,
+      user_id: id,
       display_name: name,
+      color_hex: id === 1 ? '#1B4332' : '#1D4ED8',
       days_present: 30,
       room_weight_snapshot: '0.5000',
       effective_weight_snapshot: '0.5000',
@@ -344,5 +350,97 @@ describe('a new resident', () => {
     const body = requests.find((r) => r.path === '/api/apartments/1/tenancies/')?.body as Record<string, unknown>
     expect(body).toMatchObject({ room_id: 2, display_name: 'Przemek', email: 'przemek@example.com' })
     expect(body).not.toHaveProperty('monthly_rent')
+  })
+})
+
+describe('the account panel', () => {
+  it('shows the 20-color palette, disables taken colors and updates session color on save', async () => {
+    const pinia = freshPinia()
+    const session = useSessionStore(pinia)
+    session.me = { ...ME, color_hex: '#2563EB', theme_from_color: false }
+    answers.set('GET /api/auth/colors/', [
+      { color_hex: '#1B4332', taken_by: 'Jacek' },
+      { color_hex: '#2563EB', taken_by: null },
+      { color_hex: '#9333EA', taken_by: null },
+    ])
+    answers.set('PATCH /api/auth/me/', {
+      ...ME,
+      display_name: 'Ola Nowak',
+      color_hex: '#9333EA',
+      theme_from_color: false,
+    })
+
+    const { default: AccountDialog } = await import('@/components/AccountDialog.vue')
+    const wrapper = await mountApp(AccountDialog, { props: { visible: false } }, pinia)
+    await wrapper.setProps({ visible: true })
+    await settle()
+
+    const takenBtn = wrapper.find('button[aria-label*="Jacek"]')
+    expect((takenBtn.element as HTMLButtonElement).disabled).toBe(true)
+
+    await wrapper.find('button[aria-label="#9333EA"]').trigger('click')
+    await wrapper.find('input[maxlength="100"]').setValue('Ola Nowak')
+    await wrapper.find('form').trigger('submit')
+    await settle()
+
+    expect(requests.find((r) => r.path === '/api/auth/me/' && r.method === 'PATCH')?.body).toEqual({
+      display_name: 'Ola Nowak',
+      preferred_language: 'pl',
+      color_hex: '#9333EA',
+      theme_from_color: false,
+    })
+    expect(session.me?.color_hex).toBe('#9333EA')
+    expect(session.profileVersion).toBe(1)
+  })
+
+  it('previews and saves the optional UI theme toggle from the selected user color', async () => {
+    const { applyUserTheme } = await import('@/lib/theme')
+    const pinia = freshPinia()
+    const session = useSessionStore(pinia)
+    session.me = { ...ME, color_hex: '#2563EB', theme_from_color: false }
+    answers.set('GET /api/auth/colors/', [
+      { color_hex: '#2563EB', taken_by: null },
+      { color_hex: '#9333EA', taken_by: null },
+    ])
+    answers.set('PATCH /api/auth/me/', {
+      ...ME,
+      color_hex: '#9333EA',
+      theme_from_color: true,
+    })
+    answers.set('POST /api/auth/logout/', {})
+
+    try {
+      const { default: AccountDialog } = await import('@/components/AccountDialog.vue')
+      const wrapper = await mountApp(AccountDialog, { props: { visible: false } }, pinia)
+      await wrapper.setProps({ visible: true })
+      await settle()
+
+      expect(document.documentElement.style.getPropertyValue('--color-forest')).toBe('')
+
+      await wrapper.find('button[aria-label="#9333EA"]').trigger('click')
+      const checkbox = wrapper.find('input[type="checkbox"]')
+      await checkbox.setValue(true)
+      await settle()
+
+      expect(document.documentElement.style.getPropertyValue('--color-forest')).toMatch(/^#[0-9a-f]{6}$/)
+      expect(document.documentElement.style.getPropertyValue('--color-leaf')).toMatch(/^#[0-9a-f]{6}$/)
+
+      await wrapper.find('form').trigger('submit')
+      await settle()
+
+      expect(requests.find((r) => r.path === '/api/auth/me/' && r.method === 'PATCH')?.body).toEqual({
+        display_name: 'Ola',
+        preferred_language: 'pl',
+        color_hex: '#9333EA',
+        theme_from_color: true,
+      })
+      expect(session.me?.theme_from_color).toBe(true)
+      expect(document.documentElement.style.getPropertyValue('--color-forest')).toMatch(/^#[0-9a-f]{6}$/)
+
+      await session.logout()
+      expect(document.documentElement.style.getPropertyValue('--color-forest')).toBe('')
+    } finally {
+      applyUserTheme(null, false)
+    }
   })
 })

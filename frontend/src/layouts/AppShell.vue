@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { Building2, Ellipsis, LogOut, Plus } from '@lucide/vue'
+import { Building2, Ellipsis, LogOut, Plus, User } from '@lucide/vue'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 
+import AccountDialog from '@/components/AccountDialog.vue'
 import BrandMark from '@/components/BrandMark.vue'
 import LanguageSwitch from '@/components/LanguageSwitch.vue'
 import NewApartmentDialog from '@/components/NewApartmentDialog.vue'
@@ -24,6 +25,7 @@ const session = useSessionStore()
 const apartment = useApartmentStore()
 const feedback = useFeedback()
 const creating = ref(false)
+const accountOpen = ref(false)
 
 watch(
   () => session.apartmentId,
@@ -38,6 +40,7 @@ const sections = computed(() => SECTIONS.filter((s) => !s.owner || session.isOwn
 const barSections = computed(() => sections.value.filter((s) => !s.more))
 const moreItems = computed<MenuItem[]>(() => [
   ...sections.value.filter((s) => s.more).map((s) => ({ label: t(`nav.${s.name}`), command: () => go(s) })),
+  ...(session.me ? [{ label: t('account.title'), command: () => (accountOpen.value = true) }] : []),
   { label: t('nav.logout'), command: logout },
 ])
 
@@ -149,6 +152,22 @@ onBeforeUnmount(() => {
         </button>
       </div>
       <div class="flex items-center gap-1 sm:gap-2">
+        <button
+          v-if="session.me"
+          type="button"
+          class="inline-flex max-w-36 items-center gap-1.5 rounded-lg border border-line bg-surface px-2.5 py-1 text-xs font-medium text-ink transition-colors hover:bg-canvas sm:max-w-48"
+          :aria-label="t('account.title')"
+          :title="t('account.title')"
+          @click="accountOpen = true"
+        >
+          <span
+            class="size-2.5 shrink-0 rounded-full ring-1 ring-black/10"
+            aria-hidden="true"
+            :style="{ backgroundColor: session.me.color_hex }"
+          />
+          <span class="hidden truncate sm:inline">{{ session.me.display_name }}</span>
+          <User class="size-3.5 shrink-0 text-muted sm:hidden" aria-hidden="true" />
+        </button>
         <LanguageSwitch />
         <NotificationBell />
       </div>
@@ -190,5 +209,6 @@ onBeforeUnmount(() => {
     </nav>
 
     <NewApartmentDialog v-model:visible="creating" />
+    <AccountDialog v-model:visible="accountOpen" />
   </div>
 </template>

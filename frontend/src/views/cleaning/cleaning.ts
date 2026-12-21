@@ -19,7 +19,7 @@ export function residentsOfWeek(tenancies: Tenancy[], monday: string): Person[] 
   const people = new Map<number, Person>()
   for (const t of tenancies) {
     if (t.start_date <= sunday && (!t.end_date || t.end_date >= monday)) {
-      people.set(t.user_id, { id: t.user_id, display_name: t.display_name })
+      people.set(t.user_id, { id: t.user_id, display_name: t.display_name, color_hex: t.color_hex })
     }
   }
   return [...people.values()]

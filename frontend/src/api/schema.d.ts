@@ -104,6 +104,23 @@ export interface paths {
         patch: operations["apps_accounts_api_update_me"];
         trace?: never;
     };
+    "/api/auth/colors/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Colors */
+        get: operations["apps_accounts_api_list_colors"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/logout/": {
         parameters: {
             query?: never;
@@ -1182,6 +1199,10 @@ export interface components {
             display_name: string;
             /** Preferred Language */
             preferred_language: string;
+            /** Color Hex */
+            color_hex: string;
+            /** Theme From Color */
+            theme_from_color: boolean;
             /** Is Staff */
             is_staff: boolean;
             /** Apartments */
@@ -1222,6 +1243,17 @@ export interface components {
             /** Display Name */
             display_name?: string | null;
             preferred_language?: components["schemas"]["Language"] | null;
+            /** Color Hex */
+            color_hex?: string | null;
+            /** Theme From Color */
+            theme_from_color?: boolean | null;
+        };
+        /** UserColorOut */
+        UserColorOut: {
+            /** Color Hex */
+            color_hex: string;
+            /** Taken By */
+            taken_by?: string | null;
         };
         /** ApartmentOut */
         ApartmentOut: {
@@ -1417,6 +1449,8 @@ export interface components {
             user_id: number;
             /** Display Name */
             display_name: string;
+            /** Color Hex */
+            color_hex: string;
             /** Email */
             email: string | null;
             /** Role */
@@ -1948,8 +1982,12 @@ export interface components {
             billing_period_id: number;
             /** Tenancy Id */
             tenancy_id: number;
+            /** User Id */
+            user_id: number;
             /** Display Name */
             display_name: string;
+            /** Color Hex */
+            color_hex: string;
             /** Days Present */
             days_present: number;
             /** Room Weight Snapshot */
@@ -2241,6 +2279,8 @@ export interface components {
             paid_by_id: number;
             /** Paid By Name */
             paid_by_name: string;
+            /** Paid By Color */
+            paid_by_color: string;
             /**
              * Expense Date
              * Format: date
@@ -2298,6 +2338,8 @@ export interface components {
             user_id: number;
             /** Display Name */
             display_name: string;
+            /** Color Hex */
+            color_hex: string;
             /** Total */
             total: string;
             /** Is Next */
@@ -2449,6 +2491,8 @@ export interface components {
             id: number;
             /** Display Name */
             display_name: string;
+            /** Color Hex */
+            color_hex: string;
         };
         /** SlotOut */
         SlotOut: {
@@ -2867,6 +2911,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MeOut"];
+                };
+            };
+        };
+    };
+    apps_accounts_api_list_colors: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserColorOut"][];
                 };
             };
         };

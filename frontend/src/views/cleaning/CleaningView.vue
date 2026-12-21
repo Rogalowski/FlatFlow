@@ -13,6 +13,7 @@ import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { api, call } from '@/api/client'
+import PersonBadge from '@/components/PersonBadge.vue'
 import StatusTag from '@/components/StatusTag.vue'
 import { isLocale } from '@/i18n'
 import { calendarNames } from '@/i18n/calendar'
@@ -72,7 +73,7 @@ const data = useLoad(async () => {
   ])
   return { slots, duties, tenancies, swaps: swaps.filter((s) => s.apartment_id === session.apartmentId) }
 })
-watch([() => session.apartmentId, mondays], data.reload, { immediate: true })
+watch([() => session.apartmentId, mondays, () => session.profileVersion], data.reload, { immediate: true })
 
 const slots = computed(() => data.data.value?.slots ?? [])
 const slotOf = (monday: string) => slots.value.find((s) => s.week_start === monday) ?? null
@@ -261,7 +262,14 @@ function dutyOf(id: number): string {
           <span class="size-3 rounded-full" :style="{ backgroundColor: a.color_hex }" />
           <span class="w-44 text-sm text-muted">{{ a.assigned_date ? day(a.assigned_date) : t('cleaning.week', { from: day(a.week_start), to: day(addDays(a.week_start, 6)) }) }}</span>
           <span class="font-medium">{{ a.duty_name }}</span>
-          <span class="text-sm">{{ a.users.map((u) => u.display_name).join(', ') }}</span>
+          <span class="flex flex-wrap items-center gap-x-2 text-sm">
+            <PersonBadge
+              v-for="u in a.users"
+              :key="u.id"
+              :name="u.display_name"
+              :color="u.color_hex"
+            />
+          </span>
           <StatusTag class="ml-auto" :status="a.status" />
         </button>
       </li>

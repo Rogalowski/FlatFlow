@@ -47,6 +47,17 @@
     "apartmentAddress": "Adres",
     "create": "Utwórz"
   },
+  "account": {
+    "title": "Moje konto",
+    "displayName": "Imię lub nazwa",
+    "language": "Język interfejsu i powiadomień",
+    "color": "Twój kolor w aplikacji",
+    "colorHint": "Wybierz wolny kolor z puli 20 kontrastowych barw; kolory używane przez innych mieszkańców są zablokowane.",
+    "colorTakenBy": "Kolor zajęty przez: {name}",
+    "takenLegend": "Zajęte:",
+    "themeFromColor": "Ustaw motyw całego interfejsu pod wybrany kolor",
+    "themeFromColorHint": "Opcjonalnie dostosowuje przyciski, akcenty, logo i delikatne tło aplikacji do Twojego koloru."
+  },
   "notifications": {
     "title": "Powiadomienia",
     "empty": "Brak powiadomień",
@@ -515,6 +526,7 @@
     "swap_closed": "O tej zamianie już zdecydowano.",
     "swap_stale": "Grafik zmienił się od prośby: zamiana została anulowana.",
     "not_target": "Tylko osoba poproszona decyduje.",
-    "not_requester": "Tylko osoba prosząca może wycofać prośbę."
+    "not_requester": "Tylko osoba prosząca może wycofać prośbę.",
+    "color_taken": "Ten kolor jest już używany przez inną osobę."
   }
 }

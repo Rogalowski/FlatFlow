@@ -13,6 +13,7 @@ import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 
 import { api, call, type Schemas } from '@/api/client'
+import PersonBadge from '@/components/PersonBadge.vue'
 import StatusTag from '@/components/StatusTag.vue'
 import { isLocale } from '@/i18n'
 import { sum } from '@/lib/decimal'
@@ -41,7 +42,7 @@ const path = computed(() => ({ apartment_id: session.apartmentId!, period_id: pe
 const period = useLoad(() =>
   call(api.GET('/api/apartments/{apartment_id}/billing-periods/{period_id}/', { params: { path: path.value } })),
 )
-watch(path, period.reload, { immediate: true })
+watch([path, () => session.profileVersion], period.reload, { immediate: true })
 
 const p = computed(() => period.data.value)
 const draft = computed(() => p.value?.status === 'DRAFT')
@@ -324,7 +325,7 @@ function remove() {
                 @keydown.enter="shareId = s.id"
               >
                 <td class="py-2 font-medium">
-                  {{ s.display_name }}
+                  <PersonBadge :name="s.display_name" :color="s.color_hex" />
                 </td>
                 <td class="hidden py-2 text-right sm:table-cell">
                   {{ s.days_present }}

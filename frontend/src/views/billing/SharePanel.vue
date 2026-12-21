@@ -14,6 +14,7 @@ import { useI18n } from 'vue-i18n'
 import { api, call, type Schemas } from '@/api/client'
 import CopyField from '@/components/CopyField.vue'
 import DecimalInput from '@/components/DecimalInput.vue'
+import PersonBadge from '@/components/PersonBadge.vue'
 import StatusTag from '@/components/StatusTag.vue'
 import { isLocale } from '@/i18n'
 import { normalize, progress } from '@/lib/decimal'
@@ -122,7 +123,7 @@ async function saveShare() {
   <div class="flex flex-col gap-5">
     <div class="flex flex-wrap items-center justify-between gap-2">
       <h3 class="text-base font-semibold">
-        {{ share.display_name }}
+        <PersonBadge :name="share.display_name" :color="share.color_hex" />
       </h3>
       <StatusTag :status="share.payment_status" />
     </div>

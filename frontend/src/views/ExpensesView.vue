@@ -14,6 +14,7 @@ import { useI18n } from 'vue-i18n'
 
 import { api, call, type Schemas } from '@/api/client'
 import DecimalInput from '@/components/DecimalInput.vue'
+import PersonBadge from '@/components/PersonBadge.vue'
 import { isLocale } from '@/i18n'
 import { compare, progress } from '@/lib/decimal'
 import { errorMessage, useFeedback } from '@/lib/feedback'
@@ -40,7 +41,7 @@ const data = useLoad(async () => {
   ])
   return { summary, expenses }
 })
-watch([() => session.apartmentId, year], data.reload, { immediate: true })
+watch([() => session.apartmentId, year, () => session.profileVersion], data.reload, { immediate: true })
 
 const residents = computed(() => data.data.value?.summary.residents ?? [])
 /** The backend closes a year from 1 December of that year on (design N7 of stage 3). */
@@ -185,14 +186,14 @@ function rollover() {
         <ul class="flex flex-col gap-3">
           <li v-for="r in residents" :key="r.user_id">
             <div class="flex items-center justify-between gap-2 text-sm">
-              <span :class="r.is_next ? 'font-semibold text-forest' : ''">
-                {{ r.display_name }}
-                <span v-if="r.is_next" class="ml-1 rounded-full bg-leaf px-2 py-0.5 text-xs text-sage">{{ t('expenses.next') }}</span>
+              <span class="inline-flex items-center gap-1.5" :class="r.is_next ? 'font-semibold text-forest' : ''">
+                <PersonBadge :name="r.display_name" :color="r.color_hex" :bold="r.is_next" />
+                <span v-if="r.is_next" class="rounded-full bg-leaf px-2 py-0.5 text-xs text-sage">{{ t('expenses.next') }}</span>
               </span>
               <span class="num font-medium">{{ money(r.total, lang) }}</span>
             </div>
             <div class="mt-1 h-2 overflow-hidden rounded-full bg-line">
-              <div class="h-full rounded-full" :class="r.is_next ? 'bg-forest' : 'bg-sage/60'" :style="{ width: `${progress(r.total, highest) * 100}%` }" />
+              <div class="h-full rounded-full transition-all" :style="{ width: `${progress(r.total, highest) * 100}%`, backgroundColor: r.color_hex }" />
             </div>
           </li>
         </ul>
@@ -216,8 +217,10 @@ function rollover() {
                   {{ e.description || t(`expenses.type.${e.entry_type}`) }}
                   <span v-if="e.entry_type !== 'PURCHASE' && e.description" class="ml-1 rounded-full bg-canvas px-2 py-0.5 text-xs text-muted">{{ t(`expenses.type.${e.entry_type}`) }}</span>
                 </p>
-                <p class="text-xs text-muted">
-                  {{ day(e.expense_date) }} · {{ e.paid_by_name }}
+                <p class="mt-0.5 flex flex-wrap items-center gap-1 text-xs text-muted">
+                  <span>{{ day(e.expense_date) }}</span>
+                  <span>·</span>
+                  <PersonBadge :name="e.paid_by_name" :color="e.paid_by_color" />
                 </p>
               </div>
               <span class="num font-semibold whitespace-nowrap">{{ money(e.amount, lang) }}</span>
@@ -255,7 +258,7 @@ function rollover() {
                   {{ day(e.expense_date) }}
                 </td>
                 <td class="px-4 py-2">
-                  {{ e.paid_by_name }}
+                  <PersonBadge :name="e.paid_by_name" :color="e.paid_by_color" />
                 </td>
                 <td class="px-4 py-2">
                   {{ e.description || t(`expenses.type.${e.entry_type}`) }}

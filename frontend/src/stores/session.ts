@@ -4,6 +4,7 @@ import { computed, ref } from 'vue'
 
 import { ApiFailure, api, call, type Schemas } from '@/api/client'
 import { applyLocale, isLocale, type Locale } from '@/i18n'
+import { applyUserTheme } from '@/lib/theme'
 
 export type Me = Schemas['MeOut']
 export type Membership = Schemas['MembershipOut']
@@ -13,6 +14,7 @@ export const useSessionStore = defineStore('session', () => {
   const me = ref<Me | null>(null)
   const loaded = ref(false)
   const apartmentId = ref<number | null>(null)
+  const profileVersion = ref(0)
 
   const membership = computed<Membership | null>(
     () => me.value?.apartments.find((a) => a.id === apartmentId.value) ?? null,
@@ -29,11 +31,13 @@ export const useSessionStore = defineStore('session', () => {
     } catch (error) {
       if (error instanceof ApiFailure && (error.status === 401 || error.status === 403)) {
         me.value = null
+        applyUserTheme(null, false)
         return
       }
       throw error
     }
     if (isLocale(me.value.preferred_language)) applyLocale(me.value.preferred_language)
+    applyUserTheme(me.value.color_hex, me.value.theme_from_color)
   }
 
   /** Once per page load, before the first route: the config (and CSRF cookie) and `me`. */
@@ -44,16 +48,24 @@ export const useSessionStore = defineStore('session', () => {
     loaded.value = true
   }
 
+  async function updateProfile(body: Schemas['MePatch']): Promise<Me> {
+    const updated = await call(api.PATCH('/api/auth/me/', { body }))
+    me.value = updated
+    if (isLocale(updated.preferred_language)) applyLocale(updated.preferred_language)
+    applyUserTheme(updated.color_hex, updated.theme_from_color)
+    profileVersion.value += 1
+    return updated
+  }
+
   async function setLanguage(locale: Locale): Promise<void> {
     applyLocale(locale)
-    if (me.value) {
-      me.value = await call(api.PATCH('/api/auth/me/', { body: { preferred_language: locale } }))
-    }
+    if (me.value) await updateProfile({ preferred_language: locale })
   }
 
   async function logout(): Promise<void> {
     await call(api.POST('/api/auth/logout/'))
     me.value = null
+    applyUserTheme(null, false)
   }
 
   return {
@@ -61,11 +73,13 @@ export const useSessionStore = defineStore('session', () => {
     me,
     loaded,
     apartmentId,
+    profileVersion,
     membership,
     isOwner,
     canCreateApartment,
     load,
     refreshMe,
+    updateProfile,
     setLanguage,
     logout,
   }

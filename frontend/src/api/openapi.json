@@ -183,6 +183,37 @@
         ]
       }
     },
+    "/api/auth/colors/": {
+      "get": {
+        "operationId": "apps_accounts_api_list_colors",
+        "summary": "List Colors",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/UserColorOut"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "auth"
+        ],
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
     "/api/auth/logout/": {
       "post": {
         "operationId": "apps_accounts_api_logout_view",
@@ -4206,6 +4237,14 @@
             "title": "Preferred Language",
             "type": "string"
           },
+          "color_hex": {
+            "title": "Color Hex",
+            "type": "string"
+          },
+          "theme_from_color": {
+            "title": "Theme From Color",
+            "type": "boolean"
+          },
           "is_staff": {
             "title": "Is Staff",
             "type": "boolean"
@@ -4227,6 +4266,8 @@
           "email",
           "display_name",
           "preferred_language",
+          "color_hex",
+          "theme_from_color",
           "is_staff",
           "apartments",
           "unread_notifications"
@@ -4333,9 +4374,55 @@
                 "type": "null"
               }
             ]
+          },
+          "color_hex": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Color Hex"
+          },
+          "theme_from_color": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Theme From Color"
           }
         },
         "title": "MePatch",
+        "type": "object"
+      },
+      "UserColorOut": {
+        "properties": {
+          "color_hex": {
+            "title": "Color Hex",
+            "type": "string"
+          },
+          "taken_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Taken By"
+          }
+        },
+        "required": [
+          "color_hex"
+        ],
+        "title": "UserColorOut",
         "type": "object"
       },
       "ApartmentOut": {
@@ -4914,6 +5001,10 @@
             "title": "Display Name",
             "type": "string"
           },
+          "color_hex": {
+            "title": "Color Hex",
+            "type": "string"
+          },
           "email": {
             "anyOf": [
               {
@@ -4991,6 +5082,7 @@
           "room_name",
           "user_id",
           "display_name",
+          "color_hex",
           "email",
           "role",
           "start_date",
@@ -6477,8 +6569,16 @@
             "title": "Tenancy Id",
             "type": "integer"
           },
+          "user_id": {
+            "title": "User Id",
+            "type": "integer"
+          },
           "display_name": {
             "title": "Display Name",
+            "type": "string"
+          },
+          "color_hex": {
+            "title": "Color Hex",
             "type": "string"
           },
           "days_present": {
@@ -6575,7 +6675,9 @@
           "id",
           "billing_period_id",
           "tenancy_id",
+          "user_id",
           "display_name",
+          "color_hex",
           "days_present",
           "room_weight_snapshot",
           "effective_weight_snapshot",
@@ -7393,6 +7495,10 @@
             "title": "Paid By Name",
             "type": "string"
           },
+          "paid_by_color": {
+            "title": "Paid By Color",
+            "type": "string"
+          },
           "expense_date": {
             "format": "date",
             "title": "Expense Date",
@@ -7428,6 +7534,7 @@
           "id",
           "paid_by_id",
           "paid_by_name",
+          "paid_by_color",
           "expense_date",
           "billing_year",
           "amount",
@@ -7524,6 +7631,10 @@
             "title": "Display Name",
             "type": "string"
           },
+          "color_hex": {
+            "title": "Color Hex",
+            "type": "string"
+          },
           "total": {
             "title": "Total",
             "type": "string"
@@ -7536,6 +7647,7 @@
         "required": [
           "user_id",
           "display_name",
+          "color_hex",
           "total",
           "is_next"
         ],
@@ -7984,11 +8096,16 @@
           "display_name": {
             "title": "Display Name",
             "type": "string"
+          },
+          "color_hex": {
+            "title": "Color Hex",
+            "type": "string"
           }
         },
         "required": [
           "id",
-          "display_name"
+          "display_name",
+          "color_hex"
         ],
         "title": "PersonOut",
         "type": "object"

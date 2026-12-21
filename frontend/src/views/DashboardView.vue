@@ -6,6 +6,7 @@ import { useI18n } from 'vue-i18n'
 import { api, call } from '@/api/client'
 import ApartmentCover from '@/components/ApartmentCover.vue'
 import DashboardTile from '@/components/DashboardTile.vue'
+import PersonBadge from '@/components/PersonBadge.vue'
 import StatusTag from '@/components/StatusTag.vue'
 import UiSkeleton from '@/components/ui/UiSkeleton.vue'
 import { isLocale } from '@/i18n'
@@ -48,7 +49,7 @@ const service = useLoad(() =>
 )
 
 watch(
-  () => session.apartmentId,
+  [() => session.apartmentId, () => session.profileVersion],
   () => Promise.all([media.reload(), shopping.reload(), cleaning.reload(), service.reload()]),
   { immediate: true },
 )
@@ -107,7 +108,10 @@ function isMine(users: { id: number }[]): boolean {
             {{ t('dashboard.nextBuyer') }}
           </p>
           <p class="mt-1 text-xl font-semibold text-forest">
-            {{ nextBuyer?.display_name ?? t('common.none') }}
+            <PersonBadge v-if="nextBuyer" :name="nextBuyer.display_name" :color="nextBuyer.color_hex" bold />
+            <template v-else>
+              {{ t('common.none') }}
+            </template>
           </p>
           <p v-if="myBalance" class="num mt-3 text-sm">
             {{ t('dashboard.yourTotal', { year: shopping.data.value.billing_year }) }}
@@ -131,12 +135,26 @@ function isMine(users: { id: number }[]): boolean {
             <p
               v-for="duty in week.assignments"
               :key="duty.id"
-              class="text-sm"
+              class="flex flex-wrap items-center gap-x-1.5 text-sm"
               :class="isMine(duty.users) ? 'font-semibold text-forest' : ''"
             >
-              {{ duty.duty_name }}<template v-if="duty.assigned_date">
-                ({{ day(duty.assigned_date) }})
-              </template>: {{ duty.users.map((u) => u.display_name).join(', ') }}
+              <span>
+                {{ duty.duty_name }}<template v-if="duty.assigned_date">
+                  ({{ day(duty.assigned_date) }})
+                </template>:
+              </span>
+              <span
+                v-for="(u, idx) in duty.users"
+                :key="u.id"
+                class="inline-flex items-center gap-1"
+              >
+                <span
+                  class="size-2 shrink-0 rounded-full ring-1 ring-black/10"
+                  aria-hidden="true"
+                  :style="{ backgroundColor: u.color_hex }"
+                />
+                <span>{{ u.display_name }}<template v-if="idx < duty.users.length - 1">,</template></span>
+              </span>
             </p>
           </li>
         </ul>

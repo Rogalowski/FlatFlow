@@ -27,6 +27,10 @@ function onDay(date: string): Assignment[] {
 function mine(a: Assignment): boolean {
   return a.users.some((u) => u.id === session.me?.id)
 }
+
+function pillColor(a: Assignment): string {
+  return a.users.length === 1 ? a.users[0]!.color_hex : a.color_hex
+}
 </script>
 
 <template>
@@ -58,10 +62,28 @@ function mine(a: Assignment): boolean {
         type="button"
         class="rounded-md px-2 py-1 text-left text-xs font-medium text-white"
         :class="[a.status === 'DONE' ? 'opacity-60 line-through' : '', mine(a) ? 'ring-2 ring-forest ring-offset-1' : '']"
-        :style="{ backgroundColor: a.color_hex }"
+        :style="{ backgroundColor: pillColor(a) }"
         @click="emit('select', a)"
       >
-        {{ a.duty_name }}: {{ a.users.map((u) => u.display_name).join(', ') }}
+        <span v-if="a.users.length === 1" class="inline-flex items-center gap-1.5">
+          <span
+            class="size-2 shrink-0 rounded-full ring-1 ring-white/75"
+            aria-hidden="true"
+            :style="{ backgroundColor: a.color_hex }"
+          />
+          <span>{{ a.duty_name }}: {{ a.users[0]!.display_name }}</span>
+        </span>
+        <span v-else class="inline-flex flex-wrap items-center gap-x-1.5">
+          <span>{{ a.duty_name }}:</span>
+          <span v-for="(u, idx) in a.users" :key="u.id" class="inline-flex items-center gap-1">
+            <span
+              class="size-2 shrink-0 rounded-full ring-1 ring-white/75"
+              aria-hidden="true"
+              :style="{ backgroundColor: u.color_hex }"
+            />
+            <span>{{ u.display_name }}<template v-if="idx < a.users.length - 1">,</template></span>
+          </span>
+        </span>
       </button>
     </div>
     <div class="grid grid-cols-7 border-t border-line/70">
@@ -89,7 +111,7 @@ function mine(a: Assignment): boolean {
           type="button"
           class="truncate rounded px-1 py-0.5 text-left text-[11px] font-medium text-white"
           :class="[a.status === 'DONE' ? 'opacity-60 line-through' : '', mine(a) ? 'ring-2 ring-forest' : '']"
-          :style="{ backgroundColor: a.color_hex }"
+          :style="{ backgroundColor: pillColor(a) }"
           :title="`${a.duty_name}: ${a.users.map((u) => u.display_name).join(', ')}`"
           @click="emit('select', a)"
         >

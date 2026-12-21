@@ -5,6 +5,7 @@ import UiDialog from '@/components/ui/UiDialog.vue'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
+import PersonBadge from '@/components/PersonBadge.vue'
 import StatusTag from '@/components/StatusTag.vue'
 import { addDays } from '@/lib/dates'
 import { day, moment } from '@/lib/format'
@@ -35,7 +36,14 @@ const when = computed(() => {
         <dt class="text-muted">
           {{ t('cleaning.who') }}
         </dt>
-        <dd>{{ assignment.users.map((u) => u.display_name).join(', ') }}</dd>
+        <dd class="flex flex-wrap gap-2">
+          <PersonBadge
+            v-for="u in assignment.users"
+            :key="u.id"
+            :name="u.display_name"
+            :color="u.color_hex"
+          />
+        </dd>
         <dt class="text-muted">
           {{ t('cleaning.status') }}
         </dt>

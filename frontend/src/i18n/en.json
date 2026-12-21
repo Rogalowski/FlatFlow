@@ -47,6 +47,17 @@
     "apartmentAddress": "Address",
     "create": "Create"
   },
+  "account": {
+    "title": "My account",
+    "displayName": "Name",
+    "language": "UI and notifications language",
+    "color": "Your color",
+    "colorHint": "Choose a free color from the 20-color palette; colors used by other residents are disabled.",
+    "colorTakenBy": "Color already used by {name}",
+    "takenLegend": "In use:",
+    "themeFromColor": "Theme the whole UI from this color",
+    "themeFromColorHint": "Optionally adapts buttons, accents, the logo, and subtle backgrounds to your color."
+  },
   "notifications": {
     "title": "Notifications",
     "empty": "No notifications",
@@ -515,6 +526,7 @@
     "swap_closed": "This swap has already been decided.",
     "swap_stale": "The calendar changed since the request: the swap was cancelled.",
     "not_target": "Only the person asked can decide.",
-    "not_requester": "Only the person who asked can withdraw the request."
+    "not_requester": "Only the person who asked can withdraw the request.",
+    "color_taken": "This color is already used by another resident."
   }
 }

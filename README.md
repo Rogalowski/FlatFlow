@@ -26,10 +26,12 @@ w toku: `prod` skonfigurowany (sekcja „Serwer (mikr.us)”), czeka na domenę 
    ```
 4. Dane 2026 (Sty–Lis: media, wspólne zakupy, grafik sprzątania, serwis; idempotentnie —
    każda sekcja dopisuje się tylko, gdy jej jeszcze nie ma; `--owner-email` opcjonalne, jeśli w
-   bazie jest jeden superuser z kroku 3) oraz opcjonalnie historia 2024–2025 (`seed_history`):
+   bazie jest jeden superuser z kroku 3) oraz opcjonalnie historia 2024–2025 (`seed_history`) i
+   reset testowy do czystego seeda (`reset_seed` / `seed_history --reset`):
    ```powershell
    .venv\Scripts\python.exe manage.py seed_2026 --owner-email ty@example.com
    .venv\Scripts\python.exe manage.py seed_history   # opcjonalnie: --year 2024 / --year 2025
+   .venv\Scripts\python.exe manage.py reset_seed     # czyści zmiany testowe i odtwarza seed (gdy DEBUG=False: --force)
    ```
 
 ## Frontend — pierwsze uruchomienie (katalog `frontend`)

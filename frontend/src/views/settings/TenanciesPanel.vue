@@ -9,6 +9,7 @@ import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { api, call, type Schemas } from '@/api/client'
+import PersonBadge from '@/components/PersonBadge.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiMenu, { type MenuItem } from '@/components/ui/UiMenu.vue'
 import { isLocale } from '@/i18n'
@@ -37,7 +38,7 @@ const data = useLoad(async () => {
   ])
   return { tenancies, rooms }
 })
-watch(() => session.apartmentId, data.reload, { immediate: true })
+watch([() => session.apartmentId, () => session.profileVersion], data.reload, { immediate: true })
 
 const groups = computed(() => {
   const all = data.data.value?.tenancies ?? []
@@ -156,9 +157,9 @@ function revoke(x: Tenancy) {
       <ul class="divide-y divide-line">
         <li v-for="x in list" :key="x.id" class="flex flex-wrap items-center gap-x-4 gap-y-1 py-2.5 text-sm">
           <div class="min-w-48 flex-1">
-            <p class="font-medium">
-              {{ x.display_name }}
-              <span v-if="x.role === 'OWNER_RESIDENT'" class="ml-1 text-xs text-muted">{{ t('shell.owner') }}</span>
+            <p class="flex flex-wrap items-center gap-1.5 font-medium">
+              <PersonBadge :name="x.display_name" :color="x.color_hex" />
+              <span v-if="x.role === 'OWNER_RESIDENT'" class="text-xs text-muted">{{ t('shell.owner') }}</span>
             </p>
             <p class="text-xs text-muted">
               {{ x.room_name }} · {{ day(x.start_date) }} – {{ x.end_date ? day(x.end_date) : '…' }}<template v-if="x.email">
