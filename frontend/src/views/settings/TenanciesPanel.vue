@@ -1,0 +1,185 @@
+<script setup lang="ts">
+/**
+ * Owner: the stays — never deleted; a stay ends (archive) or is handed over to the next person.
+ * Invitation, "cut off access after settling", individual rent, the join equalization of the
+ * shopping queue and the opt-outs of utilities.
+ */
+import { Ellipsis, Plus } from '@lucide/vue'
+import { computed, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
+
+import { api, call, type Schemas } from '@/api/client'
+import UiButton from '@/components/ui/UiButton.vue'
+import UiMenu, { type MenuItem } from '@/components/ui/UiMenu.vue'
+import { isLocale } from '@/i18n'
+import { useConfirm } from '@/lib/confirm'
+import { errorMessage, useFeedback } from '@/lib/feedback'
+import { day, money, today } from '@/lib/format'
+import { useLoad } from '@/lib/useLoad'
+import { useSessionStore } from '@/stores/session'
+import ExclusionsDialog from '@/views/settings/ExclusionsDialog.vue'
+import type { TenancyMode as Mode } from '@/views/settings/tenancy'
+import TenancyDialog from '@/views/settings/TenancyDialog.vue'
+
+type Tenancy = Schemas['TenancyOut']
+
+const { t, locale } = useI18n()
+const session = useSessionStore()
+const feedback = useFeedback()
+const confirm = useConfirm()
+const lang = computed(() => (isLocale(locale.value) ? locale.value : 'pl'))
+const path = computed(() => ({ apartment_id: session.apartmentId! }))
+
+const data = useLoad(async () => {
+  const [tenancies, rooms] = await Promise.all([
+    call(api.GET('/api/apartments/{apartment_id}/tenancies/', { params: { path: path.value } })),
+    call(api.GET('/api/apartments/{apartment_id}/rooms/', { params: { path: path.value } })),
+  ])
+  return { tenancies, rooms }
+})
+watch(() => session.apartmentId, data.reload, { immediate: true })
+
+const groups = computed(() => {
+  const all = data.data.value?.tenancies ?? []
+  return [
+    { label: t('settings.current'), list: all.filter((x) => x.status === 'ACTIVE') },
+    { label: t('settings.scheduled'), list: all.filter((x) => x.status === 'SCHEDULED') },
+    { label: t('settings.archived'), list: all.filter((x) => x.status === 'ARCHIVED') },
+  ]
+})
+
+const dialog = ref(false)
+const mode = ref<Mode>('create')
+const tenancy = ref<Tenancy | null>(null)
+const exclusions = ref(false)
+
+function open(m: Mode, x: Tenancy | null) {
+  mode.value = m
+  tenancy.value = x
+  dialog.value = true
+}
+
+async function act(request: () => Promise<unknown>, done: string) {
+  try {
+    await request()
+    feedback.done(done)
+    await data.reload()
+  } catch (error) {
+    feedback.fail(error)
+  }
+}
+
+function actionsFor(x: Tenancy): MenuItem[] {
+  const tenancy_id = x.id
+  const ids = { ...path.value, tenancy_id }
+  const tenant = x.role === 'TENANT'
+  const archivedStay = x.status === 'ARCHIVED'
+  // Only what the backend allows for this stay (status and role), so nothing ends in 4xx
+  const items: MenuItem[] = [{ label: t('settings.tenancyMode.edit'), command: () => open('edit', x) }]
+  if (!archivedStay) {
+    if (tenant) {
+      items.push({
+        label: t('settings.invite'),
+        command: () => act(() => call(api.POST('/api/apartments/{apartment_id}/tenancies/{tenancy_id}/invite/', { params: { path: ids } })), t('settings.invited')),
+      })
+    }
+    items.push({ label: t('settings.optOuts'), command: () => { tenancy.value = x; exclusions.value = true } })
+    if (x.status === 'ACTIVE') items.push({ label: t('settings.equalize'), command: () => equalize(x) })
+    items.push(
+      { label: t('settings.tenancyMode.replace'), command: () => open('replace', x) },
+      { label: t('settings.tenancyMode.archive'), command: () => open('archive', x) },
+    )
+  } else if (tenant) {
+    items.push({
+      label: x.access_revoked ? t('settings.restoreAccess') : t('settings.revokeAccess'),
+      command: () => revoke(x),
+    })
+  }
+  return items
+}
+
+function equalize(x: Tenancy) {
+  confirm.require({
+    message: t('settings.equalizeConfirm', { name: x.display_name }),
+    accept: () =>
+      act(
+        () =>
+          call(
+            api.POST('/api/apartments/{apartment_id}/expenses/equalize-join/', {
+              params: { path: path.value },
+              body: { user_id: x.user_id, billing_year: Number(today().slice(0, 4)) },
+            }),
+          ),
+        t('settings.equalized'),
+      ),
+  })
+}
+
+function revoke(x: Tenancy) {
+  const revoked = !x.access_revoked
+  confirm.require({
+    message: revoked ? t('settings.revokeConfirm', { name: x.display_name }) : t('settings.restoreConfirm', { name: x.display_name }),
+    accept: () =>
+      act(
+        () =>
+          call(
+            api.POST('/api/apartments/{apartment_id}/tenancies/{tenancy_id}/revoke-access/', {
+              params: { path: { ...path.value, tenancy_id: x.id } },
+              body: { revoked },
+            }),
+          ),
+        t('common.saved'),
+      ),
+  })
+}
+</script>
+
+<template>
+  <section class="card p-5">
+    <div class="mb-3 flex items-center justify-between gap-2">
+      <h2 class="font-semibold">
+        {{ t('settings.tenants') }}
+      </h2>
+      <UiButton variant="ghost" size="sm" @click="open('create', null)">
+        <Plus class="size-4" />
+        {{ t('settings.tenancyMode.create') }}
+      </UiButton>
+    </div>
+    <p v-if="data.error.value" class="text-sm text-alert">
+      {{ errorMessage(data.error.value) }}
+    </p>
+
+    <div v-for="{ label, list } in groups" :key="label" class="mb-4">
+      <h3 v-if="list.length" class="mb-1 text-xs font-semibold tracking-wide text-muted uppercase">
+        {{ label }}
+      </h3>
+      <ul class="divide-y divide-line">
+        <li v-for="x in list" :key="x.id" class="flex flex-wrap items-center gap-x-4 gap-y-1 py-2.5 text-sm">
+          <div class="min-w-48 flex-1">
+            <p class="font-medium">
+              {{ x.display_name }}
+              <span v-if="x.role === 'OWNER_RESIDENT'" class="ml-1 text-xs text-muted">{{ t('shell.owner') }}</span>
+            </p>
+            <p class="text-xs text-muted">
+              {{ x.room_name }} · {{ day(x.start_date) }} – {{ x.end_date ? day(x.end_date) : '…' }}<template v-if="x.email">
+                · {{ x.email }}
+              </template>
+            </p>
+          </div>
+          <span v-if="x.monthly_rent" class="num">{{ t('settings.rentValue', { amount: money(x.monthly_rent, lang) }) }}</span>
+          <span v-if="x.access_revoked" class="rounded-full bg-alert-tint px-2 py-0.5 text-xs font-semibold text-alert">{{ t('settings.accessRevoked') }}</span>
+          <UiMenu :items="actionsFor(x)">
+            <template #trigger="{ toggle, open: isOpen }">
+              <UiButton variant="ghost" size="sm" icon :aria-label="t('settings.actions')" aria-haspopup="menu" :aria-expanded="isOpen" @click="toggle">
+                <Ellipsis class="size-4" />
+              </UiButton>
+            </template>
+          </UiMenu>
+        </li>
+      </ul>
+    </div>
+
+    <TenancyDialog v-if="data.data.value" v-model:visible="dialog" :mode="mode" :tenancy="tenancy" :rooms="data.data.value.rooms" @saved="data.reload" />
+    <ExclusionsDialog v-model:visible="exclusions" :tenancy="tenancy" />
+  </section>
+</template>

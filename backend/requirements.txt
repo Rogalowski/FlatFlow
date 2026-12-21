@@ -1,0 +1,18 @@
+# Zależności runtime aplikacji (zakresy). Serwer instaluje wyłącznie requirements-lock.txt
+# (uv pip compile --universal --generate-hashes). Po zmianie tego pliku: bash scripts/setup_dev.sh --update
+Django~=6.1
+django-ninja~=1.8
+django-environ~=0.14.0
+psycopg[binary]~=3.3
+# ImageField (Apartment.cover_image): walidacja, że plik jest obrazem
+Pillow~=13.0
+# seed_2026: odczyt arkusza NaKrzywka_Wydatki_Sprzątanko.xlsx (także na serwerze, import danych 2026)
+openpyxl~=3.1
+# Kod QR ZBP do przelewu (czysty Python, bez zależności systemowych)
+segno~=1.6
+# PDF rachunku PL/EN (czysty Python, bez Pango/GTK; czcionka TTF z polskimi znakami w repo)
+reportlab~=5.1
+# Powłoka SPA: skrypty Vue z serwera Vite (DEBUG) albo z manifestu frontend/dist (build)
+django-vite~=3.2
+# Serwowanie statyki (admin i build frontendu) przez gunicorna, bez Nginx (W1 Etapu 5)
+whitenoise~=6.12

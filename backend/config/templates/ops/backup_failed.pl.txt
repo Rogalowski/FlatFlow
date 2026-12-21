@@ -1,0 +1,12 @@
+{% autoescape off %}{{ app_name }}: kopia bazy danych nie powiodła się
+Cześć {{ user.display_name }},
+
+kopia bazy danych na serwerze {{ host }} nie powiodła się ({{ time }}). Dopóki tego nie naprawisz,
+nowe dane nie mają kopii zapasowej.
+
+Przyczyna jest w logu (na serwerze, jako użytkownik aplikacji):
+  journalctl --user -u 'flatflow-*-backup' -n 50
+
+Ręczne powtórzenie i test odtworzenia (w katalogu backend aplikacji):
+  bash scripts/backup_db.sh && bash scripts/restore_check.sh
+{% endautoescape %}

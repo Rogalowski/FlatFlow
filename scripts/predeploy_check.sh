@@ -7,9 +7,11 @@
 #   bash scripts/predeploy_check.sh
 #
 # Backend:  ruff check, ruff format --check, mypy (strict), pytest
-# Frontend: node_modules = pnpm-lock.yaml, pnpm check (vue-tsc + eslint + vitest)
+# Frontend: node_modules = pnpm-lock.yaml, pnpm check (vue-tsc + eslint + vitest +
+#           src/api/schema.d.ts zgodny z src/api/openapi.json)
+# E2E:      pnpm build, pytest -m e2e (Playwright: Chromium z setup_dev.sh)
 #
-# Testy backendu działają na przypiętym profilu backend/.env.pytest, więc wynik nie
+# Testy backendu działają na przypiętym profilu config/test_profile.py, więc wynik nie
 # zależy od kluczy w backend/.env (lokalnych ani serwerowych). Z .env brane jest
 # tylko połączenie z bazą: wymagany działający lokalny PostgreSQL, bo pytest
 # zakłada tymczasową bazę test_*. Bramka sprawdza drzewo robocze — dokładnie to,
@@ -87,7 +89,8 @@ if problems:
 PYEOF
 step "ruff check";          "${PY}" -m ruff check .
 step "ruff format --check"; "${PY}" -m ruff format --check .
-step "mypy";                "${PY}" -m mypy .
+# The django-stubs plugin loads the settings: the test profile, not the keys of backend/.env
+step "mypy";                FLATFLOW_TEST_PROFILE=1 "${PY}" -m mypy .
 step "pytest";              "${PY}" -m pytest -q
 
 echo "==> Bramka jakości: frontend"
@@ -98,5 +101,11 @@ cd "${ROOT}/frontend"
 # moved store) is rebuilt instead of pnpm asking — and failing without a terminal.
 step "pnpm install --frozen-lockfile"; CI=true pnpm install --frozen-lockfile --reporter=silent
 step "pnpm check";          pnpm check
+
+# The browser test runs on a fresh local build of the same sources deploy.sh ships.
+echo "==> Bramka jakości: E2E (Playwright na buildzie frontendu)"
+step "pnpm build";          pnpm build --logLevel warn
+cd "${ROOT}/backend"
+step "pytest -m e2e";       "${PY}" -m pytest -q -m e2e e2e
 
 echo "==> Bramka jakości: OK"

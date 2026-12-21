@@ -1015,6 +1015,10 @@ else
 fi
 "$PY" -m pip check >/dev/null 2>&1 || warn "pip check zgłasza konflikt wersji: $("$PY" -m pip check 2>&1 | head -n 3)"
 ok "Zależności backendu zsynchronizowane"
+# Przeglądarka testów E2E (pytest -m e2e) w wersji zainstalowanego playwright; gdy już jest — nic.
+info "Playwright: Chromium dla testów E2E…"
+"$PY" -m playwright install chromium >/dev/null || die "python -m playwright install chromium nie powiódł się."
+ok "Chromium dla testów E2E"
 
 # -----------------------------------------------------------------------------
 # 4. Django: migracje + seed

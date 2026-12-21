@@ -22,7 +22,8 @@ PY="${BACKEND_DIR}/.venv/bin/python"
 
 on_error() {
   echo "BLAD: kopia bazy nie powiodla sie" >&2
-  "${PY}" manage.py backup_alert 2>/dev/null || true
+  # its own error (e.g. the database is down, so no recipients) stays visible in journald
+  "${PY}" manage.py backup_alert || true
 }
 trap on_error ERR
 

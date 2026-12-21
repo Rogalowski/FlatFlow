@@ -1,0 +1,348 @@
+import { beforeEach, describe, expect, it } from 'vitest'
+
+import type { Schemas } from '@/api/client'
+import { useNotificationsStore } from '@/stores/notifications'
+import { useSessionStore } from '@/stores/session'
+import { freshPinia, mountApp, settle } from '@/test/mount'
+import { answers, requests } from '@/test/setup'
+import SharePanel from '@/views/billing/SharePanel.vue'
+import LoginView from '@/views/LoginView.vue'
+
+const ME: Schemas['MeOut'] = {
+  id: 7,
+  email: 'ola@example.com',
+  display_name: 'Ola',
+  preferred_language: 'pl',
+  is_staff: false,
+  apartments: [{ id: 1, name: 'Na Krzywka', is_owner: false }],
+  unread_notifications: 0,
+}
+
+beforeEach(() => {
+  answers.clear()
+  requests.length = 0
+})
+
+describe('login', () => {
+  it('asks for a link and says where it went, without telling whether the account exists', async () => {
+    answers.set('POST /api/auth/request-link/', undefined)
+    const wrapper = await mountApp(LoginView)
+    await wrapper.find('input[type="email"]').setValue(' ola@example.com ')
+    await wrapper.find('form').trigger('submit')
+    await settle()
+    expect(requests.at(-1)).toMatchObject({ method: 'POST', path: '/api/auth/request-link/', body: { email: 'ola@example.com' } })
+    expect(wrapper.text()).toContain('Jeśli konto istnieje, wysłaliśmy link na ola@example.com')
+    expect(wrapper.find('a[href*="/auth/magic"]').exists()).toBe(false)
+  })
+
+  it('shows the link itself under the message when the backend returns it (development)', async () => {
+    const link = 'http://localhost:40088/auth/magic?token=abc'
+    answers.set('POST /api/auth/request-link/', { link })
+    const wrapper = await mountApp(LoginView)
+    await wrapper.find('input[type="email"]').setValue('ola@example.com')
+    await wrapper.find('form').trigger('submit')
+    await settle()
+    expect(wrapper.text()).toContain('Tryb deweloperski, link z maila:')
+    expect(wrapper.find('a[href*="/auth/magic"]').attributes('href')).toBe(link)
+  })
+
+  it('says in development when no link was made, and goes back to the form', async () => {
+    answers.set('POST /api/auth/request-link/', { link: null })
+    const wrapper = await mountApp(LoginView)
+    await wrapper.find('input[type="email"]').setValue('nikt@example.com')
+    await wrapper.find('form').trigger('submit')
+    await settle()
+    expect(wrapper.text()).toContain('link nie powstał')
+    const back = wrapper.findAll('button').find((b) => b.text() === 'Wpisz inny adres')
+    await back!.trigger('click')
+    expect(wrapper.find('input[type="email"]').exists()).toBe(true)
+  })
+})
+
+describe('the share panel', () => {
+  const share: Schemas['ShareOut'] = {
+    id: 5,
+    billing_period_id: 3,
+    tenancy_id: 2,
+    display_name: 'Ola',
+    days_present: 31,
+    room_weight_snapshot: '0.2971',
+    effective_weight_snapshot: '0.4021',
+    excluded_services: [12],
+    media_breakdown: { '11': '120.30', '12': '0.00' },
+    media_total: '120.30',
+    rent_amount: '0.00',
+    manual_adjustment: '0.00',
+    grand_total: '120.30',
+    due_date: '2026-02-09',
+    amount_paid: '20.30',
+    remaining_amount: '100.00',
+    payment_status: 'PARTIAL',
+    transfer_title: 'Media 01/2026 - Ola',
+    settled_at: null,
+    payments: [{ id: 1, amount: '20.30', paid_at: '2026-02-03', payment_method: 'BLIK', note: '', created_at: '2026-02-03T10:00:00Z' }],
+  }
+  const entry = (id: number, name: string) => ({
+    id: id * 10,
+    utility_service_id: id,
+    utility_service_name: name,
+    unit: '',
+    tariff_version_id: 1,
+    date_from: '2026-01-01',
+    date_to: '2026-01-31',
+    days_count: 31,
+    reading_date: null,
+    manual_quantity: null,
+    calculated_usage: null,
+    calculated_cost_gross: '1.00',
+    override_cost_gross: null,
+    split_method_override: null,
+    readings: [],
+    warnings: [],
+  })
+  const period = {
+    id: 3,
+    year: 2026,
+    month: 1,
+    period_type: 'FULL_MONTH',
+    date_from: '2026-01-01',
+    date_to: '2026-01-31',
+    days_in_month: 31,
+    reading_date: '2026-02-02',
+    include_rent: false,
+    published_at: '2026-02-02T10:00:00Z',
+    due_date: '2026-02-09',
+    label: '01/2026',
+    status: 'PUBLISHED',
+    notes: '',
+    total_gross: '300.00',
+    entries: [entry(11, 'Gaz'), entry(12, 'Internet')],
+    shares: [share],
+  } as Schemas['PeriodOut']
+  const apartment = {
+    bank_account_iban: 'PL61109010140000071219812874',
+    bank_recipient_name: 'Jacek R.',
+    owner_name: 'Jacek',
+    blik_phone: '',
+  } as Schemas['ApartmentOut']
+
+  async function mountPanel(owner: boolean) {
+    const pinia = freshPinia()
+    const session = useSessionStore(pinia)
+    session.me = { ...ME, apartments: [{ id: 1, name: 'Na Krzywka', is_owner: owner }] }
+    session.apartmentId = 1
+    return mountApp(SharePanel, { props: { share, period, apartment } }, pinia)
+  }
+
+  it('shows the breakdown, what is left with the transfer data and the QR code', async () => {
+    const text = (await mountPanel(false)).text().replace(/\u00a0/g, ' ')
+    expect(text).toContain('Gaz')
+    expect(text).toContain('120,30 zł')
+    expect(text).toContain('Internet (wyłączone)')
+    expect(text).toContain('Wpłacono 20,30 zł z 120,30 zł')
+    expect(text).toContain('PL61 1090 1014 0000 0712 1981 2874')
+    expect(text).toContain('Media 01/2026 - Ola')
+    const wrapper = await mountPanel(false)
+    // `v`: only a new address after a payment, so the browser fetches the code again (the server
+    // always encodes what is left)
+    expect(wrapper.find('img').attributes('src')).toBe('/api/shares/5/payment-qr/?v=100.00')
+    expect(wrapper.findAll('a').map((a) => a.attributes('href'))).toEqual([
+      '/api/shares/5/export-pdf/?lang=pl',
+      '/api/shares/5/export-pdf/?lang=en',
+    ])
+  })
+
+  it('lets only the owner record payments', async () => {
+    expect((await mountPanel(false)).text()).not.toContain('Dodaj wpłatę')
+    expect((await mountPanel(true)).text()).toContain('Dodaj wpłatę')
+  })
+})
+
+describe('the bell', () => {
+  it('offers a decision only on a waiting swap addressed to me', () => {
+    const pinia = freshPinia()
+    useSessionStore(pinia).me = ME
+    const store = useNotificationsStore(pinia)
+    const person = (id: number, name: string) => ({ id, display_name: name })
+    const swap = (id: number, target: number, status: string) => ({
+      id,
+      apartment_id: 1,
+      requester: person(3, 'Kamil'),
+      target_user: person(target, 'X'),
+      source_assignment_id: 1,
+      target_assignment_id: null,
+      status,
+      message: '',
+      created_at: '',
+      responded_at: null,
+    })
+    store.swaps = [swap(1, 7, 'PENDING'), swap(2, 7, 'ACCEPTED'), swap(3, 9, 'PENDING')]
+    const notice = (related: number) => ({ related_object_type: 'cleaning.cleaningswaprequest', related_object_id: related }) as Schemas['NotificationOut']
+    expect([1, 2, 3].map((id) => store.pendingSwap(notice(id))?.id)).toEqual([1, undefined, undefined])
+  })
+})
+
+describe('a draft period for the owner', () => {
+  it('warns about a reading gap and publishes with the chosen due date', async () => {
+    const pinia = freshPinia()
+    const session = useSessionStore(pinia)
+    session.me = { ...ME, apartments: [{ id: 1, name: 'Na Krzywka', is_owner: true }] }
+    session.apartmentId = 1
+    const draft = {
+      id: 3,
+      year: 2026,
+      month: 4,
+      period_type: 'FULL_MONTH',
+      date_from: '2026-04-01',
+      date_to: '2026-04-30',
+      days_in_month: 30,
+      reading_date: '2026-05-02',
+      include_rent: false,
+      published_at: null,
+      due_date: null,
+      label: '04/2026',
+      status: 'DRAFT',
+      notes: '',
+      total_gross: '40.00',
+      shares: [],
+      entries: [
+        {
+          id: 30,
+          utility_service_id: 1,
+          utility_service_name: 'Gaz',
+          unit: 'm3',
+          tariff_version_id: 1,
+          date_from: '2026-04-01',
+          date_to: '2026-04-30',
+          days_count: 30,
+          reading_date: null,
+          manual_quantity: null,
+          calculated_usage: '10.000',
+          calculated_cost_gross: '40.00',
+          override_cost_gross: null,
+          split_method_override: null,
+          readings: [{ id: 1, meter_id: 4, meter_name: 'Gazomierz', value_before: '100.000', value_after: '110.000' }],
+          warnings: [{ code: 'reading_gap', meter_id: 4, expected: '96.500', actual: '100.000', tariff_version_id: null }],
+        },
+      ],
+    }
+    const url = '/api/apartments/1/billing-periods/3/'
+    answers.set(`GET ${url}`, draft)
+    answers.set(`POST ${url}publish/`, { ...draft, status: 'PUBLISHED' })
+    const { default: PeriodView } = await import('@/views/billing/PeriodView.vue')
+    const wrapper = await mountApp(PeriodView, {}, pinia, '/apartments/1/billing/3')
+    await settle()
+    expect(wrapper.text()).toContain('Ostatni odczyt licznika to 96,5')
+    expect(wrapper.text()).toContain('10 m³') // what was measured, with the unit
+
+    await wrapper.findAll('button').find((b) => b.text() === 'Publikuj')!.trigger('click')
+    await settle()
+    await wrapper.find('input[type="date"]').setValue('2026-05-12')
+    await wrapper.findAll('form').at(-1)!.trigger('submit')
+    await settle()
+    expect(requests.find((r) => r.path === `${url}publish/`)?.body).toEqual({ due_date: '2026-05-12', notify: true })
+  })
+
+  it('shows no usage for a flat fee and adds up the shares exactly in the footer', async () => {
+    const pinia = freshPinia()
+    const session = useSessionStore(pinia)
+    session.me = { ...ME, apartments: [{ id: 1, name: 'Na Krzywka', is_owner: true }] }
+    session.apartmentId = 1
+    const share = (id: number, name: string, total: string, left: string) => ({
+      id,
+      billing_period_id: 4,
+      tenancy_id: id,
+      display_name: name,
+      days_present: 30,
+      room_weight_snapshot: '0.5000',
+      effective_weight_snapshot: '0.5000',
+      excluded_services: [],
+      media_breakdown: { '2': total },
+      media_total: total,
+      rent_amount: '0.00',
+      manual_adjustment: '0.00',
+      grand_total: total,
+      due_date: '2026-05-09',
+      amount_paid: '0.00',
+      remaining_amount: left,
+      payment_status: 'UNPAID',
+      transfer_title: '',
+      settled_at: null,
+      payments: [],
+    })
+    answers.set('GET /api/apartments/1/billing-periods/4/', {
+      id: 4,
+      year: 2026,
+      month: 4,
+      period_type: 'FULL_MONTH',
+      date_from: '2026-04-01',
+      date_to: '2026-04-30',
+      days_in_month: 30,
+      reading_date: null,
+      include_rent: false,
+      published_at: '2026-05-02T10:00:00Z',
+      due_date: '2026-05-09',
+      label: '04/2026',
+      status: 'PUBLISHED',
+      notes: '',
+      total_gross: '32.41',
+      entries: [
+        {
+          id: 40,
+          utility_service_id: 2,
+          utility_service_name: 'Śmieci',
+          unit: '',
+          tariff_version_id: 1,
+          date_from: '2026-04-01',
+          date_to: '2026-04-30',
+          days_count: 30,
+          reading_date: null,
+          manual_quantity: null,
+          calculated_usage: '0.000', // stored for a flat fee, not measured
+          calculated_cost_gross: '32.41',
+          override_cost_gross: null,
+          split_method_override: null,
+          readings: [],
+          warnings: [],
+        },
+      ],
+      shares: [share(1, 'Jacek', '16.21', '16.21'), share(2, 'Ola', '16.20', '0.10')],
+    })
+    const { default: PeriodView } = await import('@/views/billing/PeriodView.vue')
+    const wrapper = await mountApp(PeriodView, {}, pinia, '/apartments/1/billing/4')
+    await settle()
+    const utility = wrapper.findAll('li').find((li) => li.text().includes('Śmieci'))!
+    expect(utility.text().replace(/\u00a0/g, ' ')).not.toMatch(/\b0\b/)
+    const footer = wrapper.find('tfoot').text().replace(/\u00a0/g, ' ')
+    expect(footer).toContain('Suma')
+    expect(footer).toContain('32,41 zł')
+    expect(footer).toContain('16,31 zł')
+  })
+})
+
+describe('a new resident', () => {
+  it('gets the room rent when the rent field is left empty (the field is not sent)', async () => {
+    const pinia = freshPinia()
+    const session = useSessionStore(pinia)
+    session.me = { ...ME, apartments: [{ id: 1, name: 'Na Krzywka', is_owner: true }] }
+    session.apartmentId = 1
+    answers.set('POST /api/apartments/1/tenancies/', {})
+    const rooms = [
+      { id: 2, name: 'Pokój 2', area_m2: null, cost_weight: '0.2971', auto_weight_from_area: false, base_rent_monthly: '900.00', sort_order: 2, is_active: true },
+    ]
+    const { default: TenancyDialog } = await import('@/views/settings/TenancyDialog.vue')
+    const wrapper = await mountApp(TenancyDialog, { props: { mode: 'create', tenancy: null, rooms, visible: false } }, pinia)
+    await wrapper.setProps({ visible: true })
+    await settle()
+    const rent = wrapper.findAll('input').find((i) => i.attributes('inputmode') === 'decimal')!
+    expect(rent.attributes('placeholder')?.replace(/\u00a0/g, ' ')).toBe('puste = czynsz pokoju (900,00 zł)')
+    const name = wrapper.findAll('input').find((i) => i.attributes('maxlength') === '80')!
+    await name.setValue('Przemek')
+    await wrapper.find('input[type="email"]').setValue('przemek@example.com')
+    await wrapper.find('form').trigger('submit')
+    await settle()
+    const body = requests.find((r) => r.path === '/api/apartments/1/tenancies/')?.body as Record<string, unknown>
+    expect(body).toMatchObject({ room_id: 2, display_name: 'Przemek', email: 'przemek@example.com' })
+    expect(body).not.toHaveProperty('monthly_rent')
+  })
+})

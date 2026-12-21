@@ -1,0 +1,188 @@
+"""FlatFlow settings. Deployment-specific values come from ``backend/.env`` (django-environ).
+
+Under pytest (or with ``FLATFLOW_TEST_PROFILE=1``, used by the gate's mypy step) the profile in
+``config/test_profile.py`` replaces every key except the database ones.
+"""
+
+import os
+from pathlib import Path
+from urllib.parse import urlsplit
+
+import environ
+
+from config.test_profile import TEST_ENV
+
+BASE_DIR = Path(__file__).resolve().parent.parent
+
+environ.Env.read_env(BASE_DIR / ".env")
+if "PYTEST_VERSION" in os.environ or os.environ.get("FLATFLOW_TEST_PROFILE") == "1":
+    os.environ.update(TEST_ENV)
+env = environ.Env()
+
+SECRET_KEY = env("SECRET_KEY")
+DEBUG = env.bool("DEBUG", default=False)
+ALLOWED_HOSTS = env.list("ALLOWED_HOSTS", default=[])
+CSRF_TRUSTED_ORIGINS = env.list("CSRF_TRUSTED_ORIGINS", default=[])
+SITE_URL = env("SITE_URL").rstrip("/")
+APP_NAME = env("APP_NAME", default="FlatFlow")
+
+INSTALLED_APPS = [
+    "django.contrib.admin",
+    "django.contrib.auth",
+    "django.contrib.contenttypes",
+    "django.contrib.sessions",
+    "django.contrib.messages",
+    "config",  # before staticfiles, so its runserver (default port 40088) wins
+    "django.contrib.staticfiles",
+    "django_vite",
+    "apps.accounts",
+    "apps.apartments",
+    "apps.utilities",
+    "apps.notifications",
+    "apps.expenses",
+    "apps.cleaning",
+    "apps.maintenance",
+]
+
+MIDDLEWARE = [
+    "django.middleware.security.SecurityMiddleware",
+    # Static files (admin, the frontend build) straight from gunicorn, before sessions and the rest
+    "whitenoise.middleware.WhiteNoiseMiddleware",
+    "django.contrib.sessions.middleware.SessionMiddleware",
+    "django.middleware.common.CommonMiddleware",
+    "django.middleware.csrf.CsrfViewMiddleware",
+    "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "django.contrib.messages.middleware.MessageMiddleware",
+    "django.middleware.clickjacking.XFrameOptionsMiddleware",
+]
+
+ROOT_URLCONF = "config.urls"
+WSGI_APPLICATION = "config.wsgi.application"
+
+TEMPLATES = [
+    {
+        "BACKEND": "django.template.backends.django.DjangoTemplates",
+        "DIRS": [],
+        "APP_DIRS": True,
+        "OPTIONS": {
+            "context_processors": [
+                "django.template.context_processors.request",
+                "django.contrib.auth.context_processors.auth",
+                "django.contrib.messages.context_processors.messages",
+            ],
+        },
+    },
+]
+
+DATABASES = {"default": env.db("DATABASE_URL")}
+DATABASES["default"]["CONN_MAX_AGE"] = env.int("CONN_MAX_AGE", default=0)
+DATABASES["default"]["CONN_HEALTH_CHECKS"] = True
+_statement_timeout_ms = env.int("DB_STATEMENT_TIMEOUT_MS", default=0)
+if _statement_timeout_ms and DATABASES["default"]["ENGINE"] == "django.db.backends.postgresql":
+    DATABASES["default"].setdefault("OPTIONS", {})["options"] = (
+        f"-c statement_timeout={_statement_timeout_ms}"
+    )
+
+AUTH_USER_MODEL = "accounts.User"
+DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+
+LANGUAGE_CODE = "pl"
+LANGUAGES = [("pl", "Polski"), ("en", "English")]
+TIME_ZONE = "Europe/Warsaw"
+USE_I18N = True
+USE_TZ = True
+
+STATIC_URL = "static/"
+STATIC_ROOT = BASE_DIR / "staticfiles"
+MEDIA_URL = "media/"
+MEDIA_ROOT = BASE_DIR / "media"
+
+# The Vue app (frontend/): with DEBUG its scripts come from the Vite dev server (pnpm dev, HMR),
+# otherwise from the build manifest (pnpm build). Same STATIC_URL base as vite.config.ts
+FRONTEND_DIR = BASE_DIR.parent / "frontend"
+VITE_DEV_SERVER_PORT = 40089
+DJANGO_VITE = {
+    "default": {
+        "dev_mode": DEBUG,
+        "dev_server_port": VITE_DEV_SERVER_PORT,
+        "manifest_path": FRONTEND_DIR / "dist" / ".vite" / "manifest.json",
+    }
+}
+# On the server collectstatic copies the build next to the admin files and WhiteNoise serves them
+# (with gzip copies), indexed when gunicorn starts. Builds of earlier deploys stay, so a tab still
+# showing an older page keeps loading its scripts
+STATICFILES_DIRS = [FRONTEND_DIR / "dist"]
+STORAGES = {
+    "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+    "staticfiles": {"BACKEND": "whitenoise.storage.CompressedStaticFilesStorage"},
+}
+# Vite puts a content hash in every file name under assets/: cached for good, not for 60 seconds
+WHITENOISE_IMMUTABLE_FILE_TEST = r"^/static/assets/.+-[\w-]{8}\.\w+$"
+
+# Session cookie: HttpOnly (Django default), Secure outside DEBUG, SameSite=Lax, 30 days
+SESSION_COOKIE_AGE = env.int("SESSION_COOKIE_AGE", default=2592000)
+SESSION_COOKIE_SAMESITE = "Lax"
+SESSION_COOKIE_SECURE = not DEBUG
+CSRF_COOKIE_SECURE = not DEBUG
+
+# DEBUG prints mails (and the Magic Link in them) to the console. Django 6.1 MAILERS format; the
+# .env keys keep their EMAIL_* names
+MAILERS = {
+    "default": {
+        "BACKEND": "django.core.mail.backends.console.EmailBackend"
+        if DEBUG
+        else "django.core.mail.backends.smtp.EmailBackend",
+        "OPTIONS": {}
+        if DEBUG
+        else {
+            "host": env("EMAIL_HOST", default="localhost"),
+            "port": env.int("EMAIL_PORT", default=587),
+            "username": env("EMAIL_HOST_USER", default=""),
+            "password": env("EMAIL_HOST_PASSWORD", default=""),
+            "use_tls": env.bool("EMAIL_USE_TLS", default=True),
+            # seconds; without it a hung SMTP server blocks a request or the reminders forever
+            "timeout": env.int("EMAIL_TIMEOUT", default=20),
+        },
+    }
+}
+DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", default="FlatFlow <noreply@localhost>")
+
+# Logs to stderr: the runserver console, journald behind gunicorn. Without DEBUG Django's default
+# sends the traceback of a 500 only by mail to ADMINS (none here), so the "django" logger is routed
+# to stderr as well
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "handlers": {"console": {"class": "logging.StreamHandler"}},
+    "loggers": {
+        "apps": {"handlers": ["console"], "level": "INFO"},
+        "django": {"handlers": ["console"], "level": "INFO" if DEBUG else "ERROR"},
+        # The gunicorn port is also open straight from the internet (mikr.us forwards it):
+        # scanners with a foreign Host header get 400 without an error line each
+        "django.security.DisallowedHost": {"handlers": [], "propagate": False},
+    },
+}
+
+# FlatFlow
+ALLOW_PUBLIC_SIGNUP = env.bool("ALLOW_PUBLIC_SIGNUP", default=False)
+MAGIC_LINK_LOGIN_TTL_MINUTES = env.int("MAGIC_LINK_LOGIN_TTL_MINUTES", default=15)
+MAGIC_LINK_INVITE_TTL_HOURS = env.int("MAGIC_LINK_INVITE_TTL_HOURS", default=24)
+MAGIC_LINK_RATE_WINDOW_MINUTES = 10
+# Development logs in over and over from one address: 10x the limits there
+_RATE_FACTOR = 10 if DEBUG else 1
+MAGIC_LINK_RATE_PER_EMAIL = 3 * _RATE_FACTOR
+MAGIC_LINK_RATE_PER_IP = 10 * _RATE_FACTOR
+# Development only: request-link/ also returns the login link and the login page shows it (manual
+# and E2E testing without a mailbox). Needs DEBUG and a local SITE_URL, so DEBUG switched on by
+# hand on a server never hands out login links; `check --deploy` refuses it as well (E006)
+MAGIC_LINK_IN_RESPONSE = DEBUG and urlsplit(SITE_URL).hostname in ("localhost", "127.0.0.1")
+# Reverse proxies in front of the app; the client IP is the NUM_PROXIES-th X-Forwarded-For entry
+# from the right (0: REMOTE_ADDR)
+NUM_PROXIES = env.int("NUM_PROXIES", default=0)
+COVER_IMAGE_MAX_BYTES = 5 * 1024 * 1024
+
+# HTTPS ends at the proxy, which overwrites X-Forwarded-Proto: trusted only behind one
+if NUM_PROXIES:
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+SECURE_SSL_REDIRECT = env.bool("SECURE_SSL_REDIRECT", default=False)
+SECURE_HSTS_SECONDS = env.int("SECURE_HSTS_SECONDS", default=0)

@@ -1,0 +1,60 @@
+@import 'tailwindcss';
+
+/* Biophilic Modern, Light Mode only (spec section 8) */
+@theme {
+  --color-canvas: #f7f9f8;
+  --color-surface: #ffffff;
+  --color-line: #e2e8e5;
+  --color-forest: #1b4332;
+  --color-sage: #2d6a4f;
+  --color-leaf: #e8f3ee;
+  --color-ink: #111815;
+  --color-muted: #5c6b64;
+  --color-warn: #d97706;
+  --color-warn-tint: #fdf3e4;
+  --color-alert: #dc2626;
+  --color-alert-tint: #fdecec;
+  --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+}
+
+@layer base {
+  html {
+    color-scheme: light;
+    accent-color: var(--color-sage);
+  }
+
+  /* The page does not scroll under an open modal dialog */
+  html:has(dialog:modal) {
+    overflow: hidden;
+  }
+
+  body {
+    @apply bg-canvas text-ink font-sans antialiased;
+  }
+
+  table,
+  .num {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+@layer components {
+  .card {
+    @apply rounded-xl border border-line bg-surface shadow-sm;
+  }
+
+  /* Text, number, date fields, <select> and <textarea> */
+  .field {
+    /* 16 px on a phone: iOS zooms into smaller fields on focus */
+    @apply w-full rounded-lg border border-line bg-surface px-3 py-2 text-base font-normal text-ink transition-colors sm:text-sm;
+    @apply placeholder:text-muted/70 hover:border-sage/60;
+    @apply focus:border-sage focus:ring-2 focus:ring-sage/25 focus:outline-none;
+    @apply disabled:cursor-not-allowed disabled:bg-canvas disabled:text-muted;
+    @apply user-invalid:border-alert;
+  }
+
+  /* Native checkbox in the palette colour (accent-color on html) */
+  .check {
+    @apply size-4 shrink-0 cursor-pointer;
+  }
+}

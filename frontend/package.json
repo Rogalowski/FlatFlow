@@ -1,0 +1,46 @@
+{
+  "name": "flatflow-frontend",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.34.10",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "node -e \"require('node:fs').promises.rm('dist', { recursive: true, force: true })\" && vite build",
+    "typecheck": "vue-tsc --build",
+    "lint": "eslint .",
+    "test": "vitest run",
+    "check": "vue-tsc --build && eslint . && vitest run && pnpm api:check",
+    "api:types": "openapi-typescript src/api/openapi.json --output src/api/schema.d.ts --default-non-nullable=false",
+    "api:check": "openapi-typescript src/api/openapi.json --output src/api/schema.d.ts --default-non-nullable=false --check"
+  },
+  "dependencies": {
+    "@lucide/vue": "^1.94.0",
+    "chart.js": "^4.6.3",
+    "openapi-fetch": "^0.17.0",
+    "pinia": "^4.1.1",
+    "vue": "^3.5.48",
+    "vue-chartjs": "^5.3.7",
+    "vue-i18n": "^11.5.2",
+    "vue-router": "^5.7.6"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/node": "^24.19.5",
+    "@vitejs/plugin-vue": "^6.1.2",
+    "@vue/eslint-config-typescript": "^14.9.0",
+    "@vue/test-utils": "^2.6.0",
+    "@vue/tsconfig": "^0.9.1",
+    "eslint": "^10.17.0",
+    "eslint-plugin-vue": "^10.13.0",
+    "jsdom": "^31.3.0",
+    "openapi-typescript": "^7.13.0",
+    "tailwindcss": "^4.3.5",
+    "typescript": "~5.9.3",
+    "vite": "^8.4.4",
+    "vitest": "^5.1.2",
+    "vue-tsc": "^3.4.3"
+  }
+}

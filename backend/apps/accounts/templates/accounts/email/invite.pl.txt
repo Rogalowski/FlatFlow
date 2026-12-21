@@ -1,0 +1,13 @@
+{% autoescape off %}{{ app_name }}: zaproszenie do mieszkania {{ apartment.name }}
+Cześć {{ user.display_name }},
+
+{{ apartment.owner.display_name }} zaprasza Cię do mieszkania „{{ apartment.name }}” w {{ app_name }}:
+rozliczenia mediów, wspólne zakupy i grafik sprzątania w jednym miejscu.
+
+Kliknij, aby dołączyć:
+
+{{ link }}
+
+Link działa jeden raz i wygasa po {{ ttl_hours }} h. Później zalogujesz się, podając swój adres
+e-mail na stronie logowania.
+{% endautoescape %}

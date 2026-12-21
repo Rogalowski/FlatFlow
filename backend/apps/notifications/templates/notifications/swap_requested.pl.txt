@@ -1,0 +1,4 @@
+{% autoescape off %}{{ requester }} prosi o zamianę sprzątania
+Obowiązek: {{ duty }} ({{ when }}).{% if offer %} W zamian: {{ offer }}.{% endif %}{% if message %}
+Wiadomość: {{ message }}{% endif %}
+Potwierdź lub odrzuć zamianę w aplikacji.{% endautoescape %}

@@ -1,0 +1,2 @@
+{% autoescape off %}Zamiana sprzątania {% if accepted %}przyjęta{% else %}odrzucona{% endif %}
+{{ target }} {% if accepted %}przyjmuje{% else %}odrzuca{% endif %} zamianę: {{ duty }} ({{ when }}).{% endautoescape %}

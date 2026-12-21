@@ -1,0 +1,4 @@
+{% autoescape off %}{{ requester }} asks to swap a cleaning duty
+Duty: {{ duty }} ({{ when }}).{% if offer %} In exchange: {{ offer }}.{% endif %}{% if message %}
+Message: {{ message }}{% endif %}
+Accept or reject the swap in the app.{% endautoescape %}

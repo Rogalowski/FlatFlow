@@ -1,0 +1,3 @@
+{% autoescape off %}Przypomnienie: zaległa wpłata za {{ label }}
+Pozostało do zapłaty {{ remaining|floatformat:2 }} zł, termin minął {{ due_date|date:"d.m.Y" }}.
+Tytuł przelewu: {{ transfer_title }}{% endautoescape %}

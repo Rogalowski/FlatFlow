@@ -1,2 +1,200 @@
 # FlatFlow
-FlatFlow
+
+Dwujęzyczna (PL/EN) aplikacja do rozliczania mediów i najmu, wspólnych zakupów, sprzątania i serwisu
+w mieszkaniach. Specyfikacja: `FlatFlow_Specyfikacja_Final.docx` (kopia: `docs/FlatFlow_Specyfikacja.md`),
+plan etapów i decyzje: `.kiro/specs/`.
+
+Stan: backend (API + panel admina) i frontend Vue 3 (Etap 4). Etap 5 (testy E2E i deploy na VPS)
+w toku: `prod` skonfigurowany (sekcja „Serwer (mikr.us)”), czeka na domenę i pierwszy deploy.
+
+## Backend — pierwsze uruchomienie (PowerShell, katalog `backend`)
+
+1. Konfiguracja: `.venv\Scripts\python.exe scripts\init_dev_env.py` tworzy `backend/.env`
+   (`--example` tworzy opisany szablon `backend/.env.example`). Istniejącego `.env` nie nadpisuje.
+2. Baza PostgreSQL (raz; pyta o hasło użytkownika `postgres`):
+   ```powershell
+   & "C:\Program Files\PostgreSQL\19\bin\createdb.exe" -U postgres -h localhost flatflow
+   ```
+   W `backend/.env` zmień **wartość** `DATABASE_URL` (linie z `#` to komentarze — zostaw je):
+   `DATABASE_URL=postgres://postgres:HASLO@localhost:5432/flatflow` (znaki specjalne w haśle:
+   `@` → `%40`, `:` → `%3A`, `/` → `%2F`, `#` → `%23`). Bez tego kroku aplikacja działa na SQLite.
+3. Tabele i pierwszy właściciel:
+   ```powershell
+   .venv\Scripts\python.exe manage.py migrate
+   $env:DJANGO_SUPERUSER_EMAIL = "ty@example.com"; $env:DJANGO_SUPERUSER_DISPLAY_NAME = "Jacek"
+   .venv\Scripts\python.exe manage.py createsuperuser --noinput
+   ```
+4. Dane 2026 z arkusza (Sty–Lis: media, wspólne zakupy, grafik sprzątania, serwis; idempotentnie —
+   każda sekcja dopisuje się tylko, gdy jej jeszcze nie ma; `--owner-email` = adres z kroku 3,
+   inaczej właścicielem zostanie adres z komórki B4 arkusza):
+   ```powershell
+   .venv\Scripts\python.exe manage.py seed_2026 --file (Resolve-Path ..\NaKrzywka*.xlsx) --owner-email ty@example.com
+   ```
+
+## Frontend — pierwsze uruchomienie (katalog `frontend`)
+
+Node 24 i pnpm 10 (wersja w `package.json` → `packageManager`):
+
+```powershell
+pnpm install
+```
+
+## Praca na co dzień: dwa terminale
+
+1. `backend`: `.venv\Scripts\python.exe manage.py runserver` (port 40088)
+2. `frontend`: `pnpm dev` (Vite, port 40089, odświeżanie na żywo)
+
+Aplikację otwierasz zawsze pod **http://localhost:40088** (Django podaje stronę, a skrypty Vue
+przychodzą z Vite, gdy `DEBUG=True`). Port 40089 sam w przeglądarce nic nie pokaże.
+
+Logowanie: wpisz e-mail na stronie logowania. Z `DEBUG=True` (i `SITE_URL` na localhost) mail nie
+wychodzi, a link do logowania pojawia się na stronie pod komunikatem „Jeśli konto istnieje…” (i w
+konsoli `runserver` jako `Magic link (LOGIN) for ...`) — kliknij go. Na serwerze (`DEBUG=False`)
+link idzie tylko mailem. Panel admina: http://localhost:40088/admin/ (ta sama sesja), dokumentacja API:
+http://localhost:40088/api/docs.
+
+Bez `pnpm dev` (albo z `DEBUG=False`) Django bierze skrypty z `frontend/dist`: zbuduj je raz
+`pnpm build`.
+
+## Przypomnienia
+
+Zaległe wpłaty, plan sprzątania w niedzielę od 18:00, dyżury i serwis od 08:00:
+`.venv\Scripts\python.exe manage.py send_reminders` (opcjonalnie `--now 2026-12-20T18:05`).
+Każde przypomnienie wychodzi raz w swoim oknie, więc komendę można puszczać dowolnie często; na
+serwerze uruchamia ją co 15 min timer `systemd --user` (sekcja „Serwer”). Z `DEBUG=True` maile
+trafiają do konsoli; w produkcji `EMAIL_TIMEOUT` (domyślnie 20 s) ogranicza czekanie na serwer SMTP.
+
+## Bramka jakości
+
+Skill Kiro `backend-gate` (ruff, format, mypy strict, pytest, `pnpm check`, `pnpm build`, test E2E).
+Po zmianie schematów API: `manage.py export_openapi` (cwd `backend`) i `pnpm api:types`
+(cwd `frontend`), inaczej test schematu w pytest i `pnpm api:check` w `pnpm check` są czerwone.
+
+Test E2E w przeglądarce (Playwright, `backend/e2e/`): Owner dodaje Grudzień 2026 przez UI, lokator
+widzi rachunek, QR i PDF, Owner księguje wpłatę. Raz pobierz przeglądarkę, potem uruchamiaj po
+`pnpm build` (cwd `backend`; serwer testowy startuje sam):
+
+```powershell
+.venv\Scripts\python.exe -m playwright install chromium
+.venv\Scripts\python.exe -m pytest -m e2e e2e
+```
+
+Z oknem przeglądarki: dopisz `--headed --slowmo 300`. Zrzuty wszystkich widoków (desktop i
+telefon) do przeglądu wyglądu: `.venv\Scripts\python.exe -m pytest -m screens e2e`, pliki PNG w
+`%TEMP%\flatflow-screens`.
+
+`bash scripts/predeploy_check.sh` (Git Bash) to ta sama bramka przed deployem, dodatkowo sprawdza,
+czy `backend/.venv` i `frontend/node_modules` odpowiadają lockom. `bash scripts/setup_dev.sh`
+synchronizuje środowisko (baza, venv z locka, Chromium dla E2E, migracje, seed, pnpm).
+
+## Serwer (mikr.us)
+
+`prod`: VPS zack264 (alias SSH `flatflow`, `zack264.mikrus.xyz`), użytkownik `flatflow`, katalog
+`/cytrus/flatflow`, gunicorn na porcie 20264 (IPv6 `[2a01:4f9:3a:2345::264]:20264`, IPv4
+`srv57.mikr.us:20264`). Baza: PostgreSQL mikr.us `mws03.mikr.us:53337` (baza i użytkownik
+`flatflow`). Poczta: `mail.zack264.mikr.dev:587` (STARTTLS). HTTPS: `https://flatflow.mikrus.dev`
+(Cloudflare i proxy mikr.us przed portem 20264; ta domena idzie do `SITE_URL`). Na razie tylko
+`prod`, bez `test`.
+
+### 1. Raz, jako root na VPS
+
+```bash
+adduser --disabled-password --gecos "" flatflow
+install -d -m 700 -o flatflow -g flatflow /home/flatflow/.ssh
+install -m 600 -o flatflow -g flatflow ~/.ssh/authorized_keys /home/flatflow/.ssh/authorized_keys
+loginctl enable-linger flatflow            # usługi bez sesji SSH i po restarcie serwera
+install -d -m 755 /cytrus
+install -d -m 700 -o flatflow -g flatflow /cytrus/flatflow
+apt-get update && apt-get install -y curl tar rsync postgresql-client
+# pg_dump musi mieć wersję główną >= serwera bazy (inaczej odmówi zrzutu):
+pg_dump --version
+psql -h mws03.mikr.us -p 53337 -U flatflow -d flatflow -tAc 'show server_version'
+```
+
+Starszy `pg_dump` niż serwer: `postgresql-client-<wersja>` z repozytorium apt.postgresql.org.
+
+Lokalnie w `~/.ssh/config` alias `flatflow` loguje jako `flatflow` (deploy odmawia pracy jako
+root); do roota osobny alias:
+
+```
+Host flatflow
+    HostName zack264.mikrus.xyz
+    User flatflow
+```
+
+### 2. `backend/.env` na serwerze (jako `flatflow`)
+
+```bash
+ssh flatflow
+install -d -m 700 /cytrus/flatflow/backend
+nano /cytrus/flatflow/backend/.env
+```
+
+Treść: `backend/.env.example` z wartościami z linii „Prod:” (tylko znaki ASCII). Deploy go nie
+nadpisuje i ustawia mu `chmod 600`; `manage.py check --deploy` odrzuca `DEBUG=True`, `SITE_URL` bez
+https, `CHANGE_ME` w sekretach, `NUM_PROXIES=0` i inne braki, zanim cokolwiek zmieni w bazie.
+
+### 3. Deploy (Git Bash, korzeń repo)
+
+```bash
+./deploy.sh prod
+```
+
+Bramka lokalnie (z testem E2E), wysyłka, venv z locka, `check --deploy`, migracje, build, restart
+gunicorna, timery, smoke test (`smoke_live`: strona, API, statyka, SMTP, `SITE_URL` po HTTPS).
+
+Pierwszy deploy z `SECURE_SSL_REDIRECT=False` i `SECURE_HSTS_SECONDS=0`. Gdy smoke test przejdzie
+(`ok public https`), ustaw `SECURE_SSL_REDIRECT=True` i deploy jeszcze raz (smoke sprawdzi
+przekierowanie i to, że proxy podaje `X-Forwarded-Proto`), a po kilku dniach bez problemów
+`SECURE_HSTS_SECONDS=31536000`.
+
+Liczba proxy (`NUM_PROXIES`): przed aplikacją są Cloudflare i (prawdopodobnie) proxy mikr.us, a
+limit logowań bierze IP klienta z `X-Forwarded-For`. Po pierwszym deployu poproś o link do
+logowania z telefonu (bez Wi-Fi) i porównaj zapisany adres z IP telefonu:
+
+```bash
+cd /cytrus/flatflow/backend
+.venv/bin/python manage.py shell -c "from apps.accounts.models import LinkRequest; print(LinkRequest.objects.order_by('-created_at').values_list('ip', flat=True).first())"
+```
+
+Adres Cloudflare albo mikr.us zamiast telefonu: `NUM_PROXIES=2` i deploy jeszcze raz.
+
+### 4. Pierwszy właściciel i dane 2026 (raz, `ssh flatflow`)
+
+```bash
+cd /cytrus/flatflow/backend
+DJANGO_SUPERUSER_EMAIL=ty@example.com DJANGO_SUPERUSER_DISPLAY_NAME=Jacek \
+  .venv/bin/python manage.py createsuperuser --noinput
+```
+
+Dane Sty–Lis 2026 (lokalnie: `scp NaKrzywka*.xlsx flatflow:/cytrus/flatflow/seed-2026.xlsx`):
+
+```bash
+.venv/bin/python manage.py seed_2026 --file ../seed-2026.xlsx --owner-email ty@example.com
+rm ../seed-2026.xlsx
+```
+
+Lokatorzy z seedu mają adresy `@flatflow.invalid` (nie dostają maili): prawdziwy adres wpisz w
+panelu admina (`/admin/`, Użytkownicy), potem zaproszenie z ustawień mieszkania.
+
+### 5. Kopie bazy
+
+Timer `flatflow-prod-backup.timer` codziennie ok. 03:30: `pg_dump` do `~/backups/flatflow`
+(30 dni), błąd = mail do superuserów (`backup_alert`). Test kopii:
+
+```bash
+ssh flatflow 'cd /cytrus/flatflow/backend && bash scripts/backup_db.sh && bash scripts/restore_check.sh'
+```
+
+Bez prawa `CREATEDB` (baza współdzielona mikr.us) `restore_check.sh` sprawdza tylko czytelność
+archiwum. Pełne odtworzenie raz na jakiś czas lokalnie:
+`scp flatflow:backups/flatflow/db-<data>.dump .` i `pg_restore --no-owner -d <pusta baza> db-<data>.dump`.
+
+### 6. Logi i usługi (`ssh flatflow`)
+
+```bash
+journalctl --user -u flatflow-prod -n 100            # gunicorn, błędy 500, logi aplikacji
+journalctl --user -u flatflow-prod-reminders -n 50   # przypomnienia (co 15 min)
+journalctl --user -u flatflow-prod-backup -n 50      # kopie
+systemctl --user list-timers 'flatflow-*'
+```

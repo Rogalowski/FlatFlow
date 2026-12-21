@@ -1,0 +1,121 @@
+r"""Write the backend configuration from one template (``TEMPLATE``, every key explained).
+
+    backend\.venv\Scripts\python.exe backend\scripts\init_dev_env.py [--database-url URL]
+        backend/.env for local development: random SECRET_KEY (never printed), DEBUG=True,
+        SQLite in backend/db.sqlite3 unless --database-url is given. An existing .env is never
+        overwritten.
+    backend\.venv\Scripts\python.exe backend\scripts\init_dev_env.py --example
+        backend/.env.example: the committed template with placeholders (regenerated each run).
+
+``config/tests/test_settings_isolation.py`` checks that ``TEMPLATE`` has every key that
+``config/settings.py`` reads and stays ASCII.
+"""
+
+import argparse
+import secrets
+from pathlib import Path
+from urllib.parse import quote
+
+BACKEND = Path(__file__).resolve().parent.parent
+# Percent-encoded: the repo path has spaces and an em dash, the file stays ASCII
+DEFAULT_DATABASE_URL = f"sqlite:///{quote((BACKEND / 'db.sqlite3').as_posix(), safe='/:')}"
+PLACEHOLDER = "CHANGE_ME"
+EXAMPLE_DATABASE_URL = f"postgres://flatflow:{PLACEHOLDER}@127.0.0.1:5432/flatflow"
+
+TEMPLATE = """\
+# FlatFlow backend configuration (backend/.env), read by config/settings.py (django-environ).
+# Never commit backend/.env: it holds secrets. backend/.env.example is the committed template,
+# both come from backend/scripts/init_dev_env.py.
+# The values are for local development; "Prod:" says what to set on the server.
+# Keep the file ASCII only: non-ASCII characters pasted over SSH break it.
+
+# --- Core ---------------------------------------------------------------------------------
+# Name in mail subjects and the API title.
+APP_NAME=FlatFlow
+# True: Django error pages, /api/docs, mails (and Magic Links) printed to the runserver
+# console and the login link shown on the login page (only with a localhost SITE_URL),
+# cookies without the Secure flag (required on http://localhost). Prod: False.
+DEBUG=True
+# Signs sessions and CSRF tokens: long, random, different on every server; changing it logs
+# everybody out. Generate one:
+#   backend\\.venv\\Scripts\\python.exe -c "import secrets; print(secrets.token_urlsafe(50))"
+SECRET_KEY={secret_key}
+# Host names the app answers to, comma separated, without scheme or port.
+# Prod: the domain, e.g. flatflow.example.pl
+ALLOWED_HOSTS=localhost,127.0.0.1
+# Origins (scheme://host:port) allowed to send POST / PATCH / DELETE with the session cookie.
+# Prod: https://flatflow.example.pl
+CSRF_TRUSTED_ORIGINS=http://localhost:40088,http://127.0.0.1:40088,http://localhost:5173
+# Public address of the app: the links in mails point here (/auth/magic?token=...).
+# Prod: https://flatflow.example.pl
+SITE_URL=http://localhost:40088
+
+# --- Database -----------------------------------------------------------------------------
+# PostgreSQL: postgres://USER:PASSWORD@HOST:5432/DBNAME (USER needs CREATEDB for pytest).
+# Percent-encode special characters of the password: @ -> %40, : -> %3A, / -> %2F, # -> %23.
+# Interim SQLite: sqlite:///C:/path/to/db.sqlite3 (a space -> %20).
+DATABASE_URL={database_url}
+# Seconds a database connection is reused (0: a new one per request). Prod: e.g. 60.
+CONN_MAX_AGE=0
+# PostgreSQL only: cancel queries longer than this many milliseconds (0: no limit).
+# Prod: e.g. 30000.
+DB_STATEMENT_TIMEOUT_MS=0
+
+# --- Login (Magic Link) -------------------------------------------------------------------
+# False: accounts only for invited tenants and the owner from createsuperuser (spec start).
+# True: anyone can register as an owner.
+ALLOW_PUBLIC_SIGNUP=False
+# Session length in seconds (2592000 = 30 days, spec).
+SESSION_COOKIE_AGE=2592000
+# Lifetime of a login link (minutes) and of an invitation link (hours); spec: 15 / 24.
+MAGIC_LINK_LOGIN_TTL_MINUTES=15
+MAGIC_LINK_INVITE_TTL_HOURS=24
+# Reverse proxies in front of the app. The rate limit of /api/auth/request-link/ takes the
+# client IP from X-Forwarded-For behind them, and with 1 or more Django trusts the https in
+# X-Forwarded-Proto. Local: 0. Prod behind the hosting proxy: 1.
+NUM_PROXIES=0
+
+# --- HTTPS (production) -------------------------------------------------------------------
+# Redirect http:// to https:// (behind the proxy needs NUM_PROXIES=1). Local: False. Prod: True.
+SECURE_SSL_REDIRECT=False
+# Seconds browsers keep to https only (HSTS). Local: 0. Prod: 31536000 (a year), set once the
+# site works over https: a browser that saw it refuses plain http to the domain that long.
+SECURE_HSTS_SECONDS=0
+
+# --- Mail ---------------------------------------------------------------------------------
+# Sender of all mails; the SMTP account must be allowed to send as this address.
+DEFAULT_FROM_EMAIL=FlatFlow <noreply@localhost>
+# SMTP server, used only with DEBUG=False (with DEBUG=True mails go to the console).
+# Port 587 with EMAIL_USE_TLS=True (STARTTLS); port 465 (implicit SSL) is not supported.
+EMAIL_HOST=localhost
+EMAIL_PORT=587
+EMAIL_HOST_USER=
+EMAIL_HOST_PASSWORD=
+EMAIL_USE_TLS=True
+# Seconds to wait for the SMTP server before giving up (the mail is then logged as failed).
+EMAIL_TIMEOUT=20
+"""
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Write backend/.env or backend/.env.example.")
+    parser.add_argument("--database-url", default=DEFAULT_DATABASE_URL)
+    parser.add_argument(
+        "--example", action="store_true", help="write the template backend/.env.example"
+    )
+    parser.add_argument("--output", type=Path, help=argparse.SUPPRESS)
+    args = parser.parse_args()
+    if args.example:
+        output = args.output or BACKEND / ".env.example"
+        text = TEMPLATE.format(secret_key=PLACEHOLDER, database_url=EXAMPLE_DATABASE_URL)
+    else:
+        output = args.output or BACKEND / ".env"
+        if output.exists():
+            raise SystemExit(f"{output} already exists - not overwritten")
+        text = TEMPLATE.format(secret_key=secrets.token_urlsafe(50), database_url=args.database_url)
+    output.write_text(text, encoding="ascii")
+    print(f"Created {output}")
+
+
+if __name__ == "__main__":
+    main()

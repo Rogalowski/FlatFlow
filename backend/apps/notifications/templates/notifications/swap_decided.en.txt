@@ -1,0 +1,2 @@
+{% autoescape off %}Cleaning swap {% if accepted %}accepted{% else %}rejected{% endif %}
+{{ target }} {% if accepted %}accepted{% else %}rejected{% endif %} the swap: {{ duty }} ({{ when }}).{% endautoescape %}

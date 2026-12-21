@@ -1,0 +1,2 @@
+{% autoescape off %}Nowa taryfa: {{ tariff_name }}
+{{ service_name }}: nowe stawki obowiązują od {{ valid_from|date:"d.m.Y" }}.{% endautoescape %}

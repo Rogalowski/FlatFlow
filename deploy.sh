@@ -4,10 +4,13 @@
 # Na żądanie z localhosta: buduje frontend lokalnie, wysyła źródła z gotowym
 # frontend/dist, na serwerze instaluje backend i restartuje usługę.
 #
-# Środowiska — każde na własnym VPS i własnym użytkowniku bez roota
-# (katalogi pod REMOTE_BASE, domyślnie /cytrus; serwer i porty do uzupełnienia):
+# Środowiska — każde na własnym użytkowniku bez roota (katalogi pod REMOTE_BASE,
+# domyślnie /cytrus):
+#   prod → VPS mikr.us zack264 (alias SSH "flatflow"), użytkownik flatflow,
+#          /cytrus/flatflow, usługa flatflow-prod, gunicorn na porcie 20264
 #   test → użytkownik flatflow-test, /cytrus/flatflow-test, usługa flatflow-test
-#   prod → użytkownik flatflow,      /cytrus/flatflow,      usługa flatflow-prod
+#          (na razie nieużywane: tylko prod; serwer, port i baza do ustalenia)
+# Kroki roota na serwerze i plik backend/.env: README, „Serwer (mikr.us)”.
 #
 # Połączenie SSH:
 #   Domyślnie alias z ~/.ssh/config o nazwie katalogu: "flatflow-test" / "flatflow"
@@ -29,16 +32,17 @@
 # Wymagania na serwerze (jednorazowo, root): użytkownik aplikacji właścicielem
 # katalogu, `loginctl enable-linger <użytkownik>` (usługi bez sesji SSH i po restarcie
 # serwera), curl + tar + sha256sum (+ rsync), plik backend/.env w katalogu danego
-# środowiska (oraz biblioteki systemowe WeasyPrint, jeśli PDF używa WeasyPrint).
+# środowiska. PDF (ReportLab) i QR (segno) to czysty Python: bez bibliotek systemowych.
 # .env NIE jest wysyłany. Pythona deploy instaluje sam, w ~/.local/opt użytkownika
 # aplikacji (bez roota; każda aplikacja ma własną wersję). Node i pnpm na serwerze
-# niepotrzebne: frontend buduje się lokalnie (vite build z APP_ENV środowiska, z
-# node_modules zgodnego z pnpm-lock.yaml), na serwer idzie gotowy frontend/dist —
-# budowanie na wspólnym VPS zjadało do ~700 MB RAM (vue-tsc) obok działających aplikacji.
+# niepotrzebne: frontend buduje się lokalnie (pnpm build w bramce, z node_modules zgodnego z
+# pnpm-lock.yaml), na serwer idzie ten sam frontend/dist, który przeszedł test E2E — budowanie
+# na wspólnym VPS zjadało do ~700 MB RAM (vue-tsc) obok działających aplikacji.
 #
 # Przed wysyłką deploy uruchamia lokalnie bramkę jakości (scripts/predeploy_check.sh:
-# ruff, mypy, pytest, pnpm check). Wymaga lokalnego backend/.venv, pnpm i działającego
-# PostgreSQL (pytest zakłada bazę test_*). Czerwona bramka przerywa deploy.
+# ruff, mypy, pytest, pnpm check, pnpm build, test E2E w Playwright). Wymaga lokalnego
+# backend/.venv, pnpm, Chromium Playwrighta (setup_dev.sh) i działającego PostgreSQL
+# (pytest zakłada bazę test_*). Czerwona bramka przerywa deploy.
 #
 # Pełny audyt bezpieczeństwa (scripts/audit.sh: pip-audit na requirements-lock.txt,
 # pnpm audit --prod, bandit) — na pytanie [t/N] (bez terminala: pominięty) albo flagą;
@@ -49,10 +53,13 @@
 #
 # Na serwerze, na PRAWDZIWYM backend/.env (testy pytest działają tylko lokalnie):
 #   1. przed migracją i restartem: `manage.py check --deploy` (config/checks.py) —
-#      błąd konfiguracji przerywa deploy, stara wersja dalej działa;
-#   2. po restarcie: `manage.py smoke_live --probes` (config/live_checks.py) — tylko
-#      odczyt: strona, API, CSRF, statyka, Basic Auth, SMTP, przekierowanie http->https
-#      (SECURE_SSL_REDIRECT). Błąd = deploy kończy się błędem (bez automatycznego wycofania).
+#      błąd konfiguracji przerywa deploy, działający proces zostaje przy starej wersji
+#      (ale na dysku jest już nowy kod: popraw i uruchom deploy jeszcze raz; timer
+#      przypomnień stoi od wgrania kodu do końca udanego deployu);
+#   2. po restarcie: `manage.py smoke_live --wait 30 --probes` (komenda w config/) — tylko
+#      odczyt: baza, strona i skrypt z buildu, API z ciasteczkiem CSRF, statyka admina,
+#      przekierowanie http->https (SECURE_SSL_REDIRECT), logowanie do SMTP, SITE_URL po
+#      HTTPS. Błąd = deploy kończy się błędem (bez automatycznego wycofania).
 #
 # Zadania okresowe (przypomnienia o płatnościach, sprzątaniu, serwisie — `send_reminders`
 # oraz `clearsessions`): timer użytkownika systemd (${SERVICE}-reminders.timer, co 15 min).
@@ -60,13 +67,13 @@
 set -euo pipefail
 
 ENVIRONMENT="${1:-}"
-# APP_NAME = katalog na serwerze = użytkownik = domyślny alias SSH.
-# TODO(deploy): uzupełnić PORT, DEFAULT_HOST, DEFAULT_SSH_PORT i PUBLIC_URL, gdy serwer i porty będą gotowe.
+# APP_NAME = katalog na serwerze = użytkownik = domyślny alias SSH. PORT = port gunicorna
+# (mikr.us przekierowuje go: IPv6 VPS-a i IPv4 srvNN.mikr.us:PORT; HTTPS daje proxy hostingu).
+# Domena żyje tylko w backend/.env na serwerze (SITE_URL); smoke test ją sprawdza i wypisuje.
+# TODO(deploy): test — na razie tylko prod (user 2026-12-20); VPS, port i baza do ustalenia.
 case "${ENVIRONMENT}" in
-  test) PORT="${PORT:-}"; APP_NAME=flatflow-test; DEFAULT_HOST="${DEFAULT_HOST:-}"; DEFAULT_SSH_PORT="${DEFAULT_SSH_PORT:-}"
-        PUBLIC_URL="${PUBLIC_URL:-}" ;;
-  prod) PORT="${PORT:-}"; APP_NAME=flatflow; DEFAULT_HOST="${DEFAULT_HOST:-}"; DEFAULT_SSH_PORT="${DEFAULT_SSH_PORT:-}"
-        PUBLIC_URL="${PUBLIC_URL:-}" ;;
+  test) PORT="${PORT:-}"; APP_NAME=flatflow-test; DEFAULT_HOST="${DEFAULT_HOST:-}"; DEFAULT_SSH_PORT="${DEFAULT_SSH_PORT:-}" ;;
+  prod) PORT="${PORT:-20264}"; APP_NAME=flatflow; DEFAULT_HOST="${DEFAULT_HOST:-zack264.mikrus.xyz}"; DEFAULT_SSH_PORT="${DEFAULT_SSH_PORT:-}" ;;
   *) echo "Użycie: $0 <test|prod> [--with-audit|--skip-audit|--audit-only]"; exit 1 ;;
 esac
 
@@ -87,9 +94,9 @@ case "${2:-}" in
   *) echo "Użycie: $0 <test|prod> [--with-audit|--skip-audit|--audit-only]"; exit 1 ;;
 esac
 
-if [ -z "${PORT}" ] || [ -z "${PUBLIC_URL}" ] || { [ -n "${SSH_USER:-}" ] && { [ -z "${SSH_HOST:-}${DEFAULT_HOST}" ] || [ -z "${SSH_PORT:-}${DEFAULT_SSH_PORT}" ]; }; }; then
+if [ -z "${PORT}" ] || { [ -n "${SSH_USER:-}" ] && { [ -z "${SSH_HOST:-}${DEFAULT_HOST}" ] || [ -z "${SSH_PORT:-}${DEFAULT_SSH_PORT}" ]; }; }; then
   echo "BŁĄD: serwer i porty dla środowiska '${ENVIRONMENT}' nie są jeszcze uzupełnione w deploy.sh." >&2
-  echo "  Ustaw PORT, DEFAULT_HOST, DEFAULT_SSH_PORT i PUBLIC_URL w deploy.sh (albo przekaż je przez env)." >&2
+  echo "  Ustaw PORT (i dla trybu SSH_USER: DEFAULT_HOST, DEFAULT_SSH_PORT) w deploy.sh albo przez env." >&2
   exit 1
 fi
 
@@ -313,7 +320,7 @@ fi
 
 # Bramka jakości PRZED wysyłką (lokalnie): lint + typy + testy backendu i frontendu.
 # Czerwony wynik = brak deployu — na test i na prod, bez flagi pomijającej.
-# Testy nie zależą od backend/.env (profil backend/.env.pytest). Szczegóły w skrypcie.
+# Testy nie zależą od backend/.env (profil config/test_profile.py). Szczegóły w skrypcie.
 echo "==> [${ENVIRONMENT}] Bramka jakości (lokalnie, przed wysyłką)"
 bash "${SCRIPT_DIR}/scripts/predeploy_check.sh"
 
@@ -321,15 +328,14 @@ bash "${SCRIPT_DIR}/scripts/predeploy_check.sh"
 # serwerze najnowsza poprawka tej linii). Zmiana linii = zmiana lokalnie, serwer za nią.
 echo "==> [${ENVIRONMENT}] Python serwera: ${PYTHON_LINE}.x"
 
-# Frontend z node_modules, na którym przeszła bramka (= pnpm-lock.yaml), z APP_ENV
-# środowiska docelowego (jedyna wartość wkompilowana w bundle: VITE_APP_ENV).
-# Typy sprawdził już `pnpm check`, więc sam vite build. Katalog tymczasowy:
-# lokalny frontend/dist (DEV_MODE=0) zostaje nietknięty.
-echo "==> [${ENVIRONMENT}] Build frontendu (lokalnie, APP_ENV=${ENVIRONMENT})"
+# Frontend: dokładnie ten build, na którym bramka przed chwilą przeszła test E2E (pnpm build w
+# predeploy_check.sh, z node_modules = pnpm-lock.yaml); bundle nie zależy od środowiska
+# (frontend nie czyta import.meta.env). Kopia w katalogu tymczasowym do spakowania.
+echo "==> [${ENVIRONMENT}] Build frontendu (z bramki)"
 BUILD_DIR="$(mktemp -d)"
 trap 'rm -rf "${BUILD_DIR}"' EXIT
-(cd "${SCRIPT_DIR}/frontend" && APP_ENV="${ENVIRONMENT}" pnpm exec vite build \
-  --outDir "${BUILD_DIR}/frontend/dist" --emptyOutDir --logLevel warn)
+mkdir -p "${BUILD_DIR}/frontend"
+cp -R "${SCRIPT_DIR}/frontend/dist" "${BUILD_DIR}/frontend/dist"
 if [ ! -f "${BUILD_DIR}/frontend/dist/.vite/manifest.json" ]; then
   echo "BŁĄD: build bez frontend/dist/.vite/manifest.json (django-vite go wymaga)"
   exit 1
@@ -423,12 +429,21 @@ rm -rf .deploy_stage
 mkdir -p .deploy_stage
 tar --no-same-owner -xzf "${SERVICE}-src.tar.gz" -C .deploy_stage
 rm -f "${SERVICE}-src.tar.gz"
-# The new build waits beside the live one until the restart: the running process
-# re-reads the manifest as soon as it changes, but its WhiteNoise serves only the
-# files indexed at its start — swapped now (or with check --deploy failing below)
-# the live site would point at assets it cannot serve.
+# The new build waits beside the live one until check --deploy and the migrations pass, then
+# replaces frontend/dist and collectstatic copies it into staticfiles. The running gunicorn
+# does not notice: with --preload its master parsed the manifest (django-vite) and indexed
+# the static files (WhiteNoise) when it started; the restart picks both up.
 rm -rf .deploy_dist
 mv .deploy_stage/frontend/dist .deploy_dist
+
+# From here on the new code is on disk while the database may still have the old schema (the
+# migration comes after check --deploy): no reminders run on that mix until the end of a
+# successful deploy (enable --now below). The running gunicorn keeps the old code in memory.
+export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+systemctl --user stop "${SERVICE}-reminders.timer" 2>/dev/null || true
+trap 'echo "UWAGA: deploy przerwany po wgraniu nowego kodu. Działający proces ma starą wersję,"
+      echo "  ale restart (np. po awarii) uruchomi nowy kod; timer przypomnień wraca dopiero"
+      echo "  pod koniec udanego deployu. Popraw przyczynę i uruchom deploy jeszcze raz."' ERR
 
 if command -v rsync >/dev/null 2>&1; then
   rsync -a --delete \
@@ -459,7 +474,7 @@ rm -rf .deploy_stage
 if [ ! -f backend/.env ]; then
   echo "BŁĄD: brak ${APP_DIR}/backend/.env"
   echo "  Wzory .env* nie trafiają na serwer (archiwum pomija pliki z kropką)."
-  echo "  Przygotuj plik lokalnie z backend/.env.${SERVICE#flatflow-}.example i wklej go:"
+  echo "  Przygotuj plik lokalnie z backend/.env.example (wartości z linii \"Prod:\") i wklej go:"
   echo "    nano ${APP_DIR}/backend/.env   (komentarze tylko ASCII — bez polskich liter)"
   exit 1
 fi
@@ -510,11 +525,15 @@ fi
 
 cd ..
 
-# Frontend arrives built (.deploy_dist, swapped in right before the restart); the
-# package store and npm/pnpm caches from the times it was built here are not used.
+# Frontend arrives built (.deploy_dist); the package store and npm/pnpm caches from the
+# times it was built here are not used.
 rm -rf "${APP_DIR}/.pnpm-store" "${HOME}/.npm" "${XDG_CACHE_HOME:-${HOME}/.cache}/pnpm"
 
-# --- Statyka Django (admin) dla WhiteNoise przy DEBUG=False ---
+# --- Build frontendu na miejsce + statyka dla WhiteNoise (DEBUG=False) ---
+# collectstatic: admin + frontend/dist (STATICFILES_DIRS) do backend/staticfiles z kopiami
+# .gz; pliki poprzednich buildów zostają (otwarta stara karta dalej ładuje swoje skrypty).
+rm -rf frontend/dist
+mv .deploy_dist frontend/dist
 ./backend/.venv/bin/python backend/manage.py collectstatic --noinput
 
 # --- Usługi użytkownika systemd (utwórz/odśwież idempotentnie) ---
@@ -539,7 +558,10 @@ WorkingDirectory=${APP_DIR}/backend
 # --max-requests/jitter: recycle each worker periodically so its RSS can't ratchet
 #   upward indefinitely until the box OOMs.
 # --preload: load the app once in the master so workers share code pages (COW),
-#   lowering total RSS across workers.
+#   lowering total RSS across workers. Also the deploy relies on it: the master parsed the
+#   frontend manifest and indexed the static files at start, so workers recycled by
+#   --max-requests keep serving the build of that start (W16); the port opens only after
+#   the app is loaded, hence smoke_live --wait.
 ExecStart=${APP_DIR}/backend/.venv/bin/gunicorn config.wsgi:application --bind [::]:${PORT} --workers ${GUNICORN_WORKERS:-2} --timeout 60 --max-requests 500 --max-requests-jitter 50 --preload
 Restart=always
 RestartSec=3
@@ -549,9 +571,6 @@ WantedBy=default.target"
 
 "${SCTL[@]}" daemon-reload
 "${SCTL[@]}" enable --quiet "${SERVICE}"
-# New frontend build in place right before the restart (why: extraction above).
-rm -rf frontend/dist
-mv .deploy_dist frontend/dist
 "${SCTL[@]}" restart "${SERVICE}"
 sleep 1
 "${SCTL[@]}" --no-pager --lines=5 status "${SERVICE}" || true
@@ -618,8 +637,10 @@ fi
 # --- Smoke test żywej usługi na prawdziwym backend/.env (tylko odczyt) ---
 # Błąd = deploy kończy się błędem. Brak automatycznego wycofania — sprawdź logi:
 #   journalctl --user -u ${SERVICE} -n 100
-echo "    Smoke test (manage.py smoke_live --probes)"
-./backend/.venv/bin/python backend/manage.py smoke_live --base-url "http://127.0.0.1:${PORT}" --probes
+echo "    Smoke test (manage.py smoke_live --wait 30 --probes)"
+# [::1]: gunicorn binds [::], which always covers IPv6 loopback (IPv4 only when bindv6only=0)
+./backend/.venv/bin/python backend/manage.py smoke_live --base-url "http://[::1]:${PORT}" --wait 30 --probes
+trap - ERR  # deployed: the warning about a half-finished deploy no longer applies
 
 # Record the deployed runtime versions so future deploys from any machine can warn on mismatch.
 SRV_PY_CUR="$(./backend/.venv/bin/python -c 'import platform, sys; sys.stdout.write(platform.python_version())' | tr -d '\r')"
@@ -636,7 +657,7 @@ for old in "${OPT}"/node-v* "${OPT}"/python-*; do
 done
 REMOTE
 
-echo "==> [${ENVIRONMENT}] Gotowe → ${PUBLIC_URL} (usługa ${SERVICE}, port ${PORT})"
+echo "==> [${ENVIRONMENT}] Gotowe (usługa ${SERVICE}, port ${PORT}; adres: SITE_URL z backend/.env, wyżej w smoke teście)"
 LAST_AUDIT="$(cat "${LAST_AUDIT_FILE}" 2>/dev/null || echo "nigdy")"
 if [ "${AUDIT}" = yes ]; then
   echo "    Pełny audyt: wykonany, OK (${LAST_AUDIT})"

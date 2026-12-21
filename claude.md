@@ -14,7 +14,7 @@
 
 ## 2. Stack technologiczny i struktura monorepo
 
-* **Backend (`/backend`):** Python 3.12+, Django 5.x, **Django Ninja** (Pydantic v2, natywne OpenAPI 3), PostgreSQL 16, WeasyPrint (PDF), `segno` / `qrcode` (QR ZBP), `openpyxl` (seed 2026), `pytest` + `pytest-django`, `ruff`, `mypy`.
+* **Backend (`/backend`):** Python 3.15, Django 6.1 (decyzja z 19.12.2026; specyfikacja: 5.x), **Django Ninja** (Pydantic v2, natywne OpenAPI 3), PostgreSQL 16, WeasyPrint (PDF), `segno` / `qrcode` (QR ZBP), `openpyxl` (seed 2026), `pytest` + `pytest-django`, `ruff`, `mypy`.
 * **Frontend (`/frontend`):** Vue 3 (`<script setup lang="ts">`), TypeScript, Vite, Pinia, Vue Router, `vue-i18n` (PL/EN), Tailwind CSS + PrimeVue (lub shadcn-vue), Lucide Icons, Chart.js (`vue-chartjs`), `openapi-typescript`, `vitest`.
 * **Infra (dev):** `docker-compose.yml` (PostgreSQL 16).
 

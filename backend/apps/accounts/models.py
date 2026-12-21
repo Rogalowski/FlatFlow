@@ -1,0 +1,87 @@
+"""Passwordless accounts, Magic Link tokens and the log of link requests behind the rate limit."""
+
+from typing import Any
+
+from django.contrib.auth.models import AbstractBaseUser, BaseUserManager, PermissionsMixin
+from django.db import models
+
+
+class Language(models.TextChoices):
+    PL = "pl", "Polski"
+    EN = "en", "English"
+
+
+class UserManager(BaseUserManager["User"]):
+    """Creates users without a usable password: they log in with a Magic Link."""
+
+    def create_user(self, email: str, **fields: Any) -> "User":
+        user = self.model(email=email.strip().lower(), **fields)
+        user.set_unusable_password()
+        user.save(using=self._db)
+        return user
+
+    def create_superuser(self, email: str, password: str | None = None, **fields: Any) -> "User":
+        """Used by ``createsuperuser --noinput``; any password is ignored."""
+        return self.create_user(email, is_staff=True, is_superuser=True, **fields)
+
+
+class User(AbstractBaseUser, PermissionsMixin):
+    """Account identified by e-mail; ``preferred_language`` drives the UI, mails and PDFs.
+
+    The password field only carries the session hash: replacing it with a new unusable value
+    (``apps.accounts.services.end_sessions``) logs the user out everywhere.
+    """
+
+    email = models.EmailField(unique=True)
+    display_name = models.CharField(max_length=100)
+    preferred_language = models.CharField(
+        max_length=2, choices=Language.choices, default=Language.PL
+    )
+    is_active = models.BooleanField(default=True)
+    is_staff = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    objects = UserManager()
+
+    USERNAME_FIELD = "email"
+    EMAIL_FIELD = "email"
+    REQUIRED_FIELDS = ["display_name"]
+
+    def __str__(self) -> str:
+        return self.email
+
+    def clean(self) -> None:
+        super().clean()
+        self.email = self.email.strip().lower()  # as the API stores it (admin forms)
+
+
+class MagicLoginToken(models.Model):
+    """One-time login or invitation link. Only the SHA-256 of the raw token is stored."""
+
+    class Purpose(models.TextChoices):
+        LOGIN = "LOGIN"
+        INVITE = "INVITE"
+
+    token_hash = models.CharField(max_length=64, unique=True)
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="magic_tokens")
+    purpose = models.CharField(max_length=6, choices=Purpose.choices)
+    apartment = models.ForeignKey(
+        "apartments.Apartment", null=True, blank=True, on_delete=models.CASCADE, related_name="+"
+    )
+    expires_at = models.DateTimeField()
+    used_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self) -> str:
+        return f"{self.purpose} for user {self.user_id}"
+
+
+class LinkRequest(models.Model):
+    """An accepted link request (request-link or signup); the rate limit counts recent rows."""
+
+    email_hash = models.CharField(max_length=64, db_index=True)
+    ip = models.CharField(max_length=45, db_index=True)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    def __str__(self) -> str:
+        return f"{self.ip} at {self.created_at}"

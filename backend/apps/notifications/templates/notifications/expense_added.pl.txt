@@ -1,0 +1,2 @@
+{% autoescape off %}Nowy zakup: {{ description }}
+{{ payer }} — {{ amount|floatformat:2 }} zł. Kolej na zakupy: {{ next_name }}.{% endautoescape %}
