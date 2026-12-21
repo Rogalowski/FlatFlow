@@ -5,6 +5,12 @@ from typing import Any
 from django.contrib.auth.models import AbstractBaseUser, BaseUserManager, PermissionsMixin
 from django.db import models
 
+from apps.accounts.colors import (
+    DEFAULT_USER_COLOR,
+    global_color_counts,
+    pick_free_color,
+)
+
 
 class Language(models.TextChoices):
     PL = "pl", "Polski"
@@ -15,6 +21,11 @@ class UserManager(BaseUserManager["User"]):
     """Creates users without a usable password: they log in with a Magic Link."""
 
     def create_user(self, email: str, **fields: Any) -> User:
+        if not fields.get("color_hex"):
+            counts = global_color_counts()
+            fields["color_hex"] = pick_free_color(counts.keys(), counts)
+        else:
+            fields["color_hex"] = str(fields["color_hex"]).upper()
         user = self.model(email=email.strip().lower(), **fields)
         user.set_unusable_password()
         user.save(using=self._db)
@@ -37,6 +48,8 @@ class User(AbstractBaseUser, PermissionsMixin):
     preferred_language = models.CharField(
         max_length=2, choices=Language.choices, default=Language.PL
     )
+    color_hex = models.CharField(max_length=7, default=DEFAULT_USER_COLOR)
+    theme_from_color = models.BooleanField(default=False)
     is_active = models.BooleanField(default=True)
     is_staff = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -53,6 +66,7 @@ class User(AbstractBaseUser, PermissionsMixin):
     def clean(self) -> None:
         super().clean()
         self.email = self.email.strip().lower()  # as the API stores it (admin forms)
+        self.color_hex = (self.color_hex or DEFAULT_USER_COLOR).strip().upper()
 
 
 class MagicLoginToken(models.Model):

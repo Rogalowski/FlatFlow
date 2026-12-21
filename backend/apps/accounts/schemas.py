@@ -5,9 +5,17 @@ from django.core.validators import validate_email
 from ninja import Schema
 from pydantic import AfterValidator, Field, StringConstraints
 
+from apps.accounts.colors import USER_COLOR_SET
 from apps.accounts.models import Language, User
 from apps.apartments.access import member_apartments
 from apps.core.schemas import PatchSchema
+
+
+def _valid_palette_color(value: str) -> str:
+    normalized = value.strip().upper()
+    if normalized not in USER_COLOR_SET:
+        raise ValueError("choose a color from the available palette")
+    return normalized
 
 
 def _valid_email(value: str) -> str:
@@ -24,6 +32,7 @@ Email = Annotated[
     AfterValidator(_valid_email),
 ]
 DisplayName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
+PaletteColor = Annotated[str, AfterValidator(_valid_palette_color)]
 
 
 class EmailIn(Schema):
@@ -55,6 +64,8 @@ class MeOut(Schema):
     email: str
     display_name: str
     preferred_language: str
+    color_hex: str
+    theme_from_color: bool
     is_staff: bool
     apartments: list[MembershipOut]
     unread_notifications: int
@@ -74,3 +85,10 @@ class MeOut(Schema):
 class MePatch(PatchSchema):
     display_name: DisplayName | None = None
     preferred_language: Language | None = None
+    color_hex: PaletteColor | None = None
+    theme_from_color: bool | None = None
+
+
+class UserColorOut(Schema):
+    color_hex: str
+    taken_by: str | None = None

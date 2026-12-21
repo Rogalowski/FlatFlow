@@ -199,6 +199,7 @@ class TenancyOut(Schema):
     room_name: str
     user_id: int
     display_name: str
+    color_hex: str
     email: str | None
     role: str
     start_date: date
@@ -215,6 +216,10 @@ class TenancyOut(Schema):
     @staticmethod
     def resolve_display_name(obj: Tenancy) -> str:
         return obj.user.display_name
+
+    @staticmethod
+    def resolve_color_hex(obj: Tenancy) -> str:
+        return obj.user.color_hex
 
     @staticmethod
     def resolve_email(obj: Tenancy, context: dict[str, Any]) -> str | None:

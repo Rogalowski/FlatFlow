@@ -5,7 +5,15 @@ from ninja import Router, Status
 
 from apps.accounts import services
 from apps.accounts.models import User
-from apps.accounts.schemas import DevLinkOut, EmailIn, MeOut, MePatch, SignupIn, TokenIn
+from apps.accounts.schemas import (
+    DevLinkOut,
+    EmailIn,
+    MeOut,
+    MePatch,
+    SignupIn,
+    TokenIn,
+    UserColorOut,
+)
 
 router = Router(tags=["auth"])
 
@@ -46,14 +54,14 @@ def me(request: HttpRequest) -> User:
     return services.current_user(request)
 
 
+@router.get("/colors/", response=list[UserColorOut])
+def list_colors(request: HttpRequest) -> list[dict[str, str | None]]:
+    return services.color_options(services.current_user(request))
+
+
 @router.patch("/me/", response=MeOut)
 def update_me(request: HttpRequest, payload: MePatch) -> User:
-    user = services.current_user(request)
-    changes = payload.changes()
-    for field, value in changes.items():
-        setattr(user, field, value)
-    user.save(update_fields=list(changes))  # never rewrite the session hash (password)
-    return user
+    return services.update_profile(services.current_user(request), payload.changes())
 
 
 @router.post("/logout/", response={204: None})

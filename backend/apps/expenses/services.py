@@ -61,6 +61,7 @@ def summary(apartment: Apartment, year: int, today: date) -> dict[str, Any]:
             {
                 "user_id": u.pk,
                 "display_name": u.display_name,
+                "color_hex": u.color_hex,
                 "total": sums[u.pk],
                 "is_next": u == next_user,
             }

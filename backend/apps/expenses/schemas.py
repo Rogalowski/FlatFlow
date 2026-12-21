@@ -39,6 +39,7 @@ class ExpenseOut(Schema):
     id: int
     paid_by_id: int
     paid_by_name: str
+    paid_by_color: str
     expense_date: date
     billing_year: int
     amount: Decimal
@@ -51,10 +52,15 @@ class ExpenseOut(Schema):
     def resolve_paid_by_name(obj: SharedExpense) -> str:
         return obj.paid_by.display_name
 
+    @staticmethod
+    def resolve_paid_by_color(obj: SharedExpense) -> str:
+        return obj.paid_by.color_hex
+
 
 class BalanceOut(Schema):
     user_id: int
     display_name: str
+    color_hex: str
     total: Decimal
     is_next: bool
 

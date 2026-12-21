@@ -926,9 +926,34 @@ class Command(BaseCommand):
             default=None,
             help="Optional Excel workbook override; built-in Python data is used by default.",
         )
+        parser.add_argument(
+            "--reset",
+            action="store_true",
+            help="Wipe test/new changes first and re-seed 2026 + history cleanly.",
+        )
+        parser.add_argument(
+            "--force",
+            action="store_true",
+            help="Required with --reset when DEBUG=False.",
+        )
 
-    @transaction.atomic
     def handle(self, *args: Any, **options: Any) -> None:
+        if options["reset"]:
+            from apps.utilities.management.commands.reset_seed import reset_and_seed
+
+            reset_and_seed(
+                owner_email=options["owner_email"],
+                years=options["year"],
+                file_path=options["file"],
+                force=options["force"],
+                stdout=self.stdout,
+            )
+            return
+
+        with transaction.atomic():
+            self._run_additive(options)
+
+    def _run_additive(self, options: dict[str, Any]) -> None:
         years = sorted(set(options["year"] or SUPPORTED_YEARS))
         email = _resolve_target_owner(options["owner_email"])
         owner = User.objects.filter(email=email).first()

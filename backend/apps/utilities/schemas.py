@@ -349,7 +349,9 @@ class ShareOut(Schema):
     id: int
     billing_period_id: int
     tenancy_id: int
+    user_id: int
     display_name: str
+    color_hex: str
     days_present: int
     room_weight_snapshot: Decimal
     effective_weight_snapshot: Decimal
@@ -368,8 +370,16 @@ class ShareOut(Schema):
     payments: list[PaymentOut]
 
     @staticmethod
+    def resolve_user_id(obj: UtilityParticipantShare) -> int:
+        return obj.tenancy.user_id
+
+    @staticmethod
     def resolve_display_name(obj: UtilityParticipantShare) -> str:
         return obj.tenancy.user.display_name
+
+    @staticmethod
+    def resolve_color_hex(obj: UtilityParticipantShare) -> str:
+        return obj.tenancy.user.color_hex
 
     @staticmethod
     def resolve_excluded_services(obj: UtilityParticipantShare) -> list[int]:

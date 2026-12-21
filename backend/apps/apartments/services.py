@@ -15,6 +15,7 @@ from django.db import transaction
 from django.db.models import Q, QuerySet
 from django.utils import timezone
 
+from apps.accounts.colors import ensure_apartment_user_color
 from apps.accounts.models import MagicLoginToken, User
 from apps.accounts.services import end_sessions, get_or_create_user, send_link
 from apps.apartments.access import Membership, is_locked_out
@@ -194,6 +195,7 @@ def save_tenancy(tenancy: Tenancy, today: date) -> Tenancy:
         if tenancy.status != Tenancy.Status.ARCHIVED:
             tenancy.status = tenancy.current_status(today)
         tenancy.save()
+        ensure_apartment_user_color(tenancy.user, tenancy.apartment)
     return tenancy
 
 

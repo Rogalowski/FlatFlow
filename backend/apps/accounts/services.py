@@ -4,14 +4,18 @@ import hashlib
 import logging
 import secrets
 from datetime import timedelta
+from typing import Any
 
 from django.conf import settings
 from django.core.mail import send_mail
+from django.db import transaction
+from django.db.models import Q
 from django.http import HttpRequest
 from django.template.loader import render_to_string
 from django.utils import timezone
 from ninja.utils import check_csrf
 
+from apps.accounts.colors import USER_COLOR_PALETTE, taken_colors_for
 from apps.accounts.models import LinkRequest, MagicLoginToken, User
 from apps.apartments.access import is_locked_out
 from apps.apartments.models import Apartment
@@ -148,3 +152,37 @@ def end_sessions(user: User) -> None:
     """Log the user out of every session: a new session hash invalidates the stored ones."""
     user.set_unusable_password()
     user.save(update_fields=["password"])
+
+
+def color_options(user: User) -> list[dict[str, str | None]]:
+    """Return the 20-color pool with optional co-resident names occupying taken colors."""
+    taken = taken_colors_for(user)
+    return [{"color_hex": color, "taken_by": taken.get(color)} for color in USER_COLOR_PALETTE]
+
+
+def update_profile(user: User, changes: dict[str, Any]) -> User:
+    """Update profile fields while ensuring ``color_hex`` stays unique across shared apartments."""
+    if not changes:
+        return user
+    with transaction.atomic():
+        if "color_hex" in changes:
+            apt_ids = list(
+                Apartment.objects.filter(Q(owner=user) | Q(tenancies__user=user))
+                .distinct()
+                .values_list("pk", flat=True)
+            )
+            if apt_ids:
+                list(Apartment.objects.select_for_update().filter(pk__in=apt_ids).order_by("pk"))
+            taken = taken_colors_for(user)
+            chosen = str(changes["color_hex"]).upper()
+            if chosen in taken:
+                raise ApiError(
+                    409,
+                    "color_taken",
+                    f"This color is already used by {taken[chosen]}",
+                )
+            changes["color_hex"] = chosen
+        for field, value in changes.items():
+            setattr(user, field, value)
+        user.save(update_fields=list(changes))  # never rewrite the session hash (password)
+    return user

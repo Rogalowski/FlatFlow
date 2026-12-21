@@ -75,6 +75,7 @@ class SlotPatch(PatchSchema):
 class PersonOut(Schema):
     id: int
     display_name: str
+    color_hex: str
 
 
 class AssignmentIn(Schema):
