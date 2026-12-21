@@ -408,7 +408,7 @@ PY_REL="$(newest "https://github.com/astral-sh/python-build-standalone/releases/
   "cpython-${PYTHON_LINE%%.*}\.${PYTHON_LINE#*.}\.[0-9]+\+[0-9]+-${PY_ARCH}-install_only\.tar\.gz")"
 if [ -z "${PY_REL}" ]; then echo "BŁĄD: brak wydania Pythona ${PYTHON_LINE}.x dla ${PY_ARCH}"; exit 1; fi
 PY_FILE="${PY_REL##* }"
-PY_BUILD="${PY_FILE#cpython-}"; PY_BUILD="${PY_BUILD%%-*}"   # e.g. 3.14.10+20261201
+PY_BUILD="${PY_FILE#cpython-}"; PY_BUILD="${PY_BUILD%%-*}"   # e.g. 3.15.2+20261201
 # The build date is part of the folder: the same CPython is rebuilt with patched
 # dependencies (OpenSSL, SQLite) under a new date.
 PY_HOME="${OPT}/python-${PY_BUILD/+/-}"

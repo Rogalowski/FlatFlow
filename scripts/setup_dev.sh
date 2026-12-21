@@ -1,8 +1,4 @@
 #!/usr/bin/env bash
-# winget uninstall --id Python.Python.3.14
-# winget install Python.Python.3.15
-# winget uninstall --id OpenJS.NodeJS.24
-# winget install --id OpenJS.NodeJS.LTS
 # =============================================================================
 # setup_dev.sh — lokalne środowisko FlatFlow (Windows / Git Bash)
 #
@@ -232,17 +228,39 @@ unset PGPASSWORD
 # back to the backup's one (--restore). Without it the venv stays on its line.
 WANT_LINE="${PYTHON_LINE:-}"
 pick_python() {
-  if command -v py >/dev/null 2>&1; then
-    for v in ${WANT_LINE:-3.15 3.14 3.13 3.12}; do
-      if py -"$v" -c "import sys" >/dev/null 2>&1; then echo "py -$v"; return 0; fi
-    done
-  fi
-  for c in ${WANT_LINE:+python$WANT_LINE} python3 python; do
+  local v c win_py
+  for v in ${WANT_LINE:-3.15 3.14 3.13 3.12}; do
+    if command -v py >/dev/null 2>&1 && py -"$v" -c "import sys" >/dev/null 2>&1; then
+      echo "py -$v"; return 0
+    fi
+    c="python$v"
+    if command -v "$c" >/dev/null 2>&1 && "$c" -c "import sys" >/dev/null 2>&1; then
+      echo "$c"; return 0
+    fi
+    if [ -n "${LOCALAPPDATA:-}" ]; then
+      for win_py in \
+        "$LOCALAPPDATA/Programs/Python/Python${v//./}/python.exe" \
+        "$LOCALAPPDATA/Python/pythoncore-$v-64/python.exe"; do
+        if [ -x "$win_py" ] && "$win_py" -c "import sys" >/dev/null 2>&1; then
+          echo "$win_py"; return 0
+        fi
+      done
+    fi
+  done
+  for c in python3 python; do
     if command -v "$c" >/dev/null 2>&1 && "$c" -c "import sys; line = '%d.%d' % sys.version_info[:2]; assert line == '$WANT_LINE' if '$WANT_LINE' else sys.version_info >= (3, 12)" >/dev/null 2>&1; then
       echo "$c"; return 0
     fi
   done
   return 1
+}
+run_base_py() {
+  local spec="$1"; shift
+  if [[ "$spec" == "py "* ]]; then
+    py "${spec#py }" "$@"
+  else
+    "$spec" "$@"
+  fi
 }
 if venv_ok && [ -n "$WANT_LINE" ] \
   && [ "$("$PY" -c 'import sys; print("%d.%d" % sys.version_info[:2])' | tr -d '\r')" != "$WANT_LINE" ]; then
@@ -261,8 +279,8 @@ if ! venv_ok; then
   else
     BASE_PY="$(pick_python)" || die "Nie znalazłem Pythona >= 3.12 (ani 'py', ani 'python'). Zainstaluj go (python.org) i uruchom ponownie."
   fi
-  info "Tworzę backend/.venv z: $BASE_PY ($($BASE_PY --version 2>&1))"
-  (cd "$BACKEND" && $BASE_PY -m venv .venv) || die "Nie udało się utworzyć venv."
+  info "Tworzę backend/.venv z: $BASE_PY ($(run_base_py "$BASE_PY" --version 2>&1))"
+  (cd "$BACKEND" && run_base_py "$BASE_PY" -m venv .venv) || die "Nie udało się utworzyć venv."
   PY="$BACKEND/.venv/Scripts/python.exe"; [ -x "$PY" ] || PY="$BACKEND/.venv/bin/python"
 fi
 export PYTHONUTF8=1 PYTHONIOENCODING=utf-8

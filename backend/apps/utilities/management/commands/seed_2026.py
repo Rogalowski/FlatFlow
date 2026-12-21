@@ -171,7 +171,7 @@ MAINTENANCE: list[tuple[str, date, int | None, str]] = [
 @dataclass
 class Sheet:
     owner_email: str
-    months: list["Month"]
+    months: list[Month]
     purchases: list[tuple[date, str, Decimal, str]]  # day, who, amount, what
     weeks: list[tuple[date, str]]  # Monday, who (or NIKT)
 

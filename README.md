@@ -33,7 +33,7 @@ w toku: `prod` skonfigurowany (sekcja „Serwer (mikr.us)”), czeka na domenę 
 
 ## Frontend — pierwsze uruchomienie (katalog `frontend`)
 
-Node 24 i pnpm 10 (wersja w `package.json` → `packageManager`):
+Node 26 i pnpm 12 (wersja w `package.json` → `packageManager`):
 
 ```powershell
 pnpm install

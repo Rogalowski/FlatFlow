@@ -14,13 +14,13 @@ class Language(models.TextChoices):
 class UserManager(BaseUserManager["User"]):
     """Creates users without a usable password: they log in with a Magic Link."""
 
-    def create_user(self, email: str, **fields: Any) -> "User":
+    def create_user(self, email: str, **fields: Any) -> User:
         user = self.model(email=email.strip().lower(), **fields)
         user.set_unusable_password()
         user.save(using=self._db)
         return user
 
-    def create_superuser(self, email: str, password: str | None = None, **fields: Any) -> "User":
+    def create_superuser(self, email: str, password: str | None = None, **fields: Any) -> User:
         """Used by ``createsuperuser --noinput``; any password is ignored."""
         return self.create_user(email, is_staff=True, is_superuser=True, **fields)
 

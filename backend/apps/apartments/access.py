@@ -23,7 +23,7 @@ class Membership:
     is_owner: bool
 
 
-def get_membership(user: "User", apartment_id: int) -> Membership:
+def get_membership(user: User, apartment_id: int) -> Membership:
     """404 when the user has nothing to do with the apartment (no IDOR), 403 when every stay
     of theirs there has its access revoked."""
     apartment = Apartment.objects.select_related("owner").filter(pk=apartment_id).first()
@@ -39,14 +39,14 @@ def get_membership(user: "User", apartment_id: int) -> Membership:
     return Membership(apartment, is_owner=False)
 
 
-def require_owner(user: "User", apartment_id: int) -> Apartment:
+def require_owner(user: User, apartment_id: int) -> Apartment:
     membership = get_membership(user, apartment_id)
     if not membership.is_owner:
         raise ApiError(403, "owner_required", "Only the apartment owner can do this")
     return membership.apartment
 
 
-def member_apartments(user: "User") -> QuerySet[Apartment]:
+def member_apartments(user: User) -> QuerySet[Apartment]:
     """Apartments the user owns or has a stay in that is not revoked."""
     return (
         Apartment.objects.filter(
@@ -58,7 +58,7 @@ def member_apartments(user: "User") -> QuerySet[Apartment]:
     )
 
 
-def is_locked_out(user: "User") -> bool:
+def is_locked_out(user: User) -> bool:
     """A revoked former tenant with no other access: no Magic Link, no session."""
     revoked = user.tenancies.filter(access_revoked=True).exists()
     return revoked and not member_apartments(user).exists()

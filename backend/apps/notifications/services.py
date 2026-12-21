@@ -68,7 +68,7 @@ def notify(
                 None,
                 [recipient.email],
             )
-        except (SMTPException, OSError):
+        except SMTPException, OSError:
             logger.exception("E-mail of notification %s failed", notification.pk)
         else:
             notification.email_sent = True

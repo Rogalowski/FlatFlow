@@ -35,7 +35,7 @@ def get_service(apartment: Apartment, service_id: int) -> UtilityService:
     return service
 
 
-def add_service(apartment: Apartment, data: "UtilityIn") -> UtilityService:
+def add_service(apartment: Apartment, data: UtilityIn) -> UtilityService:
     fields = data.model_dump()
     if fields["allow_opt_out"] is None:
         fields["allow_opt_out"] = data.code == UtilityService.Code.INTERNET
@@ -59,7 +59,7 @@ def get_meter(apartment: Apartment, meter_id: int) -> Meter:
     return meter
 
 
-def add_meter(apartment: Apartment, data: "MeterIn") -> Meter:
+def add_meter(apartment: Apartment, data: MeterIn) -> Meter:
     service = get_service(apartment, data.utility_service_id)
     return Meter.objects.create(
         **data.model_dump(exclude={"utility_service_id"}), utility_service=service
@@ -93,7 +93,7 @@ def _in_published_period(tariff: TariffVersion) -> bool:
 def save_tariff(
     tariff: TariffVersion,
     changes: dict[str, Any] | None = None,
-    components: "list[ComponentIn] | list[TariffComponent] | None" = None,
+    components: list[ComponentIn] | list[TariffComponent] | None = None,
 ) -> TariffVersion:
     """Validate and save a tariff (and replace its components when given).
 
@@ -139,7 +139,7 @@ def save_tariff(
     return get_tariff(tariff.utility_service.apartment, tariff.pk)
 
 
-def add_tariff(apartment: Apartment, data: "TariffIn") -> TariffVersion:
+def add_tariff(apartment: Apartment, data: TariffIn) -> TariffVersion:
     service = get_service(apartment, data.utility_service_id)
     tariff = TariffVersion(
         utility_service=service, **data.model_dump(exclude={"utility_service_id", "components"})
@@ -153,7 +153,7 @@ def delete_tariff(tariff: TariffVersion) -> None:
     tariff.delete()
 
 
-def clone_tariff(user: User, source: TariffVersion, data: "CloneIn") -> TariffVersion:
+def clone_tariff(user: User, source: TariffVersion, data: CloneIn) -> TariffVersion:
     """Copy a tariff with its components to new dates, optionally to a utility of another
     apartment owned by the same user."""
     target = source.utility_service

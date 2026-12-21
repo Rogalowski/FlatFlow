@@ -100,7 +100,7 @@ def _slot(apartment: Apartment, monday: date) -> CleaningScheduleSlot:
     return slot
 
 
-def add_slot(apartment: Apartment, data: "SlotIn") -> CleaningScheduleSlot:
+def add_slot(apartment: Apartment, data: SlotIn) -> CleaningScheduleSlot:
     monday = _monday(data.week_start)
     if apartment.cleaning_slots.filter(week_start=monday).exists():
         raise ApiError(409, "slot_exists", "The week is already in the calendar")
@@ -150,7 +150,7 @@ def _check_assignment(assignment: Assignment) -> None:
         raise ApiError(400, "invalid_dates", "The day must lie in the week")
 
 
-def add_assignment(slot: CleaningScheduleSlot, data: "AssignmentIn") -> Assignment:
+def add_assignment(slot: CleaningScheduleSlot, data: AssignmentIn) -> Assignment:
     apartment = slot.apartment
     assignment = Assignment(
         schedule_slot=slot,
@@ -192,7 +192,7 @@ def update_assignment(assignment: Assignment, changes: dict[str, Any]) -> Assign
     return assignment
 
 
-def generate_rotation(apartment: Apartment, data: "RotationIn") -> list[CleaningScheduleSlot]:
+def generate_rotation(apartment: Apartment, data: RotationIn) -> list[CleaningScheduleSlot]:
     """Whole-week assignments in turn from ``user_ids`` (default: everybody living here in
     these weeks, longest stay first). Each week takes the next people in line who live here
     that week. Weeks marked 'nobody' and weeks that already have this duty for the whole week
@@ -277,7 +277,7 @@ def swaps_of(user: User) -> QuerySet[Swap]:
     )
 
 
-def request_swap(user: User, data: "SwapIn") -> Swap:
+def request_swap(user: User, data: SwapIn) -> Swap:
     """Ask a co-resident to take over a duty (optionally for one of his); he decides."""
     source, _ = member_assignment(user, data.source_assignment_id)
     apartment = source.schedule_slot.apartment

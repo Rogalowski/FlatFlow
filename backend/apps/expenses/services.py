@@ -92,9 +92,7 @@ def _check_entry(membership: Membership, entry_type: str, amount: Decimal) -> No
         raise ApiError(400, "invalid_amount", "A purchase must be more than 0")
 
 
-def add_expense(
-    membership: Membership, user: User, data: "ExpenseIn", today: date
-) -> SharedExpense:
+def add_expense(membership: Membership, user: User, data: ExpenseIn, today: date) -> SharedExpense:
     """A participant adds his own purchases; the owner any resident's, and adjustments."""
     apartment = membership.apartment
     _check_entry(membership, data.entry_type, data.amount)

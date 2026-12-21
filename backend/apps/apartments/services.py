@@ -52,7 +52,7 @@ def delete_apartment(apartment: Apartment) -> None:
     apartment.delete()
 
 
-def set_cover(apartment: Apartment, upload: "UploadedFile[bytes]") -> None:
+def set_cover(apartment: Apartment, upload: UploadedFile[bytes]) -> None:
     """Replace the cover image with a verified JPEG / PNG / WebP under a random file name."""
     if upload.size is None or upload.size > settings.COVER_IMAGE_MAX_BYTES:
         raise ApiError(400, "image_too_large", "The image is larger than 5 MB")
@@ -265,7 +265,7 @@ def _invite_after_commit(user: User, apartment: Apartment) -> None:
     into 409). The owner sends the invitation again with ``invite/``."""
     try:
         send_link(user, MagicLoginToken.Purpose.INVITE, apartment)
-    except (SMTPException, OSError):
+    except SMTPException, OSError:
         logger.exception("Invitation mail to user %s failed", user.pk)
 
 

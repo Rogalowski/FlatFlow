@@ -54,7 +54,7 @@ def _check_dates(period: BillingPeriod) -> None:
         raise ApiError(400, "invalid_dates", "The dates must lie within the month, from <= to")
 
 
-def create_period(apartment: Apartment, data: "PeriodIn") -> BillingPeriod:
+def create_period(apartment: Apartment, data: PeriodIn) -> BillingPeriod:
     first, last, days = calculator.month_bounds(data.year, data.month)
     period = BillingPeriod(
         apartment=apartment,
@@ -230,7 +230,7 @@ def _pick_tariff(service: UtilityService, on: date, tariff_id: int | None) -> Ta
     return tariff
 
 
-def _save_readings(entry: UtilityEntry, readings: "list[ReadingIn]") -> None:
+def _save_readings(entry: UtilityEntry, readings: list[ReadingIn]) -> None:
     entry.readings.all().delete()
     seen: set[int] = set()
     for data in readings:
@@ -258,7 +258,7 @@ def _sync_dates(entry: UtilityEntry, period: BillingPeriod) -> None:
     entry.reading_date = period.reading_date
 
 
-def add_entry(period: BillingPeriod, data: "EntryIn") -> UtilityEntry:
+def add_entry(period: BillingPeriod, data: EntryIn) -> UtilityEntry:
     require_draft(period)
     service = get_service(period.apartment, data.utility_service_id)
     if period.entries.filter(utility_service=service).exists():
@@ -286,7 +286,7 @@ def get_entry(period: BillingPeriod, entry_id: int) -> UtilityEntry:
 
 
 def update_entry(
-    entry: UtilityEntry, changes: dict[str, Any], readings: "list[ReadingIn] | None" = None
+    entry: UtilityEntry, changes: dict[str, Any], readings: list[ReadingIn] | None = None
 ) -> UtilityEntry:
     """Apply a PATCH; ``readings`` (when given) replaces all readings of the entry."""
     period = entry.billing_period
@@ -589,7 +589,7 @@ def _require_published(period: BillingPeriod) -> None:
 
 
 def add_payment(
-    share: Share, data: "PaymentIn", user: User, notify_tenant: bool = True
+    share: Share, data: PaymentIn, user: User, notify_tenant: bool = True
 ) -> SharePayment:
     """Record a payment; the tenant is told In-App (unless he recorded it himself)."""
     _require_published(share.billing_period)
