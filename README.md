@@ -116,6 +116,15 @@ node .claude/hooks/graphify-ensure.cjs --plain
 Użycie: `graphify query "how are utility costs allocated between tenants"` (po angielsku, słowami z
 kodu), `graphify explain "require_owner"`. Pełna instrukcja: [`GRAPHIFY.md`](GRAPHIFY.md).
 
+## Claude Code: pluginy i skille
+
+Projekt używa pięciu pluginów bezpieczeństwa `trailofbits` oraz skilli `/review-ff`, `/owasp-security`
+i `/diagnose`. Do interfejsu: `ui-ux-pro-max`, `frontend-design`, `/web-design-guidelines` oraz serwery MCP
+z `.mcp.json` (shadcn-vue, Pixabay, Iconify, Playwright; Pixabay wymaga własnego `PIXABAY_API_KEY`).
+Skille są w repo, pluginy instaluje się raz na urządzenie. Skille i pluginy sprawdzamy
+SkillSpectorem i Snykiem (`snyk agent-scan`). Lista, wersje, instalacja i audyt:
+[`.claude/agents-and-plugins.md`](.claude/agents-and-plugins.md).
+
 ## Serwer (mikr.us)
 
 `prod`: VPS zack264 (alias SSH `flatflow`, `zack264.mikrus.xyz`), użytkownik `flatflow`, katalog

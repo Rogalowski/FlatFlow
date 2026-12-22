@@ -109,6 +109,7 @@ node .claude/hooks/graphify-ensure.cjs --plain      # naprawa hooka i sterownika
 - **Commit z kodem bez linii `[graphify] …`** → brak hooka, uruchom naprawę wyżej.
 - **„jest inny hook pre-commit”** → najczęściej framework pre-commit zainstalowany przed hookiem grafu:
   kolejność naprawy w sekcji „Framework pre-commit”.
+- **`Executable `/bin/sh` not found`** (Windows) → stara kopia hooka w `pre-commit.legacy`, uruchom naprawę wyżej.
 - **`[graphify] not on PATH`** → `uv tool install graphifyy==0.9.50`, potem nowy terminal.
 - **`Refusing to overwrite`** (po usunięciu dużej ilości kodu) → `PYTHONHASHSEED=0 graphify update . --force`.
 - **Konflikt w `graphify-out/`** → `git checkout --ours graphify-out/`, przebudowa, `git add graphify-out/`.

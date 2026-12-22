@@ -6,17 +6,18 @@
 
 * **Źródła prawdy w repozytorium:**
   * `FlatFlow_Specyfikacja_Final.docx` (v3.1) — pełna specyfikacja modeli, API, UI, powiadomień i testów.
-  * `NaKrzywka_Wydatki_Sprzątanko (1).xlsx` — arkusz źródłowy do seedu za 2026 r. (Styczeń–Listopad, **bez Grudnia**).
+  * `NaKrzywka_Wydatki_Sprzątanko.xlsx` — arkusz źródłowy do seedu za 2026 r. (Styczeń–Listopad, **bez Grudnia**).
   * `DEPLOYMENT_OUTLINE.md` — wstępny zarys deploymentu oraz skryptów utrzymaniowych i aktualizacji paczek (wzorowany na projekcie Imponderium).
 * **Model wdrożenia:** Multi-tenant od dnia 1 (wszystkie zasoby izolowane po `Apartment`). Start w trybie prywatnym (`ALLOW_PUBLIC_SIGNUP=False` w `.env`).
 
 ---
 
-## 2. Stack technologiczny i struktura monorepo
+## 2. Stack — decyzje
 
-* **Backend (`/backend`):** Python 3.15 (lokalnie 3.15.3), Django 6.1 (decyzja z 19.12.2026; specyfikacja: 5.x), **Django Ninja** (Pydantic v2, natywne OpenAPI 3), PostgreSQL 16, WeasyPrint (PDF), `segno` / `qrcode` (QR ZBP), `openpyxl` (seed 2026), `pytest` + `pytest-django`, `ruff`, `mypy`.
-* **Frontend (`/frontend`):** Node 26 (lokalnie 26.15.1), pnpm 12.30.1 (`packageManager`; nie npm ani yarn), Vue 3 (`<script setup lang="ts">`), TypeScript, Vite, Pinia, Vue Router, `vue-i18n` (PL/EN), Tailwind CSS + PrimeVue (lub shadcn-vue), Lucide Icons, Chart.js (`vue-chartjs`), `openapi-typescript`, `vitest`.
-* **Infra (dev):** `docker-compose.yml` (PostgreSQL 16).
+Biblioteki i wersje: `backend/requirements*.txt`, `frontend/package.json`.
+
+* **Backend:** Django 6.1 (decyzja z 19.12.2026; specyfikacja: 5.x), API wyłącznie w **Django Ninja**, PostgreSQL 16 (dev: `docker-compose.yml`).
+* **Frontend:** wyłącznie pnpm (nie npm ani yarn). Własne komponenty w `frontend/src/components/ui/`, bez biblioteki UI (PrimeVue i shadcn-vue ze specyfikacji nie są zależnościami).
 
 ---
 
@@ -68,15 +69,9 @@ pnpm build
 
 ---
 
-## 6. Plan realizacji (pracuj etapami)
+## 6. Plan i etapy
 
-Realizuj projekt ściśle w poniższej kolejności. Po zakończeniu każdego etapu uruchom wszystkie testy i podsumuj wynik przed przejściem do kolejnego:
-
-1. **Etap 1 — Fundament, Auth, i18n i Lokale:** Monorepo, Docker Compose (Postgres), Django 5 + Django Ninja, Magic Link (rate-limited, w `DEBUG=True` link w konsoli) + `ALLOW_PUBLIC_SIGNUP`, modele `User`, `Apartment`, `Room`, `Tenancy` (`replace`, `access_revoked`), `TenancyUtilityExclusion`, testy uprawnień i Test 5.
-2. **Etap 2 — Silnik mediów, Wpłaty, Podokresy i Seed 2026:** Modele taryf/liczników/okresów/wpłat (`SharePayment`), kalkulator `Decimal` w `apps/utilities/services/calculator.py`, klonowanie taryf, komenda `seed_2026` (Sty–Lis 2026, **bez Grudnia**, 2 osobne wodomierze, luka marzec→kwiecień). Wymagane przejście Testów 1–4 i Testu 6 (regresja 11 mies. z tolerancją `<= 0.02 zł`).
-3. **Etap 3 — Zakupy, Sprzątanie, Powiadomienia, PDF/QR, Wykresy:** `SharedExpense` (`equalize-join`, `rollover-year`), `CleaningDutyType/Slot/Assignment` + `CleaningSwapRequest`, `MaintenanceItem`, `Notification` (In-App + Email PL/EN), cron `send_reminders`, PDF WeasyPrint + QR ZBP, endpoint analityki. Wymagane przejście Testów 7–9.
-4. **Etap 4 — Frontend Vue 3 + Biophilic Light UI (PL/EN):** Setup Vite + Vue 3 + TS + Pinia + `vue-i18n` + Tailwind + PrimeVue + Chart.js + wygenerowane typy OpenAPI. Implementacja wszystkich 7 widoków (desktop + mobile bottom nav).
-5. **Etap 5 — Testy E2E i przygotowanie pod VPS:** Smoke-testy przepływu Owner/Participant (w tym ręczne dodanie Grudnia 2026), konfiguracja Nginx/Gunicorn/systemd/cron.
+Pracuj etapami. Plan, decyzje i zadania każdego etapu: `.kiro/specs/`; obowiązkowe testy ze specyfikacji: `.kiro/steering/testing.md`.
 
 ---
 
@@ -95,3 +90,20 @@ graphify affected "<symbol>"   # kto zależy od symbolu — przed jego zmianą
 * Ręcznie zawsze `PYTHONHASHSEED=0 graphify update .`; nazwy społeczności: `PYTHONHASHSEED=0 graphify label . --backend=claude-cli`.
 * Nie uruchamiaj `graphify hook install` (przywraca przyrostowy `post-commit`, który daje inny graf).
 * Instalacja, diagnostyka, wyłączanie: `GRAPHIFY.md`.
+
+---
+
+## 8. Pluginy i skille Claude Code
+
+Pełna lista, wersje i instalacja: `.claude/agents-and-plugins.md`.
+
+* **`/review-ff`** — po skończonym zadaniu lub etapie, gdy bramki są zielone, a przed propozycją commita. Uwagi recenzenta to tropy: każdą sprawdź w kodzie, zanim coś zmienisz.
+* **`/owasp-security`** — przy zmianach w logowaniu, uprawnieniach, danych od użytkownika i konfiguracji.
+* **`/diagnose`** — problemy na serwerze (`ssh flatflow`): tylko odczyt, każda naprawa po osobnej zgodzie.
+* **Nowe widoki i większe zmiany UI:**
+  1. Przed kodem użyj `ui-ux-pro-max` i `frontend-design`. Tokeny, fonty i Light Mode z §3 pkt 7 mają pierwszeństwo przed ich propozycjami.
+  2. Wzorce komponentów sprawdzaj w MCP `shadcn-vue` i przenoś do własnych `Ui*`. `shadcn-vue init` i `add` tylko po zgodzie (zmieniają `main.css` i zależności).
+  3. Ikony: najpierw `@lucide/vue`, potem MCP `iconify`. Zdjęcia: MCP `pixabay`, plik zapisz w repo (CSP blokuje obrazy i fonty z obcych adresów).
+  4. Po zmianie obejrzyj widok przez MCP `playwright` na 1440 px i 390 px. Przed deployem: `/web-design-guidelines`.
+* **Pluginy `trailofbits`** (audyty bezpieczeństwa, na żądanie): `insecure-defaults`, `sharp-edges`, `differential-review`, `supply-chain-risk-auditor`, `audit-context-building`.
+* **Audyt skilli i pluginów** — przed instalacją z zewnątrz i po zmianie w `.claude/skills/`: przeczytaj kod, potem SkillSpector (lokalnie) i Snyk (`snyk agent-scan`, wysyła treść do chmury, zawsze ze ścieżką). Polecenia i pułapki: sekcja 5 w `.claude/agents-and-plugins.md`. Kod wyjścia 0 ze Snyka nie znaczy „czysto”.

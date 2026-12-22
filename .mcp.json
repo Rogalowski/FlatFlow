@@ -1,0 +1,37 @@
+{
+  "mcpServers": {
+    "shadcn-vue": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "shadcn-vue@2.9.0",
+        "mcp"
+      ]
+    },
+    "pixabay": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "@hanoak/pixabay-mcp-server@1.0.1"
+      ],
+      "env": {
+        "PIXABAY_API_KEY": "${PIXABAY_API_KEY:-}"
+      }
+    },
+    "iconify": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "iconify-mcp-server@1.0.4"
+      ]
+    },
+    "playwright": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "@playwright/mcp@0.0.88",
+        "--isolated"
+      ]
+    }
+  }
+}

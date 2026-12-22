@@ -1,5 +1,7 @@
-#!/bin/sh
+#!/usr/bin/env sh
 # flatflow-graphify-pre-commit
+# `env sh`, not /bin/sh: the pre-commit framework runs this file as pre-commit.legacy
+# and on Windows looks for a literal /bin/sh path, which fails every commit.
 # Rebuilds the code graph and stages it with the commit, so every clone gets the
 # same nodes (graphify-out/graph.json is tracked; GRAPHIFY.md -> "Graf w gicie").
 # Installed into .git/hooks by .claude/hooks/graphify-ensure.cjs and

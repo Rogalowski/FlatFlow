@@ -13,7 +13,7 @@
 # Ręczne uruchomienie na całym repo:  pre-commit run --all-files
 repos:
   - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.15.16
+    rev: v0.17.8
     hooks:
       - id: ruff-check
         name: ruff (lint + autofix)
