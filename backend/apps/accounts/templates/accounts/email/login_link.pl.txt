@@ -1,7 +1,7 @@
 {% autoescape off %}{{ app_name }}: link do logowania
 Cześć {{ user.display_name }},
 
-kliknij poniższy link, aby zalogować się do {{ app_name }}:
+kliknij poniższy link, aby zalogować się do aplikacji {{ app_name }}:
 
 {{ link }}
 

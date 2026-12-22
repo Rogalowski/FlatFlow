@@ -44,7 +44,7 @@ async function signUp() {
 
 <template>
   <PublicCard>
-    <h1 class="mb-4 text-lg font-semibold text-forest">
+    <h1 class="mb-6 text-3xl font-bold tracking-tight text-forest">
       {{ t('auth.signUpTitle') }}
     </h1>
     <UiAlert v-if="!session.config?.allow_public_signup" severity="warn">

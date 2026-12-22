@@ -130,9 +130,9 @@ function remove(i: Item) {
 
 <template>
   <section class="flex flex-col gap-4">
-    <PageHeader :title="t('maintenance.title')" :description="t('pages.maintenance')">
+    <PageHeader :title="t('maintenance.title')" :description="t('pages.maintenance')" photo="laundry">
       <template v-if="session.isOwner" #default>
-        <UiButton size="sm" @click="edit(null)">
+        <UiButton @click="edit(null)">
           <Plus class="size-4" />
           {{ t('maintenance.add') }}
         </UiButton>

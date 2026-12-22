@@ -73,9 +73,9 @@ const url = computed(() => {
 </script>
 
 <template>
-  <section class="flex max-w-xl flex-col gap-4">
-    <PageHeader :title="t('reports.title')" :description="t('reports.intro')" />
-    <div class="card flex flex-col items-start gap-4 p-5">
+  <section class="flex flex-col gap-4">
+    <PageHeader :title="t('reports.title')" :description="t('reports.intro')" photo="desk" />
+    <div class="card flex max-w-xl flex-col items-start gap-4 p-5">
       <div class="flex flex-col items-start gap-1.5 text-sm font-medium">
         {{ t('reports.range') }}
         <UiSegmented v-model="form.range" :options="ranges" :label="t('reports.range')" />

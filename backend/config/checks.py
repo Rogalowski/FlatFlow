@@ -76,7 +76,7 @@ def check_server_settings(**kwargs: Any) -> list[CheckMessage]:
         messages.append(
             Error(
                 "DEFAULT_FROM_EMAIL has no real domain: SMTP servers reject such a sender.",
-                hint="DEFAULT_FROM_EMAIL=FlatFlow <noreply@<domain>>",
+                hint="DEFAULT_FROM_EMAIL=Kwaternik <noreply@<domain>>",
                 id="flatflow.E005",
             )
         )

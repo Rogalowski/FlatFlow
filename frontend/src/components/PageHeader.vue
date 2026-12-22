@@ -1,29 +1,30 @@
 <script setup lang="ts">
-/** The header of a page (L3 of stage 11): the title, a line about the page and the actions on
- *  the right, over a faint landscape on wide screens. */
-import { art } from '@/lib/art'
-defineProps<{ title: string; description?: string }>()
+/** The header of a page: the title, a line about the page, its actions, and the photo of the room
+ *  the section stands for (K2 of stage 12), cut to the quarter of the logo. */
+import { room, type Room } from '@/lib/rooms'
+
+defineProps<{ title: string; description?: string; photo: Room }>()
 </script>
 
 <template>
-  <header class="relative overflow-hidden rounded-2xl border border-line bg-surface px-5 py-4 shadow-soft sm:px-6 sm:py-5">
+  <header class="relative overflow-hidden rounded-2xl border border-line bg-surface">
     <img
-      :src="art('hills')"
+      :src="room(photo)"
       alt=""
-      aria-hidden="true"
-      loading="lazy"
-      class="pointer-events-none absolute inset-y-0 right-0 hidden h-full w-3/5 object-cover object-bottom opacity-35 [mask-image:linear-gradient(to_left,black_30%,transparent)] md:block"
+      width="960"
+      height="420"
+      class="quarter-bl pointer-events-none absolute top-0 right-0 size-24 object-cover md:h-full md:w-[42%]"
     >
-    <div class="relative flex flex-wrap items-center gap-3">
-      <div class="mr-auto min-w-0">
-        <h1 class="text-xl font-semibold tracking-tight text-forest sm:text-2xl">
+    <div class="relative flex flex-col gap-4 p-5 sm:p-6 md:min-h-40 md:pr-[46%]">
+      <div class="pr-20 md:pr-0">
+        <h1 class="text-2xl font-bold tracking-tight text-balance text-forest sm:text-3xl">
           {{ title }}
         </h1>
-        <p v-if="description" class="mt-1 max-w-2xl text-sm text-muted">
+        <p v-if="description" class="mt-1.5 text-sm text-pretty text-muted">
           {{ description }}
         </p>
       </div>
-      <div v-if="$slots.default" class="flex flex-wrap items-center gap-2">
+      <div v-if="$slots.default" class="mt-auto flex flex-wrap items-center gap-2">
         <slot />
       </div>
     </div>

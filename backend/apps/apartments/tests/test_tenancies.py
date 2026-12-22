@@ -53,7 +53,7 @@ def test_new_tenancy_invites_the_tenant_in_their_language(
         "Pokój 2",
     )
     assert User.objects.get(email="kamil@example.com").preferred_language == "en"
-    assert mail.outbox[0].subject == "FlatFlow: invitation to the apartment Na Krzywka"
+    assert mail.outbox[0].subject == "Kwaternik: invitation to the apartment Na Krzywka"
     assert "Jacek invites you" in str(mail.outbox[0].body)
     token = MagicLoginToken.objects.get(purpose=MagicLoginToken.Purpose.INVITE)
     assert token.apartment_id == apartment.pk

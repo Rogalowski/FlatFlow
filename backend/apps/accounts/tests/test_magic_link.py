@@ -40,7 +40,7 @@ def test_login_link_is_mailed_hashed_and_single_use(owner: User, client: Client)
     assert len(mail.outbox) == 1
     message = mail.outbox[0]
     assert message.to == [owner.email]
-    assert message.subject == "FlatFlow: link do logowania"
+    assert message.subject == "Kwaternik: link do logowania"
     raw = token_from(message)
     assert "http://testserver/auth/magic?token=" in str(message.body)
     stored = MagicLoginToken.objects.get()
@@ -61,7 +61,7 @@ def test_login_link_is_mailed_hashed_and_single_use(owner: User, client: Client)
 def test_mail_is_in_the_users_language(make_user: Callable[..., User], client: Client) -> None:
     make_user("ann@example.com", "Ann", language="en")
     request_link(client, "ann@example.com")
-    assert mail.outbox[0].subject == "FlatFlow: your login link"
+    assert mail.outbox[0].subject == "Kwaternik: your login link"
     assert "Hi Ann" in str(mail.outbox[0].body)
 
 
@@ -209,7 +209,7 @@ def test_signup_when_enabled(db: None, client: Client, settings: Settings) -> No
     )
     assert (user.last_name, user.phone) == ("Nowak", "+48600100200")
     assert not user.has_usable_password()
-    assert mail.outbox[0].subject == "FlatFlow: your login link"
+    assert mail.outbox[0].subject == "Kwaternik: your login link"
 
     # An existing address gets a login link, not an error (no account enumeration)
     payload["display_name"] = "Other"
@@ -286,7 +286,7 @@ def test_login_required(db: None, client: Client, path: str) -> None:
 def test_public_config(db: None, client: Client) -> None:
     config = client.get("/api/config/").json()
     assert config == {
-        "app_name": "FlatFlow",
+        "app_name": "Kwaternik",
         "allow_public_signup": False,
         "languages": ["pl", "en"],
     }

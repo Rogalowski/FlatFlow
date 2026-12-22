@@ -3,6 +3,8 @@
 *.sh text eol=lf
 deploy.sh text eol=lf
 scripts/git-hooks/* text eol=lf
+# Generated API types: `openapi-typescript --check` compares bytes and writes LF
+frontend/src/api/schema.d.ts text eol=lf
 # The PDF fonts (apps/core/fonts): never touched by line-ending conversion
 *.ttf binary
 # Code graph (GRAPHIFY.md -> "Graf w gicie"): union merge driver (registered by

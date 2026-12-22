@@ -152,9 +152,9 @@ function price(c: Schemas['ComponentOut'], u: Utility): string {
 
 <template>
   <section class="flex flex-col gap-4">
-    <PageHeader :title="t('tariffs.title')" :description="t('pages.tariffs')">
+    <PageHeader :title="t('tariffs.title')" :description="t('pages.tariffs')" photo="lamp">
       <template v-if="owner" #default>
-        <UiButton size="sm" @click="editUtility(null)">
+        <UiButton @click="editUtility(null)">
           <Plus class="size-4" />
           {{ t('tariffs.addUtility') }}
         </UiButton>

@@ -2,7 +2,7 @@
 
 ## 1. Przegląd projektu
 
-**FlatFlow** to dwujęzyczna (PL/EN) aplikacja webowa do zarządzania mediami, najmem, wspólnymi zakupami domowymi, kalendarzem sprzątania i serwisem w jednym lub wielu mieszkaniach.
+**Kwaternik** (nazwa dla użytkownika i domena, od Etapu 12; repo, baza i serwer: nazwa kodowa **FlatFlow**) to dwujęzyczna (PL/EN) aplikacja webowa do zarządzania mediami, najmem, wspólnymi zakupami domowymi, kalendarzem sprzątania i serwisem w jednym lub wielu mieszkaniach.
 
 * **Źródła prawdy w repozytorium:**
   * `FlatFlow_Specyfikacja_Final.docx` (v3.1) — pełna specyfikacja modeli, API, UI, powiadomień i testów.

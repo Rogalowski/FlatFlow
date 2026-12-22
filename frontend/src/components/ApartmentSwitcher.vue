@@ -71,7 +71,7 @@ function amountText(card: Card): string {
     </template>
     <template #default="{ close }">
       <div class="max-h-[70dvh] overflow-y-auto sm:w-[22rem]">
-        <p class="px-2 pt-1 pb-2 text-xs font-semibold tracking-wide text-muted uppercase">
+        <p class="px-2 pt-1 pb-2 text-sm text-muted">
           {{ t('shell.apartments') }}
         </p>
         <div v-if="cards.loading.value && !detailed" class="flex flex-col gap-2 p-2">

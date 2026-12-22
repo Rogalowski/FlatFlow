@@ -2,9 +2,9 @@
 inclusion: always
 ---
 
-# Produkt: FlatFlow
+# Produkt: Kwaternik (nazwa kodowa FlatFlow)
 
-FlatFlow to dwujęzyczna (PL/EN) aplikacja webowa do rozliczania mediów i najmu, wspólnych zakupów
+Kwaternik to dwujęzyczna (PL/EN) aplikacja webowa do rozliczania mediów i najmu, wspólnych zakupów
 domowych, kalendarza sprzątania i serwisu w jednym lub wielu mieszkaniach. Zastępuje arkusz
 `NaKrzywka_Wydatki_Sprzątanko.xlsx`. Multi-tenant od dnia 1: jednostką izolacji jest `Apartment`.
 Start w trybie prywatnym (`ALLOW_PUBLIC_SIGNUP=False`).

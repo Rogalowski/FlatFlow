@@ -1,7 +1,7 @@
 {% autoescape off %}{{ app_name }}: zaproszenie do mieszkania {{ apartment.name }}
 Cześć {{ user.display_name }},
 
-{{ apartment.owner.display_name }} zaprasza Cię do mieszkania „{{ apartment.name }}” w {{ app_name }}:
+{{ apartment.owner.display_name }} zaprasza Cię do mieszkania „{{ apartment.name }}” w aplikacji {{ app_name }}:
 rozliczenia mediów, wspólne zakupy i grafik sprzątania w jednym miejscu.
 
 Kliknij, aby dołączyć:

@@ -48,9 +48,9 @@ function open(id: number) {
 
 <template>
   <section class="flex flex-col gap-4">
-    <PageHeader :title="t('billing.periods')" :description="t('pages.billing')">
+    <PageHeader :title="t('billing.periods')" :description="t('pages.billing')" photo="lamp">
       <template v-if="session.isOwner" #default>
-        <UiButton size="sm" @click="creating = true">
+        <UiButton @click="creating = true">
           <Plus class="size-4" />
           {{ t('billing.newPeriod') }}
         </UiButton>

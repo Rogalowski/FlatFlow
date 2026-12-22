@@ -16,6 +16,7 @@ import PageHeader from '@/components/PageHeader.vue'
 import UiSegmented from '@/components/ui/UiSegmented.vue'
 import UiSkeleton from '@/components/ui/UiSkeleton.vue'
 import { isLocale } from '@/i18n'
+import '@/lib/chart'
 import { errorMessage } from '@/lib/feedback'
 import { ago, day } from '@/lib/format'
 import { useLoad } from '@/lib/useLoad'
@@ -73,7 +74,7 @@ const chartOptions: ChartOptions<'bar'> = {
 
 <template>
   <section class="flex flex-col gap-4">
-    <PageHeader :title="t('usage.title')" :description="t('usage.intro')">
+    <PageHeader :title="t('usage.title')" :description="t('usage.intro')" photo="desk">
       <UiSegmented v-model="days" :options="ranges" :label="t('usage.title')" />
     </PageHeader>
 

@@ -1,7 +1,7 @@
 {% autoescape off %}{{ app_name }}: potwierdź usunięcie konta
 Cześć {{ user.display_name }},
 
-ktoś (zapewne Ty) poprosił o usunięcie Twojego konta w {{ app_name }}. Aby je usunąć, otwórz link w przeglądarce, w której jesteś zalogowany(-a), i potwierdź:
+ktoś (zapewne Ty) poprosił o usunięcie Twojego konta w aplikacji {{ app_name }}. Aby je usunąć, otwórz link w przeglądarce, w której jesteś zalogowany(-a), i potwierdź:
 
 {{ link }}
 

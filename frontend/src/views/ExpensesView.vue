@@ -171,9 +171,9 @@ function rollover() {
 
 <template>
   <section class="flex flex-col gap-4">
-    <PageHeader :title="t('expenses.title')" :description="t('pages.expenses')">
+    <PageHeader :title="t('expenses.title')" :description="t('pages.expenses')" photo="kitchen">
       <UiSelect v-model="year" class="w-auto" :options="years" :aria-label="t('expenses.year')" />
-      <UiButton size="sm" @click="edit(null)">
+      <UiButton @click="edit(null)">
         <Plus class="size-4" />
         {{ t('expenses.add') }}
       </UiButton>

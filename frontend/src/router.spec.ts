@@ -10,10 +10,10 @@ describe('the tab title', () => {
     const route = router.resolve('/apartments/3/billing/charts')
     i18n.global.locale.value = 'pl'
     setTitle(route)
-    expect(document.title).toBe('Wykresy zużycia · FlatFlow')
+    expect(document.title).toBe('Wykresy zużycia · Kwaternik')
     i18n.global.locale.value = 'en'
     setTitle(route)
-    expect(document.title).toBe('Usage charts · FlatFlow')
+    expect(document.title).toBe('Usage charts · Kwaternik')
     i18n.global.locale.value = 'pl'
   })
 })

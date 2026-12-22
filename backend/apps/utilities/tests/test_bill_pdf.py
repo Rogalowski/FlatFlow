@@ -57,7 +57,7 @@ def test_the_bill_in_the_tenants_language_with_the_breakdown_and_the_qr_code(
     assert response.status_code == 200
     assert response["Content-Type"] == "application/pdf"
     assert response["Content-Disposition"] == (
-        f'attachment; filename="flatflow-2026-01-{january["id"]}.pdf"'
+        f'attachment; filename="kwaternik-2026-01-{january["id"]}.pdf"'
     )
     assert response.content.startswith(b"%PDF-")
     assert b"Utility bill 01/2026" in response.content  # the document title, English for Ola
@@ -93,7 +93,7 @@ def test_the_bill_in_the_tenants_language_with_the_breakdown_and_the_qr_code(
         ("Transfer title", share.transfer_title),
     ]
     assert content.qr_payload == payment_qr.share_payload(share)
-    assert content.footer == "FlatFlow \N{MIDDLE DOT} generated 03.02.2026"
+    assert content.footer == "Kwaternik \N{MIDDLE DOT} generated 03.02.2026"
 
 
 def test_the_bill_in_polish_and_paid_in_full(

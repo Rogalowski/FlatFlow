@@ -1,15 +1,15 @@
 <script setup lang="ts">
-/** The frame of the pages without a session (login, sign-up, magic link, account deletion).
- *  From `lg` a landscape panel with what the app does beside the card (L4 of stage 11), on a
- *  phone a strip of hills above it; under the card the links to the public home page and the
+/** The frame of the pages without a session (login, sign-up, magic link, account deletion): the
+ *  form on the right and, from `lg`, a room and what the app does on the left; on a phone the
+ *  room is a strip above the form. Under the form the links to the public home page and the
  *  privacy policy (server pages: plain links). */
-import { art } from '@/lib/art'
 import { Check } from '@lucide/vue'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import BrandMark from '@/components/BrandMark.vue'
 import LanguageSwitch from '@/components/LanguageSwitch.vue'
+import { room } from '@/lib/rooms'
 
 const { t, locale } = useI18n()
 const english = computed(() => locale.value === 'en')
@@ -17,40 +17,38 @@ const points = computed(() => [t('auth.point1'), t('auth.point2'), t('auth.point
 </script>
 
 <template>
-  <main class="grid min-h-dvh bg-canvas lg:grid-cols-2">
-    <aside class="relative hidden overflow-hidden bg-forest lg:block">
-      <img :src="art('mountains')" alt="" aria-hidden="true" loading="lazy" class="absolute inset-0 size-full object-cover object-bottom">
-      <div class="absolute inset-0 bg-gradient-to-b from-forest via-forest/70 to-forest/0" />
-      <div class="relative flex h-full flex-col p-10 xl:p-14">
-        <BrandMark inverse />
-        <p class="mt-14 max-w-md text-3xl leading-tight font-semibold tracking-tight text-white xl:text-4xl">
+  <main class="flex min-h-dvh flex-col bg-surface lg:grid lg:grid-cols-[1.1fr_1fr]">
+    <aside class="flex flex-col bg-canvas">
+      <img
+        :src="room('welcome')"
+        alt=""
+        width="1280"
+        height="853"
+        class="quarter-br h-44 w-full object-cover object-[50%_62%] sm:h-60 lg:h-auto lg:min-h-0 lg:flex-1 lg:basis-0"
+      >
+      <div class="hidden p-10 lg:block xl:p-14">
+        <p class="max-w-lg text-3xl leading-tight font-bold tracking-tight text-balance text-forest xl:text-4xl">
           {{ t('auth.panelTitle') }}
         </p>
-        <ul class="mt-6 flex max-w-md flex-col gap-3 text-white/90">
+        <ul class="mt-6 flex max-w-lg flex-col gap-2.5 text-ink/80">
           <li v-for="point in points" :key="point" class="flex gap-3">
-            <Check class="mt-0.5 size-5 shrink-0 text-leaf" aria-hidden="true" />
+            <Check class="mt-0.5 size-5 shrink-0 text-sage" aria-hidden="true" />
             {{ point }}
           </li>
         </ul>
       </div>
     </aside>
-    <div class="flex flex-col items-center justify-center gap-4 px-4 py-10">
-      <img :src="art('hills')" alt="" aria-hidden="true" loading="lazy" class="h-24 w-full max-w-md rounded-2xl object-cover ring-1 ring-line lg:hidden">
-      <div class="card w-full max-w-md p-6 sm:p-8">
-        <div class="mb-6 flex items-start justify-between gap-4">
-          <div>
-            <BrandMark />
-            <p class="mt-2 text-sm text-muted">
-              {{ t('auth.tagline') }}
-            </p>
-          </div>
-          <LanguageSwitch />
-        </div>
+    <div class="flex flex-1 flex-col px-5 py-8 sm:px-10 lg:py-10">
+      <div class="mx-auto flex w-full max-w-sm items-center justify-between gap-4">
+        <BrandMark />
+        <LanguageSwitch />
+      </div>
+      <div class="mx-auto my-auto w-full max-w-sm py-10">
         <slot />
       </div>
-      <nav class="flex gap-4 text-sm text-muted">
-        <a :href="english ? '/en/' : '/'" class="hover:text-forest">{{ t('auth.about') }}</a>
-        <a :href="english ? '/en/privacy' : '/prywatnosc'" class="hover:text-forest">{{ t('auth.privacy') }}</a>
+      <nav class="mx-auto flex w-full max-w-sm gap-5 text-sm text-muted">
+        <a :href="english ? '/en/' : '/'" class="hover:text-forest hover:underline">{{ t('auth.about') }}</a>
+        <a :href="english ? '/en/privacy' : '/prywatnosc'" class="hover:text-forest hover:underline">{{ t('auth.privacy') }}</a>
       </nav>
     </div>
   </main>

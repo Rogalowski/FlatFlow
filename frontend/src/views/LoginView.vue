@@ -50,9 +50,12 @@ function again() {
 
 <template>
   <PublicCard>
-    <h1 class="sr-only">
+    <h1 class="text-3xl font-bold tracking-tight text-forest">
       {{ t('auth.logIn') }}
     </h1>
+    <p class="mt-2 mb-7 text-muted">
+      {{ t('auth.tagline') }}
+    </p>
     <UiAlert v-if="notice" severity="warn" class="mb-4">
       {{ notice }}
     </UiAlert>

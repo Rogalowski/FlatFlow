@@ -98,7 +98,7 @@ def test_a_new_address_needs_the_person_and_an_owner_outside_loses_access(
         "+48500600700",
         "en",
     )
-    assert mail.outbox[-1].subject == "FlatFlow: Jacek offers you the apartment Na Krzywka"
+    assert mail.outbox[-1].subject == "Kwaternik: Jacek offers you the apartment Na Krzywka"
 
     # Withdrawn, then offered again and declined: still Jacek's
     cancel = f"/api/ownership-transfers/{transfer['id']}/cancel/"

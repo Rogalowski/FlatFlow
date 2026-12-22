@@ -70,7 +70,7 @@ export function apartmentIdOf(route: RouteLocationNormalized): number | null {
 /** The tab title of the current route in the current language; App.vue calls it again after a
  *  language change. The search engines do not see the app (noindex), people with tabs do. */
 export function setTitle(route: Pick<RouteLocationNormalized, 'meta'> = router.currentRoute.value): void {
-  const app = useSessionStore().config?.app_name ?? 'FlatFlow'
+  const app = useSessionStore().config?.app_name ?? 'Kwaternik'
   const key = route.meta.title
   document.title = key ? `${i18n.global.t(key)} · ${app}` : app
 }

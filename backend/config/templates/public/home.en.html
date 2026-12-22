@@ -8,158 +8,175 @@
 <a href="#faq" class="hidden rounded-lg px-2.5 py-1.5 font-medium text-muted hover:text-forest md:inline">FAQ</a>
 {% endblock %}
 {% block content %}
-<section class="relative overflow-hidden bg-gradient-to-b from-leaf to-canvas">
-  <img src="{% static 'illustrations/hills.svg' %}" alt="" aria-hidden="true" width="1600" height="640" class="pointer-events-none absolute inset-x-0 bottom-0 h-56 w-full object-cover object-bottom sm:h-64">
-  <div class="relative mx-auto grid max-w-6xl gap-10 px-4 pt-12 pb-44 sm:px-6 sm:pt-16 lg:grid-cols-[1.05fr_1fr] lg:items-center lg:gap-12 lg:pt-20 lg:pb-64">
-    <div>
-      <p class="eyebrow">For students, flatmates and landlords</p>
-      <h1 class="mt-3 text-4xl leading-tight font-semibold tracking-tight text-forest sm:text-5xl">Flat-sharing without the arguments over bills, shopping and cleaning</h1>
-      <p class="mt-5 max-w-xl text-lg text-ink/80">FlatFlow splits utility bills down to the last grosz, tells you whose turn it is to shop and sets up the cleaning rota. Everyone sees what they owe and can pay by scanning a QR code in a Polish banking app. On your phone or computer, in English or Polish.</p>
+<section class="overflow-hidden">
+  <div class="grid lg:grid-cols-[1fr_1fr] lg:gap-10">
+    <div class="order-2 px-4 pt-8 pb-14 sm:px-6 lg:order-1 lg:py-20 lg:pr-0 lg:pl-[max(1.5rem,calc((100vw-80rem)/2+1.5rem))]">
+      <h1 class="text-4xl leading-[1.08] font-bold tracking-tight text-balance text-forest sm:text-5xl xl:text-6xl">Flat-sharing without the arguments over bills, shopping and cleaning</h1>
+      <p class="mt-6 max-w-xl text-lg text-pretty text-ink/80">Kwaternik splits utility bills down to the last grosz, tells you whose turn it is to shop and sets up the cleaning rota. Everyone sees what they owe and can pay by scanning a QR code in a Polish banking app. On your phone or computer, in English or Polish.</p>
       <div class="mt-8 flex flex-wrap items-center gap-3">
         {% if signed_in %}
-        <a href="/" class="rounded-xl bg-forest px-5 py-3 font-medium text-white shadow-soft hover:bg-sage">Open the app</a>
+        <a href="/" class="inline-flex min-h-11 items-center rounded-lg bg-forest px-5 py-2.5 font-medium text-white hover:bg-sage">Open the app</a>
         {% else %}
-        <a href="/login" class="rounded-xl bg-forest px-5 py-3 font-medium text-white shadow-soft hover:bg-sage">Log in</a>
+        <a href="/login" class="inline-flex min-h-11 items-center rounded-lg bg-forest px-5 py-2.5 font-medium text-white hover:bg-sage">Log in</a>
         {% if allow_signup %}
-        <a href="/signup" class="rounded-xl border border-line bg-surface px-5 py-3 font-medium text-forest hover:border-sage">Create an account</a>
+        <a href="/signup" class="inline-flex min-h-11 items-center rounded-lg border border-line bg-surface px-5 py-2.5 font-medium text-forest hover:border-sage">Create an account</a>
         {% endif %}
         {% endif %}
-        <a href="#how-it-works" class="rounded-xl px-4 py-3 font-medium text-sage hover:text-forest">How it works →</a>
+        <a href="#how-it-works" class="inline-flex min-h-11 items-center px-3 font-medium text-sage underline decoration-sage/40 underline-offset-4 hover:text-forest hover:decoration-forest">How it works</a>
       </div>
       {% if not allow_signup and not signed_in %}
-      <p class="mt-3 text-sm text-muted">FlatFlow is invite-only: you join when the person who handles your flat's bills invites you.</p>
+      <p class="mt-3 text-sm text-muted">Kwaternik is invite-only: you join when the person who handles your flat's bills invites you.</p>
       {% endif %}
-      <ul class="mt-8 flex flex-wrap gap-x-6 gap-y-2 text-sm text-ink/80">
-        <li class="flex items-center gap-2"><span class="text-sage">{% include "public/icon.html" with name="check" size="size-4" %}</span>Sign in with a link, no password</li>
-        <li class="flex items-center gap-2"><span class="text-sage">{% include "public/icon.html" with name="check" size="size-4" %}</span>Pay with a bank QR code or BLIK</li>
-        <li class="flex items-center gap-2"><span class="text-sage">{% include "public/icon.html" with name="check" size="size-4" %}</span>Notifications by e-mail, Telegram, WhatsApp</li>
+      <ul class="mt-8 grid gap-2 text-ink/80">
+        <li class="flex items-center gap-2.5"><span class="text-sage">{% include "public/icon.html" with name="check" size="size-4" %}</span>Sign in with a link, no password</li>
+        <li class="flex items-center gap-2.5"><span class="text-sage">{% include "public/icon.html" with name="check" size="size-4" %}</span>Pay with a bank QR code or BLIK</li>
+        <li class="flex items-center gap-2.5"><span class="text-sage">{% include "public/icon.html" with name="check" size="size-4" %}</span>Notifications by e-mail, Telegram, WhatsApp</li>
       </ul>
     </div>
-    <figure class="relative">
-      <picture>
-        <source media="(max-width: 639px)" srcset="{% static 'landing/dashboard-phone.webp' %}" width="390" height="844">
-        <img src="{% static 'landing/dashboard-desktop.webp' %}" width="1280" height="860" fetchpriority="high" alt="The FlatFlow dashboard: utilities with a chart, the amount to pay, cleaning and shopping (sample data)" class="mx-auto w-full max-w-sm rounded-2xl border border-line shadow-lift sm:max-w-none">
-      </picture>
-    </figure>
+    <img src="{% static 'rooms/living.webp' %}" alt="" width="1280" height="853" fetchpriority="high" class="quarter-bl order-1 h-64 w-full object-cover sm:h-96 lg:order-2 lg:h-full lg:max-h-[46rem]">
   </div>
 </section>
 
-<section class="border-b border-line bg-surface">
-  <div class="mx-auto max-w-6xl px-4 py-16 sm:px-6">
-    <p class="eyebrow">Sounds familiar?</p>
-    <h2 class="mt-2 max-w-2xl text-3xl font-semibold tracking-tight text-forest">Less chasing, more peace of mind</h2>
-    <div class="mt-8 grid gap-5 md:grid-cols-3">
-      <div class="rounded-2xl bg-canvas p-6">
-        <p class="text-sm text-muted line-through decoration-alert/60">A bills spreadsheet only one person understands</p>
-        <p class="mt-3 font-semibold text-forest">An itemised bill and a PDF for everyone</p>
-      </div>
-      <div class="rounded-2xl bg-canvas p-6">
-        <p class="text-sm text-muted line-through decoration-alert/60">Chasing people for money in the group chat</p>
-        <p class="mt-3 font-semibold text-forest">A due date, a QR code and a reminder when a payment is late</p>
-      </div>
-      <div class="rounded-2xl bg-canvas p-6">
-        <p class="text-sm text-muted line-through decoration-alert/60">The endless question of whose turn it is to clean or shop</p>
-        <p class="mt-3 font-semibold text-forest">A cleaning rota with swaps, plus a shopping queue</p>
-      </div>
+<section class="border-y border-line bg-surface">
+  <div class="mx-auto grid max-w-7xl gap-10 px-4 py-16 sm:px-6 lg:grid-cols-[1.5fr_1fr] lg:items-center lg:gap-16 lg:py-20">
+    <picture class="order-2 lg:order-1">
+      <source media="(max-width: 639px)" srcset="{% static 'landing/dashboard-phone.webp' %}" width="390" height="844">
+      <img src="{% static 'landing/dashboard-desktop.webp' %}" width="1280" height="860" loading="lazy" alt="The Kwaternik dashboard: utilities with a chart, the amount to pay, cleaning and shopping (sample data)" class="mx-auto w-full max-w-xs rounded-2xl border border-line shadow-lift sm:max-w-none">
+    </picture>
+    <div class="order-1 lg:order-2">
+      <h2 class="text-3xl font-bold tracking-tight text-balance text-forest sm:text-4xl">Less chasing, more peace of mind</h2>
+      <ul class="mt-8 divide-y divide-line">
+        <li class="py-5 first:pt-0 last:pb-0">
+          <p class="text-muted line-through decoration-alert/60">A bills spreadsheet only one person understands</p>
+          <p class="mt-1.5 text-lg font-semibold text-forest">An itemised bill and a PDF for everyone</p>
+        </li>
+        <li class="py-5 first:pt-0 last:pb-0">
+          <p class="text-muted line-through decoration-alert/60">Chasing people for money in the group chat</p>
+          <p class="mt-1.5 text-lg font-semibold text-forest">A due date, a QR code and a reminder when a payment is late</p>
+        </li>
+        <li class="py-5 first:pt-0 last:pb-0">
+          <p class="text-muted line-through decoration-alert/60">The endless question of whose turn it is to clean or shop</p>
+          <p class="mt-1.5 text-lg font-semibold text-forest">A cleaning rota with swaps, plus a shopping queue</p>
+        </li>
+      </ul>
     </div>
   </div>
 </section>
 
-<section id="who-its-for" class="scroll-mt-20 mx-auto max-w-6xl px-4 py-16 sm:px-6">
-  <p class="eyebrow">Who it's for</p>
-  <h2 class="mt-2 max-w-2xl text-3xl font-semibold tracking-tight text-forest">One flat, a few people and shared costs</h2>
-  <div class="mt-8 grid gap-5 md:grid-cols-3">
-    <article class="card p-6">
-      <span class="inline-flex rounded-xl bg-leaf p-2.5 text-sage">{% include "public/icon.html" with name="students" %}</span>
-      <h3 class="mt-4 text-lg font-semibold">Students and flatmates</h3>
-      <p class="mt-2 text-sm text-muted">Everyone sees what they pay for electricity, gas or internet and how it was worked out. Log shared purchases as you go and the app tells you whose turn it is to buy. A cleaning rota with reminders: claim a duty or swap it with a flatmate.</p>
-    </article>
-    <article class="card p-6">
-      <span class="inline-flex rounded-xl bg-leaf p-2.5 text-sage">{% include "public/icon.html" with name="building" %}</span>
-      <h3 class="mt-4 text-lg font-semibold">Landlords</h3>
-      <p class="mt-2 text-sm text-muted">Utility bills for several tenants without a spreadsheet: readings, tariffs, a split equally or by room weights, always by the days each person lived there, rent too if you like. You see who has paid and who is late; reminders about overdue payments go out automatically. Run several flats from one account.</p>
-    </article>
-    <article class="card p-6">
-      <span class="inline-flex rounded-xl bg-leaf p-2.5 text-sage">{% include "public/icon.html" with name="house" %}</span>
-      <h3 class="mt-4 text-lg font-semibold">Live-in landlords</h3>
-      <p class="mt-2 text-sm text-muted">You handle the bills and live with your tenants. Your share of the utilities, shopping and cleaning counts just like everyone else's, and the cleaning rota and maintenance dates are all in one place.</p>
-    </article>
+<section id="features" class="mx-auto max-w-7xl scroll-mt-20 px-4 py-16 sm:px-6 lg:py-24">
+  <h2 class="text-3xl font-bold tracking-tight text-balance text-forest sm:text-4xl">What Kwaternik does for you</h2>
+  <p class="mt-3 text-lg text-muted">Every household matter has its own place here, just like in a flat.</p>
+  <ul class="mt-10 grid gap-x-8 gap-y-12 sm:grid-cols-2 lg:grid-cols-3">
+    <li>
+      <img src="{% static 'rooms/lamp.webp' %}" alt="" width="960" height="420" loading="lazy" class="quarter-br h-48 w-full object-cover">
+      <h3 class="mt-5 text-xl font-bold text-forest">Utilities and rent</h3>
+      <p class="mt-2 text-pretty text-muted">Meter readings and tariffs, a split equally or by room weights (e.g. floor area), always by the days each person lived there. Someone who does not use, say, the internet can be exempted from that charge. The shares add up to the bill total, to the grosz.</p>
+    </li>
+    <li>
+      <img src="{% static 'rooms/kitchen.webp' %}" alt="" width="960" height="420" loading="lazy" class="quarter-br h-48 w-full object-cover">
+      <h3 class="mt-5 text-xl font-bold text-forest">Shared shopping</h3>
+      <p class="mt-2 text-pretty text-muted">Everyone adds their purchases, and the queue shows who buys next: the person with the lowest total this year. A newcomer is levelled with the lowest total in one click, so they do not make up for purchases from before they moved in, and the change log shows who changed what.</p>
+    </li>
+    <li>
+      <img src="{% static 'rooms/bathroom.webp' %}" alt="" width="960" height="420" loading="lazy" class="quarter-br h-48 w-full object-cover">
+      <h3 class="mt-5 text-xl font-bold text-forest">Cleaning</h3>
+      <p class="mt-2 text-pretty text-muted">A weekly rota with automatic turns and duties you can claim. A swap goes into the rota at once, and the other person confirms or rejects it. Everyone sees a duty ticked off; reminders on Sunday evening and on the day.</p>
+    </li>
+    <li>
+      <img src="{% static 'rooms/laundry.webp' %}" alt="" width="960" height="420" loading="lazy" class="quarter-br h-48 w-full object-cover">
+      <h3 class="mt-5 text-xl font-bold text-forest">Maintenance</h3>
+      <p class="mt-2 text-pretty text-muted">Recurring tasks such as changing the water filter or servicing the boiler, with reminders from a week before the date until it is done.</p>
+    </li>
+    <li>
+      <img src="{% static 'rooms/desk.webp' %}" alt="" width="960" height="420" loading="lazy" class="quarter-br h-48 w-full object-cover">
+      <h3 class="mt-5 text-xl font-bold text-forest">Payments</h3>
+      <p class="mt-2 text-pretty text-muted">A due date, a QR code to scan in a Polish banking app, a BLIK number and the bill as a PDF. The owner records payments, partial ones too, and sees what is left.</p>
+    </li>
+    <li>
+      <img src="{% static 'rooms/armchair.webp' %}" alt="" width="960" height="420" loading="lazy" class="quarter-br h-48 w-full object-cover">
+      <h3 class="mt-5 text-xl font-bold text-forest">Notifications and reports</h3>
+      <p class="mt-2 text-pretty text-muted">Notifications in the app, and for important things also by e-mail, Telegram or WhatsApp, as you choose. A month-by-month utilities chart and a PDF report for a month or a whole year.</p>
+    </li>
+  </ul>
+</section>
+
+<section id="who-its-for" class="scroll-mt-20 border-y border-line bg-surface">
+  <div class="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:py-20">
+    <h2 class="max-w-2xl text-3xl font-bold tracking-tight text-balance text-forest sm:text-4xl">One flat, a few people and shared costs</h2>
+    <div class="mt-10 grid gap-8 md:grid-cols-3 md:gap-0 md:divide-x md:divide-line">
+      <article class="md:px-8 md:first:pl-0 md:last:pr-0">
+        <span class="text-sage">{% include "public/icon.html" with name="students" %}</span>
+        <h3 class="mt-3 text-xl font-bold text-forest">Students and flatmates</h3>
+        <p class="mt-2 text-pretty text-muted">Everyone sees what they pay for electricity, gas or internet and how it was worked out. Log shared purchases as you go and the app tells you whose turn it is to buy. A cleaning rota with reminders: claim a duty or swap it with a flatmate.</p>
+      </article>
+      <article class="md:px-8 md:first:pl-0 md:last:pr-0">
+        <span class="text-sage">{% include "public/icon.html" with name="building" %}</span>
+        <h3 class="mt-3 text-xl font-bold text-forest">Landlords</h3>
+        <p class="mt-2 text-pretty text-muted">Utility bills for several tenants without a spreadsheet: readings, tariffs, a split equally or by room weights, always by the days each person lived there, rent too if you like. You see who has paid and who is late; reminders about overdue payments go out automatically. Run several flats from one account.</p>
+      </article>
+      <article class="md:px-8 md:first:pl-0 md:last:pr-0">
+        <span class="text-sage">{% include "public/icon.html" with name="house" %}</span>
+        <h3 class="mt-3 text-xl font-bold text-forest">Live-in landlords</h3>
+        <p class="mt-2 text-pretty text-muted">You handle the bills and live with your tenants. Your share of the utilities, shopping and cleaning counts just like everyone else's, and the cleaning rota and maintenance dates are all in one place.</p>
+      </article>
+    </div>
   </div>
 </section>
 
-<section id="features" class="scroll-mt-20 border-y border-line bg-surface">
-  <div class="mx-auto max-w-6xl px-4 py-16 sm:px-6">
-    <p class="eyebrow">Features</p>
-    <h2 class="mt-2 max-w-2xl text-3xl font-semibold tracking-tight text-forest">What FlatFlow does for you</h2>
-    <ul class="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-      <li class="card p-6"><span class="text-sage">{% include "public/icon.html" with name="zap" %}</span><h3 class="mt-3 font-semibold">Utilities and rent</h3><p class="mt-1 text-sm text-muted">Meter readings and tariffs, a split equally or by room weights (e.g. floor area), always by the days each person lived there. Someone who does not use, say, the internet can be exempted from that charge. The shares add up to the bill total, to the grosz.</p></li>
-      <li class="card p-6"><span class="text-sage">{% include "public/icon.html" with name="qr" %}</span><h3 class="mt-3 font-semibold">Payments</h3><p class="mt-1 text-sm text-muted">A due date, a QR code to scan in a Polish banking app, a BLIK number and the bill as a PDF. The owner records payments, partial ones too, and sees what is left.</p></li>
-      <li class="card p-6"><span class="text-sage">{% include "public/icon.html" with name="cart" %}</span><h3 class="mt-3 font-semibold">Shared shopping</h3><p class="mt-1 text-sm text-muted">Everyone adds their purchases, and the queue shows who buys next: the person with the lowest total this year. A newcomer is levelled with the lowest total in one click, so they do not make up for purchases from before they moved in, and the change log shows who changed what.</p></li>
-      <li class="card p-6"><span class="text-sage">{% include "public/icon.html" with name="calendar" %}</span><h3 class="mt-3 font-semibold">Cleaning</h3><p class="mt-1 text-sm text-muted">A weekly rota with automatic turns and duties you can claim. A swap goes into the rota at once, and the other person confirms or rejects it. Everyone sees a duty ticked off; reminders on Sunday evening and on the day.</p></li>
-      <li class="card p-6"><span class="text-sage">{% include "public/icon.html" with name="wrench" %}</span><h3 class="mt-3 font-semibold">Maintenance</h3><p class="mt-1 text-sm text-muted">Recurring tasks such as changing the water filter or servicing the boiler, with reminders from a week before the date until it is done.</p></li>
-      <li class="card p-6"><span class="text-sage">{% include "public/icon.html" with name="bell" %}</span><h3 class="mt-3 font-semibold">Notifications and reports</h3><p class="mt-1 text-sm text-muted">Notifications in the app, and for important things also by e-mail, Telegram or WhatsApp, as you choose. A month-by-month utilities chart and a PDF report for a month or a whole year.</p></li>
-    </ul>
-  </div>
-</section>
-
-<section id="how-it-works" class="scroll-mt-20 mx-auto max-w-6xl px-4 py-16 sm:px-6">
-  <p class="eyebrow">How it works</p>
-  <h2 class="mt-2 text-3xl font-semibold tracking-tight text-forest">Up and running in three steps</h2>
-  <ol class="mt-8 grid gap-5 md:grid-cols-3">
-    <li class="card p-6"><span class="inline-flex size-9 items-center justify-center rounded-full bg-forest font-semibold text-white">1</span><p class="mt-4 font-semibold">The flat</p><p class="mt-1 text-sm text-muted">The person who handles the bills (the landlord or one of the flatmates) adds the rooms, the utilities and their tariffs. In the app they have the owner's role.</p></li>
-    <li class="card p-6"><span class="inline-flex size-9 items-center justify-center rounded-full bg-forest font-semibold text-white">2</span><p class="mt-4 font-semibold">The residents</p><p class="mt-1 text-sm text-muted">Everyone gets an e-mail with a link and signs in from their browser, with no password and nothing to install.</p></li>
-    <li class="card p-6"><span class="inline-flex size-9 items-center justify-center rounded-full bg-forest font-semibold text-white">3</span><p class="mt-4 font-semibold">Settle up every month</p><p class="mt-1 text-sm text-muted">Enter the meter readings and publish the bill. The residents get a notification with the amount and the due date, and the QR code for the transfer is waiting in the app and in the PDF.</p></li>
+<section id="how-it-works" class="mx-auto max-w-7xl scroll-mt-20 px-4 py-16 sm:px-6 lg:py-20">
+  <h2 class="text-3xl font-bold tracking-tight text-balance text-forest sm:text-4xl">Up and running in three steps</h2>
+  <ol class="mt-10 grid gap-8 md:grid-cols-3">
+    <li class="flex gap-4 md:block"><span class="quarter-br flex size-14 shrink-0 bg-forest pt-2 pl-3.5 text-2xl font-bold text-white">1</span><div><p class="text-xl font-bold text-forest md:mt-4">The flat</p><p class="mt-2 text-pretty text-muted">The person who handles the bills (the landlord or one of the flatmates) adds the rooms, the utilities and their tariffs. In the app they have the owner's role.</p></div></li>
+    <li class="flex gap-4 md:block"><span class="quarter-br flex size-14 shrink-0 bg-forest pt-2 pl-3.5 text-2xl font-bold text-white">2</span><div><p class="text-xl font-bold text-forest md:mt-4">The residents</p><p class="mt-2 text-pretty text-muted">Everyone gets an e-mail with a link and signs in from their browser, with no password and nothing to install.</p></div></li>
+    <li class="flex gap-4 md:block"><span class="quarter-br flex size-14 shrink-0 bg-forest pt-2 pl-3.5 text-2xl font-bold text-white">3</span><div><p class="text-xl font-bold text-forest md:mt-4">Settle up every month</p><p class="mt-2 text-pretty text-muted">Enter the meter readings and publish the bill. The residents get a notification with the amount and the due date, and the QR code for the transfer is waiting in the app and in the PDF.</p></div></li>
   </ol>
 </section>
 
 <section class="border-y border-line bg-surface">
-  <div class="mx-auto grid max-w-6xl gap-8 px-4 py-16 sm:px-6 lg:grid-cols-2 lg:items-center">
+  <div class="mx-auto grid max-w-7xl gap-10 px-4 py-16 sm:px-6 lg:grid-cols-2 lg:gap-16 lg:py-20">
     <div>
-      <p class="eyebrow">Privacy and security</p>
-      <h2 class="mt-2 text-3xl font-semibold tracking-tight text-forest">Everyone sees only what concerns them</h2>
-      <p class="mt-4 text-ink/80">A resident's surname, phone and e-mail are visible only to that person and to whoever handles the bills. The person who handles the bills also decides whether the residents see each other's bills and rents; by default everyone sees only their own. After an account is deleted, only the first name stays in the history, marked ‘deleted user’. Details in the <a href="{{ privacy_url }}" class="font-medium text-sage underline hover:text-forest">privacy policy</a>.</p>
+      <h2 class="text-3xl font-bold tracking-tight text-balance text-forest sm:text-4xl">Everyone sees only what concerns them</h2>
+      <p class="mt-5 max-w-prose text-pretty text-ink/80">A resident's surname, phone and e-mail are visible only to that person and to whoever handles the bills. The person who handles the bills also decides whether the residents see each other's bills and rents; by default everyone sees only their own. After an account is deleted, only the first name stays in the history, marked ‘deleted user’. Details in the <a href="{{ privacy_url }}" class="font-medium text-sage underline hover:text-forest">privacy policy</a>.</p>
     </div>
-    <ul class="grid gap-4">
-      <li class="card flex gap-4 p-5"><span class="shrink-0 text-sage">{% include "public/icon.html" with name="shield" %}</span><div><p class="font-semibold">No passwords</p><p class="mt-1 text-sm text-muted">You sign in with a one-time link from your e-mail, valid for 15 minutes. The connection is encrypted.</p></div></li>
-      <li class="card flex gap-4 p-5"><span class="shrink-0 text-sage">{% include "public/icon.html" with name="phone" %}</span><div><p class="font-semibold">On any screen</p><p class="mt-1 text-sm text-muted">In the browser of your phone or computer, nothing to install.</p></div></li>
-      <li class="card flex gap-4 p-5"><span class="shrink-0 text-sage">{% include "public/icon.html" with name="languages" %}</span><div><p class="font-semibold">English and Polish</p><p class="mt-1 text-sm text-muted">Everyone picks their language, and their e-mails and PDFs follow it. Built for flats in Poland: PLN and Polish bank QR codes.</p></div></li>
+    <ul class="divide-y divide-line">
+      <li class="flex gap-4 py-5 first:pt-0 last:pb-0"><span class="shrink-0 text-sage">{% include "public/icon.html" with name="shield" %}</span><div><p class="font-semibold">No passwords</p><p class="mt-1 text-muted">You sign in with a one-time link from your e-mail, valid for 15 minutes. The connection is encrypted.</p></div></li>
+      <li class="flex gap-4 py-5 first:pt-0 last:pb-0"><span class="shrink-0 text-sage">{% include "public/icon.html" with name="phone" %}</span><div><p class="font-semibold">On any screen</p><p class="mt-1 text-muted">In the browser of your phone or computer, nothing to install.</p></div></li>
+      <li class="flex gap-4 py-5 first:pt-0 last:pb-0"><span class="shrink-0 text-sage">{% include "public/icon.html" with name="languages" %}</span><div><p class="font-semibold">English and Polish</p><p class="mt-1 text-muted">Everyone picks their language, and their e-mails and PDFs follow it. Built for flats in Poland: PLN and Polish bank QR codes.</p></div></li>
     </ul>
   </div>
 </section>
 
-<section id="faq" class="scroll-mt-20 mx-auto max-w-3xl px-4 py-16 sm:px-6">
-  <p class="eyebrow">FAQ</p>
-  <h2 class="mt-2 text-3xl font-semibold tracking-tight text-forest">Questions and answers</h2>
-  <div class="mt-8 divide-y divide-line rounded-2xl border border-line bg-surface">
-    <details class="p-5"><summary class="cursor-pointer font-semibold marker:text-sage">Does every resident need an account?</summary><p class="mt-2 text-sm text-muted">Everyone is added by e-mail address, so the account exists straight away and nobody has to sign up. The person who handles the bills sends an invitation link; no password needed.</p></details>
-    <details class="p-5"><summary class="cursor-pointer font-semibold marker:text-sage">How are the utilities split?</summary><p class="mt-2 text-sm text-muted">Equally or by room weights (for example the floor area), always by the days each person lived there. A couple in one room shares its weight. The shares always add up to the bill total, to the grosz.</p></details>
-    <details class="p-5"><summary class="cursor-pointer font-semibold marker:text-sage">What if someone moves out in the middle of the month?</summary><p class="mt-2 text-sm text-muted">Just enter the move-out date: the bill counts the days of the stay. The next person can move in the following day, and past bills and payments are kept.</p></details>
-    <details class="p-5"><summary class="cursor-pointer font-semibold marker:text-sage">And if the person handling the bills moves out?</summary><p class="mt-2 text-sm text-muted">They hand the flat over to a successor, who accepts it in the app. Bills and payments stay as they are.</p></details>
-    <details class="p-5"><summary class="cursor-pointer font-semibold marker:text-sage">Does the landlord have to live in the flat?</summary><p class="mt-2 text-sm text-muted">No. A landlord can manage the flat remotely without paying for the utilities, or live with the tenants and pay their share like everyone else.</p></details>
-    <details class="p-5"><summary class="cursor-pointer font-semibold marker:text-sage">Does it work on a phone?</summary><p class="mt-2 text-sm text-muted">Yes, in the phone's browser, with nothing to install. You scan the bill's QR code in a Polish banking app.</p></details>
-    <details class="p-5"><summary class="cursor-pointer font-semibold marker:text-sage">What happens to my data when I delete my account?</summary><p class="mt-2 text-sm text-muted">Your e-mail, surname, phone and notifications are deleted. The other residents' bills keep your first name alone, marked ‘deleted user’, so their bills still add up.</p></details>
+<section id="faq" class="mx-auto max-w-3xl scroll-mt-20 px-4 py-16 sm:px-6 lg:py-20">
+  <h2 class="text-3xl font-bold tracking-tight text-balance text-forest sm:text-4xl">Questions and answers</h2>
+  <div class="mt-8 divide-y divide-line border-y border-line">
+    <details class="py-4"><summary class="cursor-pointer py-1 text-lg font-semibold marker:text-sage hover:text-forest">Does every resident need an account?</summary><p class="mt-2 text-pretty text-muted">Everyone is added by e-mail address, so the account exists straight away and nobody has to sign up. The person who handles the bills sends an invitation link; no password needed.</p></details>
+    <details class="py-4"><summary class="cursor-pointer py-1 text-lg font-semibold marker:text-sage hover:text-forest">How are the utilities split?</summary><p class="mt-2 text-pretty text-muted">Equally or by room weights (for example the floor area), always by the days each person lived there. A couple in one room shares its weight. The shares always add up to the bill total, to the grosz.</p></details>
+    <details class="py-4"><summary class="cursor-pointer py-1 text-lg font-semibold marker:text-sage hover:text-forest">What if someone moves out in the middle of the month?</summary><p class="mt-2 text-pretty text-muted">Just enter the move-out date: the bill counts the days of the stay. The next person can move in the following day, and past bills and payments are kept.</p></details>
+    <details class="py-4"><summary class="cursor-pointer py-1 text-lg font-semibold marker:text-sage hover:text-forest">And if the person handling the bills moves out?</summary><p class="mt-2 text-pretty text-muted">They hand the flat over to a successor, who accepts it in the app. Bills and payments stay as they are.</p></details>
+    <details class="py-4"><summary class="cursor-pointer py-1 text-lg font-semibold marker:text-sage hover:text-forest">Does the landlord have to live in the flat?</summary><p class="mt-2 text-pretty text-muted">No. A landlord can manage the flat remotely without paying for the utilities, or live with the tenants and pay their share like everyone else.</p></details>
+    <details class="py-4"><summary class="cursor-pointer py-1 text-lg font-semibold marker:text-sage hover:text-forest">Does it work on a phone?</summary><p class="mt-2 text-pretty text-muted">Yes, in the phone's browser, with nothing to install. You scan the bill's QR code in a Polish banking app.</p></details>
+    <details class="py-4"><summary class="cursor-pointer py-1 text-lg font-semibold marker:text-sage hover:text-forest">What happens to my data when I delete my account?</summary><p class="mt-2 text-pretty text-muted">Your e-mail, surname, phone and notifications are deleted. The other residents' bills keep your first name alone, marked ‘deleted user’, so their bills still add up.</p></details>
   </div>
 </section>
 
-<section class="bg-warn-tint">
-  <div class="mx-auto max-w-3xl px-4 pt-16 pb-6 text-center sm:px-6">
-    <h2 class="text-3xl font-semibold tracking-tight text-forest sm:text-4xl">Sort out your shared flat in one evening</h2>
-    <p class="mt-4 text-ink/80">{% if allow_signup %}Add the flat, invite your flatmates and publish the first bill.{% else %}The person who handles the bills adds the flat, invites the flatmates and publishes the first bill.{% endif %} Then FlatFlow works out the shares, sends the reminders and keeps track of turns.</p>
-    <div class="mt-8 flex flex-wrap justify-center gap-3">
+<section class="relative">
+  <img src="{% static 'rooms/terrace.webp' %}" alt="" width="1280" height="620" loading="lazy" class="h-56 w-full object-cover sm:h-80 lg:h-[38rem]">
+  <div class="bg-canvas px-4 pt-10 pb-14 sm:px-6 lg:quarter-tr lg:absolute lg:bottom-0 lg:left-0 lg:w-[52rem] lg:pt-14 lg:pr-56 lg:pb-16 lg:pl-[max(1.5rem,calc((100vw-80rem)/2+1.5rem))]">
+    <h2 class="text-3xl font-bold tracking-tight text-balance text-forest sm:text-4xl">Sort out your shared flat in one evening</h2>
+    <p class="mt-4 max-w-prose text-pretty text-ink/80">{% if allow_signup %}Add the flat, invite your flatmates and publish the first bill.{% else %}The person who handles the bills adds the flat, invites the flatmates and publishes the first bill.{% endif %} Then Kwaternik works out the shares, sends the reminders and keeps track of turns.</p>
+    <div class="mt-7 flex flex-wrap gap-3">
       {% if signed_in %}
-      <a href="/" class="rounded-xl bg-forest px-5 py-3 font-medium text-white shadow-soft hover:bg-sage">Open the app</a>
+      <a href="/" class="inline-flex min-h-11 items-center rounded-lg bg-forest px-5 py-2.5 font-medium text-white hover:bg-sage">Open the app</a>
       {% elif allow_signup %}
-      <a href="/signup" class="rounded-xl bg-forest px-5 py-3 font-medium text-white shadow-soft hover:bg-sage">Create an account</a>
-      <a href="/login" class="rounded-xl border border-line bg-surface px-5 py-3 font-medium text-forest hover:border-sage">Log in</a>
+      <a href="/signup" class="inline-flex min-h-11 items-center rounded-lg bg-forest px-5 py-2.5 font-medium text-white hover:bg-sage">Create an account</a>
+      <a href="/login" class="inline-flex min-h-11 items-center rounded-lg border border-line bg-surface px-5 py-2.5 font-medium text-forest hover:border-sage">Log in</a>
       {% else %}
-      <a href="/login" class="rounded-xl bg-forest px-5 py-3 font-medium text-white shadow-soft hover:bg-sage">Log in</a>
+      <a href="/login" class="inline-flex min-h-11 items-center rounded-lg bg-forest px-5 py-2.5 font-medium text-white hover:bg-sage">Log in</a>
       {% endif %}
     </div>
     {% if not allow_signup and not signed_in %}
     <p class="mt-3 text-sm text-muted">Got an invitation? Log in with the address it was sent to.</p>
     {% endif %}
   </div>
-  <img src="{% static 'illustrations/dawn.svg' %}" alt="" aria-hidden="true" loading="lazy" width="1600" height="500" class="block h-40 w-full object-cover object-bottom sm:h-auto sm:max-h-72">
 </section>
 {% endblock %}
-{% block footer_art %}{% endblock %}

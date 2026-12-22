@@ -31,8 +31,8 @@ TEMPLATE = """\
 # Keep the file ASCII only: non-ASCII characters pasted over SSH break it.
 
 # --- Core ---------------------------------------------------------------------------------
-# Name in mail subjects and the API title.
-APP_NAME=FlatFlow
+# Name of the product: pages, mails, PDF files.
+APP_NAME=Kwaternik
 # True: Django error pages, /api/docs, mails (and Magic Links) printed to the runserver
 # console and the login link shown on the login page (only with a localhost SITE_URL),
 # cookies without the Secure flag (required on http://localhost). Prod: False.
@@ -42,13 +42,13 @@ DEBUG=True
 #   backend\\.venv\\Scripts\\python.exe -c "import secrets; print(secrets.token_urlsafe(50))"
 SECRET_KEY={secret_key}
 # Host names the app answers to, comma separated, without scheme or port.
-# Prod: the domain, e.g. flatflow.example.pl
+# Prod: the domain, e.g. kwaternik.example.pl
 ALLOWED_HOSTS=localhost,127.0.0.1
 # Origins (scheme://host:port) allowed to send POST / PATCH / DELETE with the session cookie.
-# Prod: https://flatflow.example.pl
+# Prod: https://kwaternik.example.pl
 CSRF_TRUSTED_ORIGINS=http://localhost:40088,http://127.0.0.1:40088,http://localhost:5173
 # Public address of the app: the links in mails point here (/auth/magic?token=...).
-# Prod: https://flatflow.example.pl
+# Prod: https://kwaternik.example.pl
 SITE_URL=http://localhost:40088
 
 # --- Database -----------------------------------------------------------------------------
@@ -85,7 +85,7 @@ SECURE_HSTS_SECONDS=0
 
 # --- Mail ---------------------------------------------------------------------------------
 # Sender of all mails; the SMTP account must be allowed to send as this address.
-DEFAULT_FROM_EMAIL=FlatFlow <noreply@localhost>
+DEFAULT_FROM_EMAIL=Kwaternik <noreply@localhost>
 # SMTP server, used only with DEBUG=False (with DEBUG=True mails go to the console).
 # Port 587 with EMAIL_USE_TLS=True (STARTTLS); port 465 (implicit SSL) is not supported.
 EMAIL_HOST=localhost
@@ -99,7 +99,7 @@ EMAIL_TIMEOUT=20
 # --- Telegram (optional notification channel) ---------------------------------------------
 # A bot made with @BotFather in Telegram (/newbot): its token and its user name (without @).
 # Both empty = no Telegram in the app. The token is a secret: never in a commit or a log.
-# Prod: the token from BotFather and e.g. FlatFlowNaKrzywkaBot.
+# Prod: the token from BotFather and e.g. KwaternikNaKrzywkaBot.
 TELEGRAM_BOT_TOKEN=
 TELEGRAM_BOT_NAME=
 

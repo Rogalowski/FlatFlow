@@ -1,4 +1,4 @@
-{% load static django_vite %}<!doctype html>
+{% load django_vite %}<!doctype html>
 <html lang="{{ language }}">
   <head>
     <meta charset="utf-8">
@@ -28,23 +28,23 @@
     {% vite_hmr_client nonce=csp_nonce %}
   </head>
   <body class="min-h-dvh bg-canvas text-ink">
-    <header class="sticky top-0 z-20 border-b border-line bg-surface/90 backdrop-blur">
-      <div class="mx-auto flex max-w-6xl items-center gap-3 px-4 py-3 sm:px-6">
-        <a href="{{ home_url }}" class="inline-flex items-center gap-2 text-lg font-semibold tracking-tight text-forest">
+    <header class="sticky top-0 z-20 border-b border-line bg-surface/95 backdrop-blur">
+      <div class="mx-auto flex max-w-7xl items-center gap-3 px-4 py-3 sm:px-6">
+        <a href="{{ home_url }}" class="inline-flex items-center gap-2 text-xl font-bold tracking-tight text-forest">
           <svg width="28" height="28" viewBox="0 0 32 32" class="size-7" aria-hidden="true">
             <rect width="32" height="32" rx="8" fill="#1B4332" />
-            <path d="M8 23V14l8-6 8 6v9h-5v-6h-6v6z" fill="#E8F3EE" />
-            <path d="M16 8c3 3 3 7 0 10-3-3-3-7 0-10z" fill="#2D6A4F" />
+            <path d="M13.5 16a10 10 0 0 1 10 10h-10z" fill="#74B091" />
+            <path d="M8.5 6h5v5a5 5 0 0 0 5-5h5a10 10 0 0 1-10 10v10h-5z" fill="#E8F3EE" />
           </svg>
-          {{ app_name }}
+          <span translate="no">{{ app_name }}</span>
         </a>
-        <nav class="ml-auto flex items-center gap-2 text-sm">
+        <nav class="ml-auto flex items-center gap-1 text-sm whitespace-nowrap sm:gap-2">
           {% block nav_links %}{% endblock %}
           <a href="{{ other_url }}" class="rounded-lg px-2.5 py-1.5 font-medium text-sage hover:bg-leaf" hreflang="{% if language == 'pl' %}en{% else %}pl{% endif %}" lang="{% if language == 'pl' %}en{% else %}pl{% endif %}">{% if language == 'pl' %}English{% else %}Polski{% endif %}</a>
           {% if signed_in %}
-          <a href="/" class="rounded-lg bg-forest px-3.5 py-2 font-medium text-white hover:bg-sage">{% block open_app %}{% endblock %}</a>
+          <a href="/" class="rounded-lg bg-forest px-3 py-2.5 sm:px-3.5 font-medium text-white hover:bg-sage">{% block open_app %}{% endblock %}</a>
           {% else %}
-          <a href="/login" class="rounded-lg bg-forest px-3.5 py-2 font-medium text-white hover:bg-sage">{% block log_in %}{% endblock %}</a>
+          <a href="/login" class="rounded-lg bg-forest px-3 py-2.5 sm:px-3.5 font-medium text-white hover:bg-sage">{% block log_in %}{% endblock %}</a>
           {% endif %}
         </nav>
       </div>
@@ -52,9 +52,8 @@
     <main>
       {% block content %}{% endblock %}
     </main>
-    {% block footer_art %}<img src="{% static 'illustrations/forest.svg' %}" alt="" aria-hidden="true" loading="lazy" width="1600" height="300" class="-mb-px block h-20 w-full object-cover object-bottom sm:h-28">{% endblock %}
     <footer class="bg-forest text-white/80">
-      <div class="mx-auto flex max-w-6xl flex-wrap items-center gap-x-5 gap-y-2 px-4 py-6 text-sm sm:px-6">
+      <div class="mx-auto flex max-w-7xl flex-wrap items-center gap-x-5 gap-y-2 px-4 py-6 text-sm sm:px-6">
         <a href="{{ privacy_url }}" class="hover:text-white">{% block privacy_label %}{% endblock %}</a>
         <a href="{{ paths.pl }}" lang="pl" hreflang="pl" class="hover:text-white">Polski</a>
         <a href="{{ paths.en }}" lang="en" hreflang="en" class="hover:text-white">English</a>

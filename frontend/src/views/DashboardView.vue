@@ -20,6 +20,7 @@ import UiButton from '@/components/ui/UiButton.vue'
 import UiSkeleton from '@/components/ui/UiSkeleton.vue'
 import { isLocale, type Locale } from '@/i18n'
 import { calendarNames } from '@/i18n/calendar'
+import '@/lib/chart'
 import { compare } from '@/lib/decimal'
 import { errorMessage } from '@/lib/feedback'
 import { ago, day, fixed, money } from '@/lib/format'
@@ -137,7 +138,7 @@ function dueText(item: Schemas['ItemOut']): string {
 <template>
   <div class="flex flex-col gap-4">
     <ApartmentCover v-if="apartment.current" :apartment="apartment.current" />
-    <UiSkeleton v-else height="9rem" />
+    <UiSkeleton v-else class="sm:h-64!" height="12rem" />
 
     <UiAlert v-if="board.error.value && !d" severity="error">
       <div class="flex flex-wrap items-center gap-3">
@@ -148,7 +149,7 @@ function dueText(item: Schemas['ItemOut']): string {
       </div>
     </UiAlert>
 
-    <div v-else class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+    <div v-else class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
       <!-- To pay / to collect -->
       <DashboardTile
         class="sm:order-1 xl:order-2"
@@ -157,9 +158,10 @@ function dueText(item: Schemas['ItemOut']): string {
         :to="`${base}/billing`"
         :loading="loading"
         :error="null"
+        strong
       >
         <template v-if="pay && collects">
-          <p class="num text-2xl font-semibold">
+          <p class="num mb-1 text-4xl font-bold tracking-tight">
             {{ money(pay.to_collect, lang) }}
           </p>
           <p v-if="pay.share_count" class="text-sm text-muted">
@@ -182,7 +184,7 @@ function dueText(item: Schemas['ItemOut']): string {
           </p>
         </template>
         <template v-else-if="pay && pays">
-          <p class="num text-2xl font-semibold">
+          <p class="num mb-1 text-4xl font-bold tracking-tight">
             {{ money(pay.own_due, lang) }}
           </p>
           <template v-if="pay.own_next">
@@ -268,7 +270,7 @@ function dueText(item: Schemas['ItemOut']): string {
             {{ latestName }}
           </p>
           <p class="flex flex-wrap items-baseline gap-x-3">
-            <span class="num text-2xl font-semibold">{{ money(media.latest.cost, lang) }}</span>
+            <span class="num text-3xl font-bold tracking-tight">{{ money(media.latest.cost, lang) }}</span>
             <span v-if="change" class="num text-sm">
               <span v-if="change.sign" :class="change.sign > 0 ? 'text-warn' : 'text-sage'" aria-hidden="true">{{ change.sign > 0 ? '▲' : '▼' }}</span>
               {{ change.text }} {{ t('dashboard.vsPrevious') }}
@@ -320,7 +322,7 @@ function dueText(item: Schemas['ItemOut']): string {
             {{ t('dashboard.noPurchases') }}
           </p>
           <template v-if="shopping.ranking.length">
-            <p class="mt-3 text-xs font-semibold tracking-wide text-muted uppercase">
+            <p class="mt-4 text-sm text-muted">
               {{ t('dashboard.queue') }}
             </p>
             <ul class="mt-1 flex flex-col gap-1.5 text-sm">

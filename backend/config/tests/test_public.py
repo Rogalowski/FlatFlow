@@ -14,29 +14,31 @@ SITE = "http://testserver"
 
 
 def test_a_guest_gets_the_polish_home_page_with_its_seo_tags(
-    db: None, client: Client, vite_build: Path
+    db: None, client: Client, vite_build: Path, settings: Settings
 ) -> None:
     response = client.get("/")
     assert response.status_code == 200
     page = response.content.decode()
     assert '<html lang="pl">' in page
-    assert "<title>Rachunki, zakupy i sprzątanie we wspólnym mieszkaniu · FlatFlow</title>" in page
+    assert "<title>Rachunki, zakupy i sprzątanie we wspólnym mieszkaniu · Kwaternik</title>" in page
     assert f'<link rel="canonical" href="{SITE}/">' in page
     assert f'<link rel="alternate" hreflang="en" href="{SITE}/en/">' in page
     assert f'<link rel="alternate" hreflang="x-default" href="{SITE}/">' in page
-    assert f'<meta property="og:image" content="{SITE}/static/og-image.png">' in page
+    assert f'<meta property="og:image" content="{SITE}/static/og-image.jpg">' in page
     assert '<meta property="og:locale" content="pl_PL">' in page
     assert 'href="/static/assets/public-def456.css"' in page  # its stylesheet, not the app
     assert "main-abc123.js" not in page
     assert '<div id="app">' not in page
     assert 'href="/login"' in page
-    assert "Do FlatFlow dołącza się z&nbsp;zaproszenia" in page
+    assert "Do Kwaternika dołącza się z&nbsp;zaproszenia" in page
     assert 'href="/signup"' not in page  # private mode
     assert 'href="/prywatnosc"' in page
     assert "noindex" not in page
-    # The closing landscape meets the footer itself: no band of firs over it (footer_art)
-    assert "illustrations/dawn.svg" in page
-    assert "illustrations/forest.svg" not in page
+    # Every image it names is in the repository (frontend/public goes to /static/)
+    images = set(re.findall(r'(?:src|srcset)="/static/([^"]+)"', page))
+    assert len(images) == 10
+    missing = [name for name in images if not (settings.FRONTEND_DIR / "public" / name).is_file()]
+    assert missing == []
 
 
 def test_signup_and_the_english_pages(
@@ -66,12 +68,11 @@ def test_the_privacy_policy_in_both_languages(db: None, client: Client, vite_bui
     polish = client.get("/prywatnosc")
     assert polish.status_code == 200
     text = polish.content.decode()
-    assert "Polityka prywatności FlatFlow" in text
+    assert "Polityka prywatności serwisu Kwaternik" in text
     assert "Prezesa Urzędu Ochrony Danych Osobowych" in text
-    assert "illustrations/forest.svg" in text  # the band of firs over the footer
     assert f'<link rel="alternate" hreflang="en" href="{SITE}/en/privacy">' in text
     english = client.get("/en/privacy").content.decode()
-    assert "FlatFlow privacy policy" in english
+    assert "Kwaternik privacy policy" in english
     assert f'<link rel="canonical" href="{SITE}/en/privacy">' in english
     assert 'href="/prywatnosc" lang="pl"' in english  # the footer: the same page in Polish
     assert client.post("/prywatnosc").status_code == 405
@@ -88,7 +89,7 @@ def test_no_page_shows_oversized_icons_before_its_stylesheet(
         page = client.get(path).content.decode()
         assert '<link rel="stylesheet" href="/static/assets/public-def456.css"' in page, path
         assert "<script" not in page, path  # the styles do not wait for a script
-        assert 'rel="icon" href="/static/favicon.svg?v=2"' in page, path
+        assert 'rel="icon" href="/static/favicon.svg?v=3"' in page, path
         icons = re.findall(r"<svg\b[^>]*>", page)
         assert icons, path
         for icon in icons:

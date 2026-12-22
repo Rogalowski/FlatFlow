@@ -81,7 +81,7 @@ def _queue(notification: Notification, channels: NotificationSettings) -> None:
 # Retries of a failed delivery: after 1, 5 and 30 minutes, then FAILED (4 attempts)
 BACKOFF = (timedelta(minutes=1), timedelta(minutes=5), timedelta(minutes=30))
 CONNECTED = {
-    "pl": "Połączono z {app}. Ważne powiadomienia będą przychodzić tutaj.",
+    "pl": "Połączono z aplikacją {app}. Ważne powiadomienia będą przychodzić tutaj.",
     "en": "Connected to {app}. Important notifications will come here.",
 }
 

@@ -43,7 +43,7 @@ async function remove() {
 
 <template>
   <PublicCard>
-    <h1 class="mb-4 text-lg font-semibold text-forest">
+    <h1 class="mb-4 text-3xl font-bold tracking-tight text-forest">
       {{ t('account.delete') }}
     </h1>
     <UiAlert v-if="done" severity="success">

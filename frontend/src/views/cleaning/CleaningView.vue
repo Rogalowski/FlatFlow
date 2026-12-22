@@ -188,13 +188,13 @@ function swapWhen(swap: Swap): string {
 
 <template>
   <section class="flex flex-col gap-4">
-    <PageHeader :title="t('cleaning.title')" :description="t('pages.cleaning')">
+    <PageHeader :title="t('cleaning.title')" :description="t('pages.cleaning')" photo="bathroom">
       <template v-if="session.isOwner" #default>
-        <UiButton variant="outline" size="sm" @click="rotation = true">
+        <UiButton variant="outline" @click="rotation = true">
           <Repeat class="size-4" />
           {{ t('cleaning.rotation') }}
         </UiButton>
-        <UiButton variant="outline" size="sm" @click="duties = true">
+        <UiButton variant="outline" @click="duties = true">
           <Settings2 class="size-4" />
           {{ t('cleaning.duties') }}
         </UiButton>

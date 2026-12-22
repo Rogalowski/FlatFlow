@@ -8,7 +8,7 @@ the process environment): the tests need a real database connection.
 DB_KEYS = frozenset({"DATABASE_URL", "CONN_MAX_AGE", "DB_STATEMENT_TIMEOUT_MS"})
 
 TEST_ENV = {
-    "APP_NAME": "FlatFlow",
+    "APP_NAME": "Kwaternik",
     "DEBUG": "False",
     "SECRET_KEY": "pytest-only-not-a-secret",
     "ALLOWED_HOSTS": "testserver,localhost",
@@ -21,7 +21,7 @@ TEST_ENV = {
     "NUM_PROXIES": "0",
     "SECURE_SSL_REDIRECT": "False",
     "SECURE_HSTS_SECONDS": "0",
-    "DEFAULT_FROM_EMAIL": "FlatFlow <noreply@testserver>",
+    "DEFAULT_FROM_EMAIL": "Kwaternik <noreply@testserver>",
     "EMAIL_HOST": "localhost",
     "EMAIL_PORT": "25",
     "EMAIL_HOST_USER": "",

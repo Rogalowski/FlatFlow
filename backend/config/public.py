@@ -24,7 +24,7 @@ PAGES: dict[tuple[str, str], str] = {
 # robots.txt: the app, its API and the admin are not for search engines. /login and /signup stay
 # open: the home page links them, and a crawler must be able to read their noindex
 PRIVATE = ("/apartments", "/api/", "/admin/", "/auth/", "/notifications")
-# The <title> (the template adds " · FlatFlow"; at most about 60 characters in all, or search
+# The <title> (the template adds " · Kwaternik"; at most about 60 characters in all, or search
 # results cut the brand off) and the description of each page (also Open Graph)
 META: dict[tuple[str, str], tuple[str, str]] = {
     ("home", "pl"): (
@@ -39,11 +39,11 @@ META: dict[tuple[str, str], tuple[str, str]] = {
     ),
     ("privacy", "pl"): (
         "Polityka prywatności",
-        "Jakie dane przetwarza FlatFlow, w jakim celu, komu je przekazuje i jakie masz prawa.",
+        "Jakie dane przetwarza Kwaternik, w jakim celu, komu je przekazuje i jakie masz prawa.",
     ),
     ("privacy", "en"): (
         "Privacy policy",
-        "What data FlatFlow processes, why, who receives it and what your rights are.",
+        "What data Kwaternik processes, why, who receives it and what your rights are.",
     ),
 }
 
@@ -67,7 +67,7 @@ def _page(request: HttpRequest, page: str, language: str) -> HttpResponse:
         "other_url": PAGES[page, "en" if language == "pl" else "pl"],
         "signed_in": request.user.is_authenticated,
         "allow_signup": settings.ALLOW_PUBLIC_SIGNUP,
-        "og_image": site + static("og-image.png"),
+        "og_image": site + static("og-image.jpg"),
     }
     return render(request, f"public/{page}.{language}.html", context)
 

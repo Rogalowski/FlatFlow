@@ -1,12 +1,14 @@
-# FlatFlow
+# Kwaternik
 
-Dwujęzyczna (PL/EN) aplikacja do rozliczania mediów i najmu, wspólnych zakupów, sprzątania i serwisu
+Nazwa kodowa w repozytorium, bazie i na serwerze: FlatFlow. Dwujęzyczna (PL/EN) aplikacja do rozliczania mediów i najmu, wspólnych zakupów, sprzątania i serwisu
 w mieszkaniach. Specyfikacja: `FlatFlow_Specyfikacja_Final.docx` (kopia: `docs/FlatFlow_Specyfikacja.md`),
 plan etapów i decyzje: `.kiro/specs/`.
 
-Stan: backend (API + panel admina), frontend Vue 3 i publiczna strona główna (Etapy 1–11). `prod`
-działa pod https://flatflow.mikrus.dev (sekcja „Serwer (mikr.us)”); na serwerze jest wersja sprzed
-Etapów 6–11, do wdrożenia razem z nowymi kluczami `backend/.env` (sekcja „Serwer”, krok 3).
+Stan: backend (API + panel admina), frontend Vue 3 i publiczna strona główna (Etapy 1–12). `prod`
+działa pod https://flatflow.mikrus.dev (sekcja „Serwer (mikr.us)”); na serwerze jest wersja z Etapów
+1–11 (sprawdzone 22.12.2026). Etap 12 czeka na deploy, razem z nowym adresem
+`https://kwaternik.mikrus.dev`: ruch już dochodzi do aplikacji, ale ta odrzuca domenę (400), dopóki nie
+ma jej w `ALLOWED_HOSTS` (kroki: `.kiro/specs/etap-12-kwaternik/design.md`, „Zmiana domeny”).
 
 ## Wymagane wersje
 
@@ -131,7 +133,8 @@ SkillSpectorem i Snykiem (`snyk agent-scan`). Lista, wersje, instalacja i audyt:
 `/cytrus/flatflow`, gunicorn na porcie 20264 (IPv6 `[2a01:4f9:3a:2345::264]:20264`, IPv4
 `srv57.mikr.us:20264`). Baza: PostgreSQL mikr.us `mws03.mikr.us:53337` (baza i użytkownik
 `flatflow`). Poczta: `mail.zack264.mikr.dev:587` (STARTTLS). HTTPS: `https://flatflow.mikrus.dev`
-(Cloudflare i proxy mikr.us przed portem 20264; ta domena idzie do `SITE_URL`). Na razie tylko
+(Cloudflare i proxy mikr.us przed portem 20264; ta domena idzie do `SITE_URL`; po zmianie nazwy
+`https://kwaternik.mikrus.dev`, Etap 12). Na razie tylko
 `prod`, bez `test`.
 
 ### 1. Raz, jako root na VPS
@@ -183,7 +186,7 @@ nowe migracje: `backup_db.sh` do `~/backups/flatflow`; nieudana przerywa deploy 
 migracje, build, restart gunicorna, timery, smoke test (`smoke_live`: strona, API, statyka, SMTP,
 `SITE_URL` po HTTPS).
 
-Nowe klucze `backend/.env` od pierwszego deployu (Etapy 6–11), dopisz przed `./deploy.sh prod`:
+Nowe klucze `backend/.env` od pierwszego deployu (Etapy 6–12), dopisz przed `./deploy.sh prod`:
 
 - `FIELD_ENCRYPTION_KEYS=<nowy klucz Fernet>` — wymagany, bez niego `check --deploy` zatrzymuje
   deploy (`flatflow.E008`); wygenerowanie w kroku 7;
@@ -193,7 +196,10 @@ Nowe klucze `backend/.env` od pierwszego deployu (Etapy 6–11), dopisz przed `.
   `(cd /cytrus/flatflow/backend && eval "$(.venv/bin/python scripts/db_env.py)" && PGSSLMODE=require psql -tAc 'show ssl')`.
   Odpowiedź `on` = dopisz; `server does not support SSL, but SSL was required` = zostaw
   `DATABASE_URL` bez zmian i daj znać;
-- opcjonalnie `TELEGRAM_BOT_TOKEN` i `TELEGRAM_BOT_NAME` (krok 7).
+- opcjonalnie `TELEGRAM_BOT_TOKEN` i `TELEGRAM_BOT_NAME` (krok 7);
+- zmiana istniejących: `APP_NAME=Kwaternik`, nadawca w `DEFAULT_FROM_EMAIL`, nowa domena w `SITE_URL`,
+  `ALLOWED_HOSTS` i `CSRF_TRUSTED_ORIGINS` (`.kiro/specs/etap-12-kwaternik/design.md`, „Zmiana domeny”).
+  Bez `APP_NAME` strona główna mówi „Kwaternik”, a logo, maile i PDF dalej „FlatFlow”.
 
 Pierwszy deploy z nowym kodem wylogowuje wszystkich raz (ciasteczko sesji `__Host-sessionid`).
 Przed deployem z migracjami uruchom test kopii z kroku 5: sprawdza `pg_dump` (i jego wersję
@@ -281,12 +287,12 @@ curl -6 -sS -o /dev/null -w 'telegram ipv6 %{http_code}\n' https://api.telegram.
 ```
 
 **Telegram (bot, raz):** w Telegramie napisz do `@BotFather` → `/newbot` → nazwa (np.
-„FlatFlow Na Krzywka”) i nazwa użytkownika kończąca się na `bot` (np. `FlatFlowNaKrzywkaBot`).
+„Kwaternik Na Krzywka”) i nazwa użytkownika kończąca się na `bot` (np. `KwaternikNaKrzywkaBot`).
 BotFather poda token. W `backend/.env` na serwerze:
 
 ```
 TELEGRAM_BOT_TOKEN=<token od BotFather>
-TELEGRAM_BOT_NAME=FlatFlowNaKrzywkaBot
+TELEGRAM_BOT_NAME=KwaternikNaKrzywkaBot
 ```
 
 Potem `./deploy.sh prod`. Użytkownik: „Moje konto” → „Połącz z Telegramem” → w Telegramie „Start”

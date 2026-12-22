@@ -83,12 +83,12 @@ async function readAll() {
 
 <template>
   <section class="mx-auto flex w-full max-w-2xl flex-col gap-4">
-    <PageHeader :title="t('notifications.title')" :description="t('pages.notifications')">
+    <PageHeader :title="t('notifications.title')" :description="t('pages.notifications')" photo="armchair">
       <label class="flex items-center gap-2 text-sm">
         <input v-model="unreadOnly" type="checkbox" class="check">
         {{ t('notifications.unreadOnly') }}
       </label>
-      <UiButton v-if="session.me?.unread_notifications" variant="outline" size="sm" @click="readAll">
+      <UiButton v-if="session.me?.unread_notifications" variant="outline" @click="readAll">
         {{ t('notifications.markAllRead') }}
       </UiButton>
     </PageHeader>

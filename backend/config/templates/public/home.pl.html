@@ -8,158 +8,175 @@
 <a href="#pytania" class="hidden rounded-lg px-2.5 py-1.5 font-medium text-muted hover:text-forest md:inline">Pytania</a>
 {% endblock %}
 {% block content %}
-<section class="relative overflow-hidden bg-gradient-to-b from-leaf to-canvas">
-  <img src="{% static 'illustrations/hills.svg' %}" alt="" aria-hidden="true" width="1600" height="640" class="pointer-events-none absolute inset-x-0 bottom-0 h-56 w-full object-cover object-bottom sm:h-64">
-  <div class="relative mx-auto grid max-w-6xl gap-10 px-4 pt-12 pb-44 sm:px-6 sm:pt-16 lg:grid-cols-[1.05fr_1fr] lg:items-center lg:gap-12 lg:pt-20 lg:pb-64">
-    <div>
-      <p class="eyebrow">Dla studentów, współlokatorów i&nbsp;właścicieli mieszkań</p>
-      <h1 class="mt-3 text-4xl leading-tight font-semibold tracking-tight text-forest sm:text-5xl">Wspólne mieszkanie bez kłótni o&nbsp;rachunki, zakupy i&nbsp;sprzątanie</h1>
-      <p class="mt-5 max-w-xl text-lg text-ink/80">FlatFlow dzieli rachunki za media co do grosza, podpowiada, czyja kolej na zakupy, i&nbsp;układa grafik sprzątania. Każdy widzi swoją kwotę i&nbsp;może zapłacić, skanując kod QR w&nbsp;aplikacji banku. Na telefonie i&nbsp;komputerze, po polsku i&nbsp;po angielsku.</p>
+<section class="overflow-hidden">
+  <div class="grid lg:grid-cols-[1fr_1fr] lg:gap-10">
+    <div class="order-2 px-4 pt-8 pb-14 sm:px-6 lg:order-1 lg:py-20 lg:pr-0 lg:pl-[max(1.5rem,calc((100vw-80rem)/2+1.5rem))]">
+      <h1 class="text-4xl leading-[1.08] font-bold tracking-tight text-balance text-forest sm:text-5xl xl:text-6xl">Wspólne mieszkanie bez kłótni o&nbsp;rachunki, zakupy i&nbsp;sprzątanie</h1>
+      <p class="mt-6 max-w-xl text-lg text-pretty text-ink/80">Kwaternik dzieli rachunki za media co do grosza, podpowiada, czyja kolej na zakupy, i&nbsp;układa grafik sprzątania. Każdy widzi swoją kwotę i&nbsp;może zapłacić, skanując kod QR w&nbsp;aplikacji banku. Na telefonie i&nbsp;komputerze, po polsku i&nbsp;po angielsku.</p>
       <div class="mt-8 flex flex-wrap items-center gap-3">
         {% if signed_in %}
-        <a href="/" class="rounded-xl bg-forest px-5 py-3 font-medium text-white shadow-soft hover:bg-sage">Otwórz aplikację</a>
+        <a href="/" class="inline-flex min-h-11 items-center rounded-lg bg-forest px-5 py-2.5 font-medium text-white hover:bg-sage">Otwórz aplikację</a>
         {% else %}
-        <a href="/login" class="rounded-xl bg-forest px-5 py-3 font-medium text-white shadow-soft hover:bg-sage">Zaloguj się</a>
+        <a href="/login" class="inline-flex min-h-11 items-center rounded-lg bg-forest px-5 py-2.5 font-medium text-white hover:bg-sage">Zaloguj się</a>
         {% if allow_signup %}
-        <a href="/signup" class="rounded-xl border border-line bg-surface px-5 py-3 font-medium text-forest hover:border-sage">Załóż konto</a>
+        <a href="/signup" class="inline-flex min-h-11 items-center rounded-lg border border-line bg-surface px-5 py-2.5 font-medium text-forest hover:border-sage">Załóż konto</a>
         {% endif %}
         {% endif %}
-        <a href="#jak-to-dziala" class="rounded-xl px-4 py-3 font-medium text-sage hover:text-forest">Jak to działa →</a>
+        <a href="#jak-to-dziala" class="inline-flex min-h-11 items-center px-3 font-medium text-sage underline decoration-sage/40 underline-offset-4 hover:text-forest hover:decoration-forest">Jak to działa</a>
       </div>
       {% if not allow_signup and not signed_in %}
-      <p class="mt-3 text-sm text-muted">Do FlatFlow dołącza się z&nbsp;zaproszenia osoby, która rozlicza mieszkanie.</p>
+      <p class="mt-3 text-sm text-muted">Do Kwaternika dołącza się z&nbsp;zaproszenia osoby, która rozlicza mieszkanie.</p>
       {% endif %}
-      <ul class="mt-8 flex flex-wrap gap-x-6 gap-y-2 text-sm text-ink/80">
-        <li class="flex items-center gap-2"><span class="text-sage">{% include "public/icon.html" with name="check" size="size-4" %}</span>Logowanie linkiem, bez hasła</li>
-        <li class="flex items-center gap-2"><span class="text-sage">{% include "public/icon.html" with name="check" size="size-4" %}</span>Kod QR i&nbsp;BLIK do przelewu</li>
-        <li class="flex items-center gap-2"><span class="text-sage">{% include "public/icon.html" with name="check" size="size-4" %}</span>Powiadomienia: e-mail, Telegram, WhatsApp</li>
+      <ul class="mt-8 grid gap-2 text-ink/80">
+        <li class="flex items-center gap-2.5"><span class="text-sage">{% include "public/icon.html" with name="check" size="size-4" %}</span>Logowanie linkiem, bez hasła</li>
+        <li class="flex items-center gap-2.5"><span class="text-sage">{% include "public/icon.html" with name="check" size="size-4" %}</span>Kod QR i&nbsp;BLIK do przelewu</li>
+        <li class="flex items-center gap-2.5"><span class="text-sage">{% include "public/icon.html" with name="check" size="size-4" %}</span>Powiadomienia: e-mail, Telegram, WhatsApp</li>
       </ul>
     </div>
-    <figure class="relative">
-      <picture>
-        <source media="(max-width: 639px)" srcset="{% static 'landing/dashboard-phone.webp' %}" width="390" height="844">
-        <img src="{% static 'landing/dashboard-desktop.webp' %}" width="1280" height="860" fetchpriority="high" alt="Pulpit FlatFlow: media z&nbsp;wykresem, kwota do zapłaty, sprzątanie i&nbsp;zakupy (dane przykładowe)" class="mx-auto w-full max-w-sm rounded-2xl border border-line shadow-lift sm:max-w-none">
-      </picture>
-    </figure>
+    <img src="{% static 'rooms/living.webp' %}" alt="" width="1280" height="853" fetchpriority="high" class="quarter-bl order-1 h-64 w-full object-cover sm:h-96 lg:order-2 lg:h-full lg:max-h-[46rem]">
   </div>
 </section>
 
-<section class="border-b border-line bg-surface">
-  <div class="mx-auto max-w-6xl px-4 py-16 sm:px-6">
-    <p class="eyebrow">Znasz to?</p>
-    <h2 class="mt-2 max-w-2xl text-3xl font-semibold tracking-tight text-forest">Mniej pilnowania, więcej spokoju</h2>
-    <div class="mt-8 grid gap-5 md:grid-cols-3">
-      <div class="rounded-2xl bg-canvas p-6">
-        <p class="text-sm text-muted line-through decoration-alert/60">Arkusz z&nbsp;rachunkami, który rozumie tylko jedna osoba</p>
-        <p class="mt-3 font-semibold text-forest">Rachunek rozpisany na pozycje i&nbsp;PDF dla każdego</p>
-      </div>
-      <div class="rounded-2xl bg-canvas p-6">
-        <p class="text-sm text-muted line-through decoration-alert/60">Przypominanie na grupie, kto jeszcze nie oddał pieniędzy</p>
-        <p class="mt-3 font-semibold text-forest">Termin, kod QR i&nbsp;przypomnienie o&nbsp;zaległej wpłacie</p>
-      </div>
-      <div class="rounded-2xl bg-canvas p-6">
-        <p class="text-sm text-muted line-through decoration-alert/60">Wieczne pytanie, czyja kolej na sprzątanie i&nbsp;zakupy</p>
-        <p class="mt-3 font-semibold text-forest">Grafik z&nbsp;rotacją i&nbsp;zamianami oraz kolejka zakupów</p>
-      </div>
+<section class="border-y border-line bg-surface">
+  <div class="mx-auto grid max-w-7xl gap-10 px-4 py-16 sm:px-6 lg:grid-cols-[1.5fr_1fr] lg:items-center lg:gap-16 lg:py-20">
+    <picture class="order-2 lg:order-1">
+      <source media="(max-width: 639px)" srcset="{% static 'landing/dashboard-phone.webp' %}" width="390" height="844">
+      <img src="{% static 'landing/dashboard-desktop.webp' %}" width="1280" height="860" loading="lazy" alt="Pulpit Kwaternika: media z&nbsp;wykresem, kwota do zapłaty, sprzątanie i&nbsp;zakupy (dane przykładowe)" class="mx-auto w-full max-w-xs rounded-2xl border border-line shadow-lift sm:max-w-none">
+    </picture>
+    <div class="order-1 lg:order-2">
+      <h2 class="text-3xl font-bold tracking-tight text-balance text-forest sm:text-4xl">Mniej pilnowania, więcej spokoju</h2>
+      <ul class="mt-8 divide-y divide-line">
+        <li class="py-5 first:pt-0 last:pb-0">
+          <p class="text-muted line-through decoration-alert/60">Arkusz z&nbsp;rachunkami, który rozumie tylko jedna osoba</p>
+          <p class="mt-1.5 text-lg font-semibold text-forest">Rachunek rozpisany na pozycje i&nbsp;PDF dla każdego</p>
+        </li>
+        <li class="py-5 first:pt-0 last:pb-0">
+          <p class="text-muted line-through decoration-alert/60">Przypominanie na grupie, kto jeszcze nie oddał pieniędzy</p>
+          <p class="mt-1.5 text-lg font-semibold text-forest">Termin, kod QR i&nbsp;przypomnienie o&nbsp;zaległej wpłacie</p>
+        </li>
+        <li class="py-5 first:pt-0 last:pb-0">
+          <p class="text-muted line-through decoration-alert/60">Wieczne pytanie, czyja kolej na sprzątanie i&nbsp;zakupy</p>
+          <p class="mt-1.5 text-lg font-semibold text-forest">Grafik z&nbsp;rotacją i&nbsp;zamianami oraz kolejka zakupów</p>
+        </li>
+      </ul>
     </div>
   </div>
 </section>
 
-<section id="dla-kogo" class="scroll-mt-20 mx-auto max-w-6xl px-4 py-16 sm:px-6">
-  <p class="eyebrow">Dla kogo</p>
-  <h2 class="mt-2 max-w-2xl text-3xl font-semibold tracking-tight text-forest">Jedno mieszkanie, kilka osób i&nbsp;wspólne koszty</h2>
-  <div class="mt-8 grid gap-5 md:grid-cols-3">
-    <article class="card p-6">
-      <span class="inline-flex rounded-xl bg-leaf p-2.5 text-sage">{% include "public/icon.html" with name="students" %}</span>
-      <h3 class="mt-4 text-lg font-semibold">Studenci i&nbsp;współlokatorzy</h3>
-      <p class="mt-2 text-sm text-muted">Każdy widzi, ile płaci za prąd, gaz czy internet i&nbsp;jak to policzono. Zakupy do wspólnej szafki dopisujecie na bieżąco, a&nbsp;aplikacja podpowiada, czyja kolej. Grafik sprzątania z&nbsp;przypomnieniami: dyżur można zarezerwować albo zamienić ze współlokatorem.</p>
-    </article>
-    <article class="card p-6">
-      <span class="inline-flex rounded-xl bg-leaf p-2.5 text-sage">{% include "public/icon.html" with name="building" %}</span>
-      <h3 class="mt-4 text-lg font-semibold">Właściciele mieszkań na wynajem</h3>
-      <p class="mt-2 text-sm text-muted">Rozliczenie mediów dla kilku lokatorów bez arkusza: odczyty, taryfy, podział po równo albo według wag pokoi, zawsze za dni pobytu, opcjonalnie czynsz. Widzisz, kto zapłacił, a&nbsp;kto zalega; przypomnienia o&nbsp;zaległych wpłatach wychodzą same. Kilka mieszkań na jednym koncie.</p>
-    </article>
-    <article class="card p-6">
-      <span class="inline-flex rounded-xl bg-leaf p-2.5 text-sage">{% include "public/icon.html" with name="house" %}</span>
-      <h3 class="mt-4 text-lg font-semibold">Właściciel, który mieszka z&nbsp;lokatorami</h3>
-      <p class="mt-2 text-sm text-muted">Prowadzisz rozliczenia i&nbsp;mieszkasz z&nbsp;lokatorami. Twoja część mediów, zakupów i&nbsp;sprzątania liczy się tak samo jak pozostałych, a&nbsp;grafik i&nbsp;terminy serwisu masz w&nbsp;jednym miejscu.</p>
-    </article>
+<section id="funkcje" class="mx-auto max-w-7xl scroll-mt-20 px-4 py-16 sm:px-6 lg:py-24">
+  <h2 class="text-3xl font-bold tracking-tight text-balance text-forest sm:text-4xl">Co Kwaternik robi za was</h2>
+  <p class="mt-3 text-lg text-muted">Każda domowa sprawa ma tu swoje miejsce, tak jak w&nbsp;mieszkaniu.</p>
+  <ul class="mt-10 grid gap-x-8 gap-y-12 sm:grid-cols-2 lg:grid-cols-3">
+    <li>
+      <img src="{% static 'rooms/lamp.webp' %}" alt="" width="960" height="420" loading="lazy" class="quarter-br h-48 w-full object-cover">
+      <h3 class="mt-5 text-xl font-bold text-forest">Media i&nbsp;czynsz</h3>
+      <p class="mt-2 text-pretty text-muted">Odczyty liczników i&nbsp;taryfy, podział po równo albo według wag pokoi (np.&nbsp;metrażu), zawsze za dni pobytu. Osobę, która nie korzysta np.&nbsp;z&nbsp;internetu, można zwolnić z&nbsp;tej opłaty. Suma udziałów równa się kwocie rachunku co do grosza.</p>
+    </li>
+    <li>
+      <img src="{% static 'rooms/kitchen.webp' %}" alt="" width="960" height="420" loading="lazy" class="quarter-br h-48 w-full object-cover">
+      <h3 class="mt-5 text-xl font-bold text-forest">Wspólne zakupy</h3>
+      <p class="mt-2 text-pretty text-muted">Każdy dopisuje swoje zakupy, a&nbsp;kolejka wskazuje, kto kupuje następny: osoba z&nbsp;najniższą sumą w&nbsp;tym roku. Nową osobę wyrównuje się jednym kliknięciem do najniższej sumy, więc nie nadrabia zakupów sprzed wprowadzki, a&nbsp;historia zmian pokazuje, kto co zmienił.</p>
+    </li>
+    <li>
+      <img src="{% static 'rooms/bathroom.webp' %}" alt="" width="960" height="420" loading="lazy" class="quarter-br h-48 w-full object-cover">
+      <h3 class="mt-5 text-xl font-bold text-forest">Sprzątanie</h3>
+      <p class="mt-2 text-pretty text-muted">Tygodniowy grafik z&nbsp;rotacją i&nbsp;rezerwacją dyżuru. Zamiana od razu trafia do grafiku, a&nbsp;druga osoba ją potwierdza albo odrzuca. Odhaczony dyżur widzą wszyscy; przypomnienia w&nbsp;niedzielę wieczorem i&nbsp;w&nbsp;dniu dyżuru.</p>
+    </li>
+    <li>
+      <img src="{% static 'rooms/laundry.webp' %}" alt="" width="960" height="420" loading="lazy" class="quarter-br h-48 w-full object-cover">
+      <h3 class="mt-5 text-xl font-bold text-forest">Serwis</h3>
+      <p class="mt-2 text-pretty text-muted">Cykliczne zadania, np.&nbsp;wymiana filtra wody czy przegląd pieca, z&nbsp;przypomnieniem od tygodnia przed terminem aż do wykonania.</p>
+    </li>
+    <li>
+      <img src="{% static 'rooms/desk.webp' %}" alt="" width="960" height="420" loading="lazy" class="quarter-br h-48 w-full object-cover">
+      <h3 class="mt-5 text-xl font-bold text-forest">Płatności</h3>
+      <p class="mt-2 text-pretty text-muted">Termin płatności, kod QR do zeskanowania w&nbsp;aplikacji banku, numer BLIK i&nbsp;rachunek w&nbsp;PDF. Właściciel zapisuje wpłaty, także częściowe, i&nbsp;widzi, ile zostało.</p>
+    </li>
+    <li>
+      <img src="{% static 'rooms/armchair.webp' %}" alt="" width="960" height="420" loading="lazy" class="quarter-br h-48 w-full object-cover">
+      <h3 class="mt-5 text-xl font-bold text-forest">Powiadomienia i&nbsp;raporty</h3>
+      <p class="mt-2 text-pretty text-muted">Powiadomienia w&nbsp;aplikacji, a&nbsp;o&nbsp;ważnych sprawach także e-mailem, przez Telegram lub WhatsApp, według ustawień. Wykres mediów z&nbsp;miesiąca na miesiąc i&nbsp;raport PDF za miesiąc albo cały rok.</p>
+    </li>
+  </ul>
+</section>
+
+<section id="dla-kogo" class="scroll-mt-20 border-y border-line bg-surface">
+  <div class="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:py-20">
+    <h2 class="max-w-2xl text-3xl font-bold tracking-tight text-balance text-forest sm:text-4xl">Jedno mieszkanie, kilka osób i&nbsp;wspólne koszty</h2>
+    <div class="mt-10 grid gap-8 md:grid-cols-3 md:gap-0 md:divide-x md:divide-line">
+      <article class="md:px-8 md:first:pl-0 md:last:pr-0">
+        <span class="text-sage">{% include "public/icon.html" with name="students" %}</span>
+        <h3 class="mt-3 text-xl font-bold text-forest">Studenci i&nbsp;współlokatorzy</h3>
+        <p class="mt-2 text-pretty text-muted">Każdy widzi, ile płaci za prąd, gaz czy internet i&nbsp;jak to policzono. Zakupy do wspólnej szafki dopisujecie na bieżąco, a&nbsp;aplikacja podpowiada, czyja kolej. Grafik sprzątania z&nbsp;przypomnieniami: dyżur można zarezerwować albo zamienić ze współlokatorem.</p>
+      </article>
+      <article class="md:px-8 md:first:pl-0 md:last:pr-0">
+        <span class="text-sage">{% include "public/icon.html" with name="building" %}</span>
+        <h3 class="mt-3 text-xl font-bold text-forest">Właściciele mieszkań na wynajem</h3>
+        <p class="mt-2 text-pretty text-muted">Rozliczenie mediów dla kilku lokatorów bez arkusza: odczyty, taryfy, podział po równo albo według wag pokoi, zawsze za dni pobytu, opcjonalnie czynsz. Widzisz, kto zapłacił, a&nbsp;kto zalega; przypomnienia o&nbsp;zaległych wpłatach wychodzą same. Kilka mieszkań na jednym koncie.</p>
+      </article>
+      <article class="md:px-8 md:first:pl-0 md:last:pr-0">
+        <span class="text-sage">{% include "public/icon.html" with name="house" %}</span>
+        <h3 class="mt-3 text-xl font-bold text-forest">Właściciel, który mieszka z&nbsp;lokatorami</h3>
+        <p class="mt-2 text-pretty text-muted">Prowadzisz rozliczenia i&nbsp;mieszkasz z&nbsp;lokatorami. Twoja część mediów, zakupów i&nbsp;sprzątania liczy się tak samo jak pozostałych, a&nbsp;grafik i&nbsp;terminy serwisu masz w&nbsp;jednym miejscu.</p>
+      </article>
+    </div>
   </div>
 </section>
 
-<section id="funkcje" class="scroll-mt-20 border-y border-line bg-surface">
-  <div class="mx-auto max-w-6xl px-4 py-16 sm:px-6">
-    <p class="eyebrow">Funkcje</p>
-    <h2 class="mt-2 max-w-2xl text-3xl font-semibold tracking-tight text-forest">Co FlatFlow robi za was</h2>
-    <ul class="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-      <li class="card p-6"><span class="text-sage">{% include "public/icon.html" with name="zap" %}</span><h3 class="mt-3 font-semibold">Media i&nbsp;czynsz</h3><p class="mt-1 text-sm text-muted">Odczyty liczników i&nbsp;taryfy, podział po równo albo według wag pokoi (np.&nbsp;metrażu), zawsze za dni pobytu. Osobę, która nie korzysta np.&nbsp;z&nbsp;internetu, można zwolnić z&nbsp;tej opłaty. Suma udziałów równa się kwocie rachunku co do grosza.</p></li>
-      <li class="card p-6"><span class="text-sage">{% include "public/icon.html" with name="qr" %}</span><h3 class="mt-3 font-semibold">Płatności</h3><p class="mt-1 text-sm text-muted">Termin płatności, kod QR do zeskanowania w&nbsp;aplikacji banku, numer BLIK i&nbsp;rachunek w&nbsp;PDF. Właściciel zapisuje wpłaty, także częściowe, i&nbsp;widzi, ile zostało.</p></li>
-      <li class="card p-6"><span class="text-sage">{% include "public/icon.html" with name="cart" %}</span><h3 class="mt-3 font-semibold">Wspólne zakupy</h3><p class="mt-1 text-sm text-muted">Każdy dopisuje swoje zakupy, a&nbsp;kolejka wskazuje, kto kupuje następny: osoba z&nbsp;najniższą sumą w&nbsp;tym roku. Nową osobę wyrównuje się jednym kliknięciem do najniższej sumy, więc nie nadrabia zakupów sprzed wprowadzki, a&nbsp;historia zmian pokazuje, kto co zmienił.</p></li>
-      <li class="card p-6"><span class="text-sage">{% include "public/icon.html" with name="calendar" %}</span><h3 class="mt-3 font-semibold">Sprzątanie</h3><p class="mt-1 text-sm text-muted">Tygodniowy grafik z&nbsp;rotacją i&nbsp;rezerwacją dyżuru. Zamiana od razu trafia do grafiku, a&nbsp;druga osoba ją potwierdza albo odrzuca. Odhaczony dyżur widzą wszyscy; przypomnienia w&nbsp;niedzielę wieczorem i&nbsp;w&nbsp;dniu dyżuru.</p></li>
-      <li class="card p-6"><span class="text-sage">{% include "public/icon.html" with name="wrench" %}</span><h3 class="mt-3 font-semibold">Serwis</h3><p class="mt-1 text-sm text-muted">Cykliczne zadania, np.&nbsp;wymiana filtra wody czy przegląd pieca, z&nbsp;przypomnieniem od tygodnia przed terminem aż do wykonania.</p></li>
-      <li class="card p-6"><span class="text-sage">{% include "public/icon.html" with name="bell" %}</span><h3 class="mt-3 font-semibold">Powiadomienia i&nbsp;raporty</h3><p class="mt-1 text-sm text-muted">Powiadomienia w&nbsp;aplikacji, a&nbsp;o&nbsp;ważnych sprawach także e-mailem, przez Telegram lub WhatsApp, według ustawień. Wykres mediów z&nbsp;miesiąca na miesiąc i&nbsp;raport PDF za miesiąc albo cały rok.</p></li>
-    </ul>
-  </div>
-</section>
-
-<section id="jak-to-dziala" class="scroll-mt-20 mx-auto max-w-6xl px-4 py-16 sm:px-6">
-  <p class="eyebrow">Jak to działa</p>
-  <h2 class="mt-2 text-3xl font-semibold tracking-tight text-forest">Trzy kroki do porządku</h2>
-  <ol class="mt-8 grid gap-5 md:grid-cols-3">
-    <li class="card p-6"><span class="inline-flex size-9 items-center justify-center rounded-full bg-forest font-semibold text-white">1</span><p class="mt-4 font-semibold">Mieszkanie</p><p class="mt-1 text-sm text-muted">Osoba rozliczająca (właściciel albo jeden ze współlokatorów) dodaje pokoje, media i&nbsp;taryfy. W&nbsp;aplikacji ma rolę właściciela.</p></li>
-    <li class="card p-6"><span class="inline-flex size-9 items-center justify-center rounded-full bg-forest font-semibold text-white">2</span><p class="mt-4 font-semibold">Mieszkańcy</p><p class="mt-1 text-sm text-muted">Każdy dostaje e-mail z&nbsp;linkiem i&nbsp;loguje się w&nbsp;przeglądarce, bez zakładania hasła i&nbsp;bez instalowania aplikacji.</p></li>
-    <li class="card p-6"><span class="inline-flex size-9 items-center justify-center rounded-full bg-forest font-semibold text-white">3</span><p class="mt-4 font-semibold">Rozliczenie co miesiąc</p><p class="mt-1 text-sm text-muted">Wpisujesz odczyty liczników i&nbsp;publikujesz rozliczenie. Mieszkańcy dostają powiadomienie z&nbsp;kwotą i&nbsp;terminem, a&nbsp;kod QR do przelewu czeka w&nbsp;aplikacji i&nbsp;w&nbsp;PDF.</p></li>
+<section id="jak-to-dziala" class="mx-auto max-w-7xl scroll-mt-20 px-4 py-16 sm:px-6 lg:py-20">
+  <h2 class="text-3xl font-bold tracking-tight text-balance text-forest sm:text-4xl">Trzy kroki do porządku</h2>
+  <ol class="mt-10 grid gap-8 md:grid-cols-3">
+    <li class="flex gap-4 md:block"><span class="quarter-br flex size-14 shrink-0 bg-forest pt-2 pl-3.5 text-2xl font-bold text-white">1</span><div><p class="text-xl font-bold text-forest md:mt-4">Mieszkanie</p><p class="mt-2 text-pretty text-muted">Osoba rozliczająca (właściciel albo jeden ze współlokatorów) dodaje pokoje, media i&nbsp;taryfy. W&nbsp;aplikacji ma rolę właściciela.</p></div></li>
+    <li class="flex gap-4 md:block"><span class="quarter-br flex size-14 shrink-0 bg-forest pt-2 pl-3.5 text-2xl font-bold text-white">2</span><div><p class="text-xl font-bold text-forest md:mt-4">Mieszkańcy</p><p class="mt-2 text-pretty text-muted">Każdy dostaje e-mail z&nbsp;linkiem i&nbsp;loguje się w&nbsp;przeglądarce, bez zakładania hasła i&nbsp;bez instalowania aplikacji.</p></div></li>
+    <li class="flex gap-4 md:block"><span class="quarter-br flex size-14 shrink-0 bg-forest pt-2 pl-3.5 text-2xl font-bold text-white">3</span><div><p class="text-xl font-bold text-forest md:mt-4">Rozliczenie co miesiąc</p><p class="mt-2 text-pretty text-muted">Wpisujesz odczyty liczników i&nbsp;publikujesz rozliczenie. Mieszkańcy dostają powiadomienie z&nbsp;kwotą i&nbsp;terminem, a&nbsp;kod QR do przelewu czeka w&nbsp;aplikacji i&nbsp;w&nbsp;PDF.</p></div></li>
   </ol>
 </section>
 
 <section class="border-y border-line bg-surface">
-  <div class="mx-auto grid max-w-6xl gap-8 px-4 py-16 sm:px-6 lg:grid-cols-2 lg:items-center">
+  <div class="mx-auto grid max-w-7xl gap-10 px-4 py-16 sm:px-6 lg:grid-cols-2 lg:gap-16 lg:py-20">
     <div>
-      <p class="eyebrow">Prywatność i&nbsp;bezpieczeństwo</p>
-      <h2 class="mt-2 text-3xl font-semibold tracking-tight text-forest">Każdy widzi to, co go dotyczy</h2>
-      <p class="mt-4 text-ink/80">Nazwisko, telefon i&nbsp;e-mail mieszkańca widzą tylko ta osoba i&nbsp;osoba rozliczająca. Ona też decyduje, czy mieszkańcy widzą nawzajem swoje rachunki i&nbsp;czynsze; domyślnie każdy widzi tylko swoje. Po usunięciu konta w&nbsp;historii zostaje samo imię z&nbsp;dopiskiem „usunięty użytkownik”. Szczegóły w&nbsp;<a href="{{ privacy_url }}" class="font-medium text-sage underline hover:text-forest">polityce prywatności</a>.</p>
+      <h2 class="text-3xl font-bold tracking-tight text-balance text-forest sm:text-4xl">Każdy widzi to, co go dotyczy</h2>
+      <p class="mt-5 max-w-prose text-pretty text-ink/80">Nazwisko, telefon i&nbsp;e-mail mieszkańca widzą tylko ta osoba i&nbsp;osoba rozliczająca. Ona też decyduje, czy mieszkańcy widzą nawzajem swoje rachunki i&nbsp;czynsze; domyślnie każdy widzi tylko swoje. Po usunięciu konta w&nbsp;historii zostaje samo imię z&nbsp;dopiskiem „usunięty użytkownik”. Szczegóły w&nbsp;<a href="{{ privacy_url }}" class="font-medium text-sage underline hover:text-forest">polityce prywatności</a>.</p>
     </div>
-    <ul class="grid gap-4">
-      <li class="card flex gap-4 p-5"><span class="shrink-0 text-sage">{% include "public/icon.html" with name="shield" %}</span><div><p class="font-semibold">Bez haseł</p><p class="mt-1 text-sm text-muted">Logujesz się jednorazowym linkiem z&nbsp;e-maila, ważnym 15 minut. Połączenie jest szyfrowane.</p></div></li>
-      <li class="card flex gap-4 p-5"><span class="shrink-0 text-sage">{% include "public/icon.html" with name="phone" %}</span><div><p class="font-semibold">Na każdym ekranie</p><p class="mt-1 text-sm text-muted">W&nbsp;przeglądarce telefonu i&nbsp;komputera, bez instalacji.</p></div></li>
-      <li class="card flex gap-4 p-5"><span class="shrink-0 text-sage">{% include "public/icon.html" with name="languages" %}</span><div><p class="font-semibold">Polski i&nbsp;angielski</p><p class="mt-1 text-sm text-muted">Każdy wybiera swój język i&nbsp;w&nbsp;nim dostaje e-maile i&nbsp;PDF, także współlokator z&nbsp;Erasmusa.</p></div></li>
+    <ul class="divide-y divide-line">
+      <li class="flex gap-4 py-5 first:pt-0 last:pb-0"><span class="shrink-0 text-sage">{% include "public/icon.html" with name="shield" %}</span><div><p class="font-semibold">Bez haseł</p><p class="mt-1 text-muted">Logujesz się jednorazowym linkiem z&nbsp;e-maila, ważnym 15 minut. Połączenie jest szyfrowane.</p></div></li>
+      <li class="flex gap-4 py-5 first:pt-0 last:pb-0"><span class="shrink-0 text-sage">{% include "public/icon.html" with name="phone" %}</span><div><p class="font-semibold">Na każdym ekranie</p><p class="mt-1 text-muted">W&nbsp;przeglądarce telefonu i&nbsp;komputera, bez instalacji.</p></div></li>
+      <li class="flex gap-4 py-5 first:pt-0 last:pb-0"><span class="shrink-0 text-sage">{% include "public/icon.html" with name="languages" %}</span><div><p class="font-semibold">Polski i&nbsp;angielski</p><p class="mt-1 text-muted">Każdy wybiera swój język i&nbsp;w&nbsp;nim dostaje e-maile i&nbsp;PDF, także współlokator z&nbsp;Erasmusa.</p></div></li>
     </ul>
   </div>
 </section>
 
-<section id="pytania" class="scroll-mt-20 mx-auto max-w-3xl px-4 py-16 sm:px-6">
-  <p class="eyebrow">Pytania</p>
-  <h2 class="mt-2 text-3xl font-semibold tracking-tight text-forest">Pytania i&nbsp;odpowiedzi</h2>
-  <div class="mt-8 divide-y divide-line rounded-2xl border border-line bg-surface">
-    <details class="p-5"><summary class="cursor-pointer font-semibold marker:text-sage">Czy każdy mieszkaniec musi mieć konto?</summary><p class="mt-2 text-sm text-muted">Każdego mieszkańca dodaje się po adresie e-mail, więc konto powstaje od razu i&nbsp;nikt nie musi go zakładać. Osoba rozliczająca wysyła zaproszenie z&nbsp;linkiem, a&nbsp;logowanie nie wymaga hasła.</p></details>
-    <details class="p-5"><summary class="cursor-pointer font-semibold marker:text-sage">Jak dzielone są media?</summary><p class="mt-2 text-sm text-muted">Po równo albo według wag pokoi (na przykład metrażu), zawsze za dni pobytu każdej osoby. Para w&nbsp;jednym pokoju dzieli jego wagę. Suma udziałów zawsze równa się kwocie rachunku co do grosza.</p></details>
-    <details class="p-5"><summary class="cursor-pointer font-semibold marker:text-sage">Co, jeśli ktoś wyprowadzi się w&nbsp;połowie miesiąca?</summary><p class="mt-2 text-sm text-muted">Wystarczy wpisać datę wyprowadzki: rozliczenie policzy dni pobytu. Nowa osoba może wprowadzić się następnego dnia, a&nbsp;historia rachunków i&nbsp;wpłat zostaje.</p></details>
-    <details class="p-5"><summary class="cursor-pointer font-semibold marker:text-sage">A&nbsp;jeśli to osoba rozliczająca się wyprowadza?</summary><p class="mt-2 text-sm text-muted">Przekazuje mieszkanie następcy, a&nbsp;ten akceptuje przekazanie w&nbsp;aplikacji. Rozliczenia i&nbsp;wpłaty zostają bez zmian.</p></details>
-    <details class="p-5"><summary class="cursor-pointer font-semibold marker:text-sage">Czy właściciel musi tu mieszkać?</summary><p class="mt-2 text-sm text-muted">Nie. Właściciel może rozliczać mieszkanie na odległość, nie płacąc za media, albo mieszkać razem z&nbsp;lokatorami i&nbsp;płacić swoją część jak inni.</p></details>
-    <details class="p-5"><summary class="cursor-pointer font-semibold marker:text-sage">Czy działa na telefonie?</summary><p class="mt-2 text-sm text-muted">Tak, w&nbsp;przeglądarce telefonu, bez instalowania aplikacji. Kod QR z&nbsp;rachunku skanujesz w&nbsp;aplikacji swojego banku.</p></details>
-    <details class="p-5"><summary class="cursor-pointer font-semibold marker:text-sage">Co dzieje się z&nbsp;moimi danymi po usunięciu konta?</summary><p class="mt-2 text-sm text-muted">Znikają e-mail, nazwisko, telefon i&nbsp;Twoje powiadomienia. W&nbsp;rozliczeniach pozostałych osób zostaje samo imię z&nbsp;dopiskiem „usunięty użytkownik”, żeby ich rachunki się zgadzały.</p></details>
+<section id="pytania" class="mx-auto max-w-3xl scroll-mt-20 px-4 py-16 sm:px-6 lg:py-20">
+  <h2 class="text-3xl font-bold tracking-tight text-balance text-forest sm:text-4xl">Pytania i&nbsp;odpowiedzi</h2>
+  <div class="mt-8 divide-y divide-line border-y border-line">
+    <details class="py-4"><summary class="cursor-pointer py-1 text-lg font-semibold marker:text-sage hover:text-forest">Czy każdy mieszkaniec musi mieć konto?</summary><p class="mt-2 text-pretty text-muted">Każdego mieszkańca dodaje się po adresie e-mail, więc konto powstaje od razu i&nbsp;nikt nie musi go zakładać. Osoba rozliczająca wysyła zaproszenie z&nbsp;linkiem, a&nbsp;logowanie nie wymaga hasła.</p></details>
+    <details class="py-4"><summary class="cursor-pointer py-1 text-lg font-semibold marker:text-sage hover:text-forest">Jak dzielone są media?</summary><p class="mt-2 text-pretty text-muted">Po równo albo według wag pokoi (na przykład metrażu), zawsze za dni pobytu każdej osoby. Para w&nbsp;jednym pokoju dzieli jego wagę. Suma udziałów zawsze równa się kwocie rachunku co do grosza.</p></details>
+    <details class="py-4"><summary class="cursor-pointer py-1 text-lg font-semibold marker:text-sage hover:text-forest">Co, jeśli ktoś wyprowadzi się w&nbsp;połowie miesiąca?</summary><p class="mt-2 text-pretty text-muted">Wystarczy wpisać datę wyprowadzki: rozliczenie policzy dni pobytu. Nowa osoba może wprowadzić się następnego dnia, a&nbsp;historia rachunków i&nbsp;wpłat zostaje.</p></details>
+    <details class="py-4"><summary class="cursor-pointer py-1 text-lg font-semibold marker:text-sage hover:text-forest">A&nbsp;jeśli to osoba rozliczająca się wyprowadza?</summary><p class="mt-2 text-pretty text-muted">Przekazuje mieszkanie następcy, a&nbsp;ten akceptuje przekazanie w&nbsp;aplikacji. Rozliczenia i&nbsp;wpłaty zostają bez zmian.</p></details>
+    <details class="py-4"><summary class="cursor-pointer py-1 text-lg font-semibold marker:text-sage hover:text-forest">Czy właściciel musi tu mieszkać?</summary><p class="mt-2 text-pretty text-muted">Nie. Właściciel może rozliczać mieszkanie na odległość, nie płacąc za media, albo mieszkać razem z&nbsp;lokatorami i&nbsp;płacić swoją część jak inni.</p></details>
+    <details class="py-4"><summary class="cursor-pointer py-1 text-lg font-semibold marker:text-sage hover:text-forest">Czy działa na telefonie?</summary><p class="mt-2 text-pretty text-muted">Tak, w&nbsp;przeglądarce telefonu, bez instalowania aplikacji. Kod QR z&nbsp;rachunku skanujesz w&nbsp;aplikacji swojego banku.</p></details>
+    <details class="py-4"><summary class="cursor-pointer py-1 text-lg font-semibold marker:text-sage hover:text-forest">Co dzieje się z&nbsp;moimi danymi po usunięciu konta?</summary><p class="mt-2 text-pretty text-muted">Znikają e-mail, nazwisko, telefon i&nbsp;Twoje powiadomienia. W&nbsp;rozliczeniach pozostałych osób zostaje samo imię z&nbsp;dopiskiem „usunięty użytkownik”, żeby ich rachunki się zgadzały.</p></details>
   </div>
 </section>
 
-<section class="bg-warn-tint">
-  <div class="mx-auto max-w-3xl px-4 pt-16 pb-6 text-center sm:px-6">
-    <h2 class="text-3xl font-semibold tracking-tight text-forest sm:text-4xl">Uporządkuj wspólne mieszkanie w&nbsp;jeden wieczór</h2>
-    <p class="mt-4 text-ink/80">{% if allow_signup %}Dodaj mieszkanie, zaproś współlokatorów i&nbsp;opublikuj pierwsze rozliczenie.{% else %}Osoba rozliczająca dodaje mieszkanie, zaprasza współlokatorów i&nbsp;publikuje pierwsze rozliczenie.{% endif %} Potem FlatFlow liczy udziały, przypomina o&nbsp;terminach i&nbsp;pilnuje kolejki.</p>
-    <div class="mt-8 flex flex-wrap justify-center gap-3">
+<section class="relative">
+  <img src="{% static 'rooms/terrace.webp' %}" alt="" width="1280" height="620" loading="lazy" class="h-56 w-full object-cover sm:h-80 lg:h-[38rem]">
+  <div class="bg-canvas px-4 pt-10 pb-14 sm:px-6 lg:quarter-tr lg:absolute lg:bottom-0 lg:left-0 lg:w-[52rem] lg:pt-14 lg:pr-56 lg:pb-16 lg:pl-[max(1.5rem,calc((100vw-80rem)/2+1.5rem))]">
+    <h2 class="text-3xl font-bold tracking-tight text-balance text-forest sm:text-4xl">Uporządkuj wspólne mieszkanie w&nbsp;jeden wieczór</h2>
+    <p class="mt-4 max-w-prose text-pretty text-ink/80">{% if allow_signup %}Dodaj mieszkanie, zaproś współlokatorów i&nbsp;opublikuj pierwsze rozliczenie.{% else %}Osoba rozliczająca dodaje mieszkanie, zaprasza współlokatorów i&nbsp;publikuje pierwsze rozliczenie.{% endif %} Potem Kwaternik liczy udziały, przypomina o&nbsp;terminach i&nbsp;pilnuje kolejki.</p>
+    <div class="mt-7 flex flex-wrap gap-3">
       {% if signed_in %}
-      <a href="/" class="rounded-xl bg-forest px-5 py-3 font-medium text-white shadow-soft hover:bg-sage">Otwórz aplikację</a>
+      <a href="/" class="inline-flex min-h-11 items-center rounded-lg bg-forest px-5 py-2.5 font-medium text-white hover:bg-sage">Otwórz aplikację</a>
       {% elif allow_signup %}
-      <a href="/signup" class="rounded-xl bg-forest px-5 py-3 font-medium text-white shadow-soft hover:bg-sage">Załóż konto</a>
-      <a href="/login" class="rounded-xl border border-line bg-surface px-5 py-3 font-medium text-forest hover:border-sage">Zaloguj się</a>
+      <a href="/signup" class="inline-flex min-h-11 items-center rounded-lg bg-forest px-5 py-2.5 font-medium text-white hover:bg-sage">Załóż konto</a>
+      <a href="/login" class="inline-flex min-h-11 items-center rounded-lg border border-line bg-surface px-5 py-2.5 font-medium text-forest hover:border-sage">Zaloguj się</a>
       {% else %}
-      <a href="/login" class="rounded-xl bg-forest px-5 py-3 font-medium text-white shadow-soft hover:bg-sage">Zaloguj się</a>
+      <a href="/login" class="inline-flex min-h-11 items-center rounded-lg bg-forest px-5 py-2.5 font-medium text-white hover:bg-sage">Zaloguj się</a>
       {% endif %}
     </div>
     {% if not allow_signup and not signed_in %}
     <p class="mt-3 text-sm text-muted">Masz zaproszenie? Zaloguj się adresem, na który przyszło.</p>
     {% endif %}
   </div>
-  <img src="{% static 'illustrations/dawn.svg' %}" alt="" aria-hidden="true" loading="lazy" width="1600" height="500" class="block h-40 w-full object-cover object-bottom sm:h-auto sm:max-h-72">
 </section>
 {% endblock %}
-{% block footer_art %}{% endblock %}

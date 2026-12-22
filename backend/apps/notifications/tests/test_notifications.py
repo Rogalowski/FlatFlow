@@ -34,7 +34,7 @@ def test_rendered_in_the_recipients_language_with_local_numbers(
     assert polish.email_sent is False
     assert english.title == "Bill 01/2026: 459.89 PLN to pay"
     assert english.email_sent and english.email_sent_at is not None
-    assert mail.outbox[0].subject == "FlatFlow: Bill 01/2026: 459.89 PLN to pay"
+    assert mail.outbox[0].subject == "Kwaternik: Bill 01/2026: 459.89 PLN to pay"
     assert "http://testserver/apartments/1/billing/2" in str(mail.outbox[0].body)
 
 

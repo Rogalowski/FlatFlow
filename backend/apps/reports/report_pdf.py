@@ -311,9 +311,9 @@ def render(document_content: Content) -> bytes:
 
 
 def filename(report: Report, language: str) -> str:
-    """``flatflow-na-krzywka-raport-2026-11.pdf``; a part only: ``-media`` / ``-zakupy``."""
+    """``kwaternik-na-krzywka-raport-2026-11.pdf``; a part only: ``-media`` / ``-zakupy``."""
     t = TEXT[_language(language)]
-    parts = [slugify(settings.APP_NAME) or "flatflow", slugify(report.apartment.name), t["file"]]
+    parts = [slugify(settings.APP_NAME) or "kwaternik", slugify(report.apartment.name), t["file"]]
     parts.append(f"{report.year}-{report.month:02d}" if report.month else str(report.year))
     if report.scope != "all":
         parts.append(t[f"file_{report.scope}"])

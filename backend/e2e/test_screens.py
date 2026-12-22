@@ -1,5 +1,5 @@
 """Screenshots of every view for a UI review (not a test of behaviour): ``pytest -m screens e2e``
-after ``pnpm build``. Desktop (1280 px) and phone (390 px), owner and tenant, on the data of
+after ``pnpm build``. Desktop (1440 px) and phone (390 px), owner and tenant, on the data of
 ``seed_2026``; PNG files in ``FLATFLOW_SCREENS_DIR`` (default: ``<temp>/flatflow-screens``).
 """
 
@@ -18,7 +18,7 @@ pytestmark = [pytest.mark.screens, pytest.mark.django_db(transaction=True)]
 
 OUT = Path(os.environ.get("FLATFLOW_SCREENS_DIR", Path(tempfile.gettempdir()) / "flatflow-screens"))
 SIZES: dict[str, ViewportSize] = {
-    "desktop": {"width": 1280, "height": 860},
+    "desktop": {"width": 1440, "height": 900},
     "phone": {"width": 390, "height": 844},
 }
 

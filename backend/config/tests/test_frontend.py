@@ -33,7 +33,7 @@ def test_every_client_route_gets_the_app_shell(
         # The app is not for search engines (B7 of stage 9)
         assert response["X-Robots-Tag"] == "noindex"
         assert b'<meta name="robots" content="noindex">' in response.content
-        assert b'href="/static/favicon.svg?v=2"' in response.content
+        assert b'href="/static/favicon.svg?v=3"' in response.content
     assert client.post("/login").status_code == 405
     assert client.get("/api/auth/me/").status_code == 401  # the API keeps its own answers
     # "/" is the public home page for a guest and the app for a logged-in user (stage 9)

@@ -25,7 +25,7 @@ const tabs = computed(() => [
 
 <template>
   <section class="flex flex-col gap-4">
-    <PageHeader :title="t('nav.settings')" :description="t('pages.settings')">
+    <PageHeader :title="t('nav.settings')" :description="t('pages.settings')" photo="hall">
       <UiSegmented v-model="tab" :options="tabs" :label="t('nav.settings')" />
     </PageHeader>
     <template v-if="tab === 'apartment'">

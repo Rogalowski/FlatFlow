@@ -17,6 +17,7 @@
     "api:check": "openapi-typescript src/api/openapi.json --output src/api/schema.d.ts --default-non-nullable=false --check"
   },
   "dependencies": {
+    "@fontsource-variable/familjen-grotesk": "^5.3.1",
     "@lucide/vue": "^1.94.0",
     "chart.js": "^4.6.3",
     "openapi-fetch": "^0.17.0",

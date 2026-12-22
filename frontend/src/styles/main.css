@@ -1,4 +1,6 @@
 @import 'tailwindcss';
+/* Self-hosted (the CSP allows no other font host); has tabular figures, which the tables need */
+@import '@fontsource-variable/familjen-grotesk/wght.css';
 
 /* Biophilic Modern, Light Mode only (spec section 8) */
 @theme {
@@ -13,9 +15,9 @@
   --color-warn: #d97706;
   --color-warn-tint: #fdf3e4;
   --color-alert: #dc2626;
-  --color-alert-tint: #fdecec;
-  --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
-  /* Stage 11 (L2): soft, layered elevation of cards and panels */
+  --color-alert-tint: #fff5f5; /* lightest step that keeps red text at 4.5:1 */
+  --font-sans: 'Familjen Grotesk Variable', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  /* Only what floats over the page (menus, dialogs, the shot on the home page): cards are flat */
   --shadow-soft: 0 1px 2px rgb(17 24 21 / 0.04), 0 4px 16px -6px rgb(27 67 50 / 0.12);
   --shadow-lift: 0 2px 4px rgb(17 24 21 / 0.05), 0 16px 40px -12px rgb(27 67 50 / 0.22);
 }
@@ -41,14 +43,40 @@
   }
 }
 
+/* The quarter of the logo (a door in a floor plan) as the edge of a photo or a panel: one corner
+   as round as the box is high. The box must have no other round corners: the browser scales all
+   radii of a box together, so the parent clips those (overflow-hidden). Utilities, so they take
+   variants (lg:quarter-tr) */
+@utility quarter-bl {
+  border-bottom-left-radius: 999px;
+}
+
+@utility quarter-br {
+  border-bottom-right-radius: 999px;
+}
+
+@utility quarter-tr {
+  border-top-right-radius: 999px;
+}
+
 @layer components {
   .card {
-    @apply rounded-2xl border border-line bg-surface shadow-soft;
+    @apply rounded-2xl border border-line bg-surface;
   }
 
-  /* A small label above a heading (stage 11) */
-  .eyebrow {
-    @apply text-xs font-semibold tracking-[0.14em] text-sage uppercase;
+  /* The one card of a page that matters most: Forest, its content in light tints. The tokens are
+     overridden for the children, so links, labels and lines follow without classes of their own */
+  .card-strong {
+    @apply rounded-2xl bg-forest text-white;
+  }
+
+  .card-strong > * {
+    --color-ink: #ffffff;
+    --color-forest: #ffffff;
+    --color-sage: rgb(255 255 255 / 0.9);
+    --color-muted: rgb(255 255 255 / 0.85); /* 4.5:1 also on the lightest theme of a user */
+    --color-line: rgb(255 255 255 / 0.2);
+    --color-leaf: rgb(255 255 255 / 0.16);
   }
 
   /* Text, number, date fields, <select> and <textarea> */

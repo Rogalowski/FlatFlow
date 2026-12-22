@@ -171,7 +171,7 @@ function revoke(x: Tenancy) {
     </p>
 
     <div v-for="{ label, list } in groups" :key="label" class="mb-4">
-      <h3 v-if="list.length" class="mb-1 text-xs font-semibold tracking-wide text-muted uppercase">
+      <h3 v-if="list.length" class="mb-1 text-sm font-semibold text-muted">
         {{ label }}
       </h3>
       <ul class="divide-y divide-line">

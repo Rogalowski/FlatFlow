@@ -204,7 +204,8 @@ def test_spec9_swap_applies_at_once_the_other_confirms_and_is_told_in_his_langua
     assert "rejecting brings the previous schedule back" in notice.body
     assert notice.email_sent
     assert [m.to for m in mail.outbox] == [["ola@example.com"]]
-    assert mail.outbox[0].subject == "FlatFlow: Kamil hands a cleaning duty to you: Całe mieszkanie"
+    subject = "Kwaternik: Kamil hands a cleaning duty to you: Całe mieszkanie"
+    assert mail.outbox[0].subject == subject
     # H4 of stage 10 (the user's rule): the calendar takes the swap at once, the owner sees it
     assert (names(kamil_duty["id"]), names(ola_duty["id"])) == ({"Ola"}, {"Kamil"})
     activity = Notification.objects.get(recipient=house["jacek"], event_type="ACTIVITY")

@@ -25,7 +25,7 @@ DEBUG = env.bool("DEBUG", default=False)
 ALLOWED_HOSTS = env.list("ALLOWED_HOSTS", default=[])
 CSRF_TRUSTED_ORIGINS = env.list("CSRF_TRUSTED_ORIGINS", default=[])
 SITE_URL = env("SITE_URL").rstrip("/")
-APP_NAME = env("APP_NAME", default="FlatFlow")
+APP_NAME = env("APP_NAME", default="Kwaternik")
 
 INSTALLED_APPS = [
     "django.contrib.admin",
@@ -126,7 +126,7 @@ SECURE_CSP = {
     "script-src": [CSP.SELF, CSP.NONCE, *_VITE_DEV],
     "style-src": [CSP.SELF, CSP.NONCE, *_VITE_DEV],
     "img-src": [CSP.SELF, "data:"],
-    "font-src": [CSP.SELF],
+    "font-src": [CSP.SELF, *_VITE_DEV],
     "connect-src": [
         CSP.SELF,
         *_VITE_DEV,
@@ -141,7 +141,7 @@ SECURE_CSP = {
 # (with gzip copies), indexed when gunicorn starts. Builds of earlier deploys stay, so a tab still
 # showing an older page keeps loading its scripts
 STATICFILES_DIRS = [FRONTEND_DIR / "dist"]
-if DEBUG:  # icons and illustrations without a build, or while `pnpm build` replaces dist
+if DEBUG:  # icons and photos without a build, or while `pnpm build` replaces dist
     STATICFILES_DIRS.append(FRONTEND_DIR / "public")
 STORAGES = {
     "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
@@ -186,7 +186,7 @@ MAILERS = {
         },
     }
 }
-DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", default="FlatFlow <noreply@localhost>")
+DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", default="Kwaternik <noreply@localhost>")
 
 # Logs to stderr: the runserver console, journald behind gunicorn. Without DEBUG Django's default
 # sends the traceback of a 500 only by mail to ADMINS (none here), so the "django" logger is routed

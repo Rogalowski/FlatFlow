@@ -66,7 +66,7 @@ def test_the_number_and_key_are_stored_encrypted_and_never_returned(
     assert callmebot.sent[0] == {
         "phone": "+48600100200",
         "apikey": KEY,
-        "text": "FlatFlow: a test message. WhatsApp notifications work.",
+        "text": "Kwaternik: a test message. WhatsApp notifications work.",
     }
     for _ in range(2):
         client.post("/api/notifications/whatsapp/test/")
