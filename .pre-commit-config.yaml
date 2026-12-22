@@ -5,7 +5,10 @@
 # (tam jest cały kod Pythona).
 #
 # Aktywacja (jednorazowo, w aktywnym venv z `pre-commit`):  pre-commit install
-# Mypy zostaje w bramce/CI (zbyt wolny na każdy commit).
+# Najpierw hook grafu kodu (node .claude/hooks/graphify-ensure.cjs --plain), potem
+# `pre-commit install`: przeniesie go do pre-commit.legacy i dalej będzie go
+# uruchamiał (GRAPHIFY.md → „Framework pre-commit”). Mypy zostaje w bramce/CI
+# (zbyt wolny na każdy commit).
 #
 # Ręczne uruchomienie na całym repo:  pre-commit run --all-files
 repos:

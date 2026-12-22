@@ -1,0 +1,43 @@
+# .graphifyignore — korpus grafu = WYŁĄCZNIE nasz kod (bez szumu).
+# Składnia jak .gitignore. Honorowane przez graphify (`graphify update .`, hook pre-commit).
+# WAŻNE: gdy ten plik istnieje, graphify czyta GO zamiast .gitignore w tym katalogu,
+# więc MUSI zawierać też zależności, buildy i pliki lokalne (nie tylko dokumentację).
+# Zmieniasz zakres → zmień też filtr ścieżek w scripts/git-hooks/pre-commit.
+
+# --- Zależności i środowiska (kod, ale nie nasz) ---
+node_modules/
+.venv*/
+venv/
+__pycache__/
+pnpm-lock.yaml
+
+# --- Buildy / artefakty generowane / pliki lokalne ---
+dist/
+staticfiles/
+media/
+htmlcov/
+coverage/
+graphify-out/
+.vite/
+.cache/
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+.deps-backup/
+.env*
+*.sqlite3
+*.log
+
+# --- Dokumentacja, dane źródłowe, obrazy (nie kod) ---
+*.md
+docs/
+*.docx
+*.xlsx
+public/
+
+# --- Narzędzia / agenci / IDE (nie domena aplikacji) ---
+.kiro/
+.claude/
+.vscode/
+.idea/
+.git/

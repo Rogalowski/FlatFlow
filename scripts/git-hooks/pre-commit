@@ -1,0 +1,59 @@
+#!/bin/sh
+# flatflow-graphify-pre-commit
+# Rebuilds the code graph and stages it with the commit, so every clone gets the
+# same nodes (graphify-out/graph.json is tracked; GRAPHIFY.md -> "Graf w gicie").
+# Installed into .git/hooks by .claude/hooks/graphify-ensure.cjs and
+# scripts/setup_dev.sh. Never blocks a commit: any graphify failure only warns.
+#
+# Full rebuild on purpose: graphify's own post-commit hook rebuilds incrementally,
+# which gives a different graph than `graphify update .` for the same tree.
+
+stage_graph() {
+  for f in graph.json .graphify_labels.json .graphify_labels.json.sig; do
+    # graphify writes CRLF on Windows; .gitattributes stores LF, so skip git's warning.
+    [ -f "graphify-out/$f" ] && git -c core.safecrlf=false add "graphify-out/$f"
+  done
+}
+
+# After `git commit <path>` the graph went only into git's temporary index and the
+# real index still holds the old one. Every path that does not rebuild re-stages the
+# worktree copy, so no later commit can revert graph.json in HEAD.
+restage_stale() {
+  git diff --cached --quiet -- graphify-out/ || stage_graph
+}
+
+if [ "${GRAPHIFY_SKIP_HOOK:-0}" = "1" ]; then
+  restage_stale
+  exit 0
+fi
+
+# Only commits that touch the graph corpus (.graphifyignore: no docs, no agent config).
+CODE=$(git diff --cached --name-only |
+  grep -v -E '^(graphify-out/|docs/|\.kiro/|\.claude/)|\.md$')
+if [ -z "$CODE" ]; then
+  restage_stale
+  exit 0
+fi
+
+if ! command -v graphify >/dev/null 2>&1; then
+  echo "[graphify] not on PATH - committing without a graph update (GRAPHIFY.md)" >&2
+  restage_stale
+  exit 0
+fi
+
+echo "[graphify] updating the code graph (skip: GRAPHIFY_SKIP_HOOK=1 git commit ...)"
+# A fixed hash seed keeps community detection identical on every machine; git
+# history is the backup, so no dated copies in graphify-out/<date>/.
+if ! OUT=$(PYTHONHASHSEED=0 GRAPHIFY_NO_BACKUP=1 graphify update . 2>&1); then
+  printf '%s\n' "$OUT" | tail -5 >&2
+  echo "[graphify] update failed - committing without a graph update" >&2
+  restage_stale
+  exit 0
+fi
+# A community whose members changed loses its LLM name and is named after its hub;
+# pass graphify's one-line notice on (GRAPHIFY.md -> "Nazwy społeczności").
+printf '%s\n' "$OUT" | grep -F 'community set changed' >&2
+# Community names travel with the graph: without them a rebuild on another clone
+# names every community after its hub and rewrites graph.json.
+stage_graph
+exit 0

@@ -5,3 +5,9 @@ deploy.sh text eol=lf
 scripts/git-hooks/* text eol=lf
 # The PDF fonts (apps/core/fonts): never touched by line-ending conversion
 *.ttf binary
+# Code graph (GRAPHIFY.md -> "Graf w gicie"): union merge driver (registered by
+# .claude/hooks/graphify-ensure.cjs), LF in the repo on every OS (graphify writes
+# CRLF on Windows - without eol=lf a commit from Linux would rewrite all lines),
+# hidden from diffs and from GitHub language stats.
+graphify-out/graph.json merge=graphify text eol=lf -diff linguist-generated=true
+graphify-out/.graphify_labels.json* text eol=lf linguist-generated=true

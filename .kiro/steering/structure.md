@@ -23,6 +23,9 @@ inclusion: always
 | `backend/e2e/` | testy przeglądarkowe Playwright (`live_server`, fixtures w `conftest.py`): `test_december_2026.py` — Grudzień 2026 przez UI (marker `e2e`, test akceptacyjny Etapu 5), `test_csp.py` — żadna strona nie łamie CSP (marker `e2e`), `test_screens.py` — zrzuty widoków do przeglądu UI (marker `screens`), `test_landing_shots.py` — zrzuty pulpitu `seed_demo` do `frontend/public/landing/` (marker `landing`) |
 | `frontend/` | SPA Vue 3 + TypeScript (Vite, port dev 40089): `package.json` (pnpm, skrypty `dev`, `build`, `check`, `api:types`), `src/` — układ w `frontend.md`; `public/` (kopiowane do `dist/` → `/static/`: favicony, `og-image.png`, `site.webmanifest`, `landing/*.webp`, `illustrations/*.svg`) |
 | `scripts/` | Git Bash: `setup_dev.sh`, `predeploy_check.sh`, `audit.sh` (pip-audit, `pnpm audit`, bandit, gitleaks), `runtime_versions.sh` |
+| `scripts/git-hooks/pre-commit` | hook grafu kodu: przebudowa graphify i `git add` grafu przy commicie z kodem (`GRAPHIFY.md`) |
+| `graphify-out/` | graf wiedzy o kodzie; w gicie `graph.json` i nazwy społeczności, zakres w `.graphifyignore` |
+| `.claude/` | hooki Claude Code dla graphify (`settings.json`, `hooks/`) |
 | `deploy.sh` | deploy na VPS (Etap 5) |
 | `docs/FlatFlow_Specyfikacja.md` | kopia specyfikacji `.docx` (skill `spec-sync`) |
 | `docs/SECURITY_AUDIT.md` | przegląd OWASP ASVS 5.0 L2 i Top 10 2025: stan, dowody `plik:linia`, uwagi S1–S20, skan ZAP (Etap 9) |

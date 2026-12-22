@@ -78,3 +78,21 @@ Realizuj projekt ściśle w poniższej kolejności. Po zakończeniu każdego eta
 3. **Etap 3 — Zakupy, Sprzątanie, Powiadomienia, PDF/QR, Wykresy:** `SharedExpense` (`equalize-join`, `rollover-year`), `CleaningDutyType/Slot/Assignment` + `CleaningSwapRequest`, `MaintenanceItem`, `Notification` (In-App + Email PL/EN), cron `send_reminders`, PDF WeasyPrint + QR ZBP, endpoint analityki. Wymagane przejście Testów 7–9.
 4. **Etap 4 — Frontend Vue 3 + Biophilic Light UI (PL/EN):** Setup Vite + Vue 3 + TS + Pinia + `vue-i18n` + Tailwind + PrimeVue + Chart.js + wygenerowane typy OpenAPI. Implementacja wszystkich 7 widoków (desktop + mobile bottom nav).
 5. **Etap 5 — Testy E2E i przygotowanie pod VPS:** Smoke-testy przepływu Owner/Participant (w tym ręczne dodanie Grudnia 2026), konfiguracja Nginx/Gunicorn/systemd/cron.
+
+---
+
+## 7. Graphify (graf wiedzy o kodzie)
+
+Przy pytaniach o architekturę i zależności **zacznij od graphify**, nie od grepa (przypomina o tym hook `.claude/hooks/graphify-nudge.cjs`; dotyczy też subagentów). Pytaj po angielsku, słowami z kodu:
+
+```bash
+graphify query "<question>"
+graphify explain "<symbol>"
+graphify path "<A>" "<B>"
+graphify affected "<symbol>"   # kto zależy od symbolu — przed jego zmianą
+```
+
+* Graf (`graphify-out/graph.json` + nazwy społeczności, tylko kod) jest w gicie. Hook pre-commit (`scripts/git-hooks/pre-commit`) przebudowuje go przy commicie z kodem i dodaje do commita.
+* Ręcznie zawsze `PYTHONHASHSEED=0 graphify update .`; nazwy społeczności: `PYTHONHASHSEED=0 graphify label . --backend=claude-cli`.
+* Nie uruchamiaj `graphify hook install` (przywraca przyrostowy `post-commit`, który daje inny graf).
+* Instalacja, diagnostyka, wyłączanie: `GRAPHIFY.md`.

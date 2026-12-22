@@ -18,7 +18,8 @@
 #      sumami SHA-256) + narzędzia z requirements-dev.txt
 #   4. migrate + seed_2026 (idempotentny, gdy komenda jest dostępna)
 #   5. frontend: pnpm install --frozen-lockfile
-#   6. raport nowszej poprawki / linii (LTS) lokalnego Node i Pythona oraz @types/node
+#   6. graf kodu: graphify (uv tool, wersja przypięta), hook pre-commit i sterownik merge
+#   7. raport nowszej poprawki / linii (LTS) lokalnego Node i Pythona oraz @types/node
 #
 # --update (przed krokami 3–5):
 #   - frontend: paczki do najnowszej wersji w tej samej wersji głównej (dla 0.x —
@@ -50,6 +51,7 @@ set -uo pipefail
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 BACKEND="$REPO_DIR/backend"
 FRONTEND="$REPO_DIR/frontend"
+GRAPHIFY_VER=0.9.50 # graphifyy (uv tool); another version may build a different graph.json
 MODE=sync
 case "${1:-}" in
   "") ;;
@@ -1075,7 +1077,39 @@ CI=true pnpm install --frozen-lockfile >/dev/null || die "pnpm install nie powi�
 ok "Paczki frontendu zainstalowane"
 
 # -----------------------------------------------------------------------------
-# 6. Raport nowszych wersji Node / Pythona
+# 6. Graf kodu: graphify + hook pre-commit + sterownik merge (GRAPHIFY.md → „Graf w gicie”)
+# -----------------------------------------------------------------------------
+# Optional tool: a missing uv / graphify only warns, the environment is usable without it.
+setup_graphify() {
+  if ! command -v graphify >/dev/null 2>&1; then
+    if ! command -v uv >/dev/null 2>&1; then
+      warn "Brak uv — pomijam graphify (winget install astral-sh.uv, potem uruchom skrypt ponownie)."
+      return 0
+    fi
+    info "uv tool install graphifyy==$GRAPHIFY_VER…"
+    uv tool install --quiet "graphifyy==$GRAPHIFY_VER" || warn "Instalacja graphify nie powiodła się."
+    hash -r
+  fi
+  cd "$REPO_DIR" || die "Brak katalogu repo"
+  if command -v graphify >/dev/null 2>&1; then
+    local have_ver
+    have_ver="$(graphify --version 2>/dev/null | tr -d '\r')"
+    [ "$have_ver" = "graphify $GRAPHIFY_VER" ] \
+      || warn "graphify: masz „$have_ver”, repo używa $GRAPHIFY_VER — uv tool install --force graphifyy==$GRAPHIFY_VER"
+    info "graphify update . (raport i widok HTML lokalnie; graph.json jest w gicie)…"
+    if PYTHONHASHSEED=0 GRAPHIFY_NO_BACKUP=1 graphify update . >/dev/null 2>&1; then
+      ok "Graf kodu: graphify-out/"
+    else
+      warn "graphify update nie powiódł się — uruchom ręcznie: PYTHONHASHSEED=0 graphify update ."
+    fi
+  fi
+  # Silent when everything is in place; says what it installed or what is missing.
+  CLAUDE_PROJECT_DIR="$REPO_DIR" node "$REPO_DIR/.claude/hooks/graphify-ensure.cjs" --plain
+}
+[ "$MODE" = restore ] || setup_graphify
+
+# -----------------------------------------------------------------------------
+# 7. Raport nowszych wersji Node / Pythona
 # -----------------------------------------------------------------------------
 report_toolchain_updates() {
   # shellcheck source=scripts/runtime_versions.sh

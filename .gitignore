@@ -19,3 +19,16 @@ node_modules
 
 # Kopie plików zależności przed aktualizacją (scripts/setup_dev.sh --update*, --restore)
 /.deps-backup/
+
+# Graf kodu graphify (GRAPHIFY.md → „Graf w gicie”). W gicie tylko graf i nazwy
+# społeczności, żeby każdy klon miał te same węzły; przebudowuje je i dodaje do commita
+# hook scripts/git-hooks/pre-commit. Cache, raport, HTML i manifest powstają lokalnie.
+/graphify-out/*
+!/graphify-out/graph.json
+!/graphify-out/.graphify_labels.json
+!/graphify-out/.graphify_labels.json.sig
+# Zagnieżdżone graphify-out/ (uruchomienie z podkatalogu)
+*/**/graphify-out/
+
+# Lokalne ustawienia Claude Code
+/.claude/settings.local.json

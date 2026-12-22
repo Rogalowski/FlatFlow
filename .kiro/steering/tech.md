@@ -50,6 +50,7 @@ Django 6.1 (nie LTS; spec mówi 5.x, zmiana uzgodniona z userem — D1 Etapu 1).
 | `bash scripts/setup_dev.sh` | idempotentna synchronizacja środowiska (baza, venv z locka, migrate, seed, pnpm) — wymaga `frontend/package.json`, działa od Etapu 4 |
 | `bash scripts/setup_dev.sh --update` | aktualizacja paczek w zakresach + audyt + bramka (od Etapu 4) |
 | `bash scripts/predeploy_check.sh` | pełna bramka przed deployem (backend + frontend, od Etapu 4) |
+| `graphify query "<question>"`, `explain`, `path`, `affected` | pytania o strukturę kodu (cwd: korzeń repo; po angielsku, słowami z kodu) — przed grepem; `GRAPHIFY.md` |
 
 ## Komendy frontendu (cwd `frontend`)
 

@@ -89,7 +89,21 @@ telefon) do przeglądu wyglądu: `.venv\Scripts\python.exe -m pytest -m screens 
 
 `bash scripts/predeploy_check.sh` (Git Bash) to ta sama bramka przed deployem, dodatkowo sprawdza,
 czy `backend/.venv` i `frontend/node_modules` odpowiadają lockom. `bash scripts/setup_dev.sh`
-synchronizuje środowisko (baza, venv z locka, Chromium dla E2E, migracje, seed, pnpm).
+synchronizuje środowisko (baza, venv z locka, Chromium dla E2E, migracje, seed, pnpm, graphify).
+
+## Graf kodu (graphify)
+
+Graf wiedzy o kodzie jest w repo (`graphify-out/`), a hook pre-commit aktualizuje go przy każdym
+commicie z kodem (kilkadziesiąt sekund; pominięcie: `GRAPHIFY_SKIP_HOOK=1 git commit …`). Raz na klon
+(Git Bash):
+
+```bash
+uv tool install graphifyy==0.9.50
+node .claude/hooks/graphify-ensure.cjs --plain
+```
+
+Użycie: `graphify query "how are utility costs allocated between tenants"` (po angielsku, słowami z
+kodu), `graphify explain "require_owner"`. Pełna instrukcja: [`GRAPHIFY.md`](GRAPHIFY.md).
 
 ## Serwer (mikr.us)
 
