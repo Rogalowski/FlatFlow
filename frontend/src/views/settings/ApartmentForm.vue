@@ -14,6 +14,8 @@ import { useSessionStore } from '@/stores/session'
 
 const THEMES = ['MODERN_TOWER', 'FOREST_HOUSE', 'LOFT'] as const
 const MODES = ['BY_MONTH_DAYS', 'ANNUAL_DAILY_RATE'] as const
+/** What residents see of the others' bills (R1 of stage 8). */
+const SEES = ['NONE', 'SHARES', 'SHARES_AND_RENTS'] as const
 
 const props = defineProps<{ apartment: Apartment }>()
 const { t } = useI18n()
@@ -34,6 +36,7 @@ const form = reactive({
   bank_recipient_name: '',
   blik_phone: '',
   transfer_title_template: '',
+  residents_see: 'NONE' as (typeof SEES)[number],
 })
 
 watch(
@@ -50,6 +53,7 @@ watch(
       bank_recipient_name: a.bank_recipient_name,
       blik_phone: a.blik_phone,
       transfer_title_template: a.transfer_title_template,
+      residents_see: a.residents_see,
     }),
   { immediate: true },
 )
@@ -189,6 +193,22 @@ async function removeCover() {
         <UiSelect v-model="form.rent_proration_mode" :options="modes" />
       </label>
     </section>
+
+    <fieldset class="card flex flex-col gap-3 p-5">
+      <legend class="sr-only">
+        {{ t('settings.privacy') }}
+      </legend>
+      <h2 class="font-semibold" aria-hidden="true">
+        {{ t('settings.privacy') }}
+      </h2>
+      <label v-for="option in SEES" :key="option" class="flex items-start gap-2 text-sm">
+        <input v-model="form.residents_see" type="radio" name="residents_see" :value="option" class="check mt-0.5">
+        <span>
+          <span class="block font-medium">{{ t(`settings.residentsSee.${option}`) }}</span>
+          <span class="block text-muted">{{ t(`settings.residentsSeeHint.${option}`) }}</span>
+        </span>
+      </label>
+    </fieldset>
 
     <div class="text-right">
       <UiButton type="submit" :loading="busy">

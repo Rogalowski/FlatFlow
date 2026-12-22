@@ -1,3 +1,4 @@
 {% autoescape off %}Corrected bill {{ label }}: {{ amount|floatformat:2 }} PLN
 Apartment {{ apartment_name }}: the bill has been corrected. {{ amount|floatformat:2 }} PLN to pay ({{ remaining|floatformat:2 }} PLN left), due {{ due_date|date:"d.m.Y" }}.
-Transfer title: {{ transfer_title }}{% endautoescape %}
+Transfer title: {{ transfer_title }}{% if report_url %}
+Month report (PDF): {{ report_url }}{% endif %}{% endautoescape %}

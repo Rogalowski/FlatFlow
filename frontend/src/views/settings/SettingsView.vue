@@ -1,14 +1,17 @@
 <script setup lang="ts">
-/** Owner: the apartment's settings — data and cover, rooms, residents. */
+/** Owner: the apartment's settings — data and cover, rooms, residents, handing it over. */
+import UiAlert from '@/components/ui/UiAlert.vue'
 import UiSegmented from '@/components/ui/UiSegmented.vue'
 import UiSkeleton from '@/components/ui/UiSkeleton.vue'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
+import PageHeader from '@/components/PageHeader.vue'
 import { useApartmentStore } from '@/stores/apartment'
 import ApartmentForm from '@/views/settings/ApartmentForm.vue'
 import RoomsPanel from '@/views/settings/RoomsPanel.vue'
 import TenanciesPanel from '@/views/settings/TenanciesPanel.vue'
+import TransferPanel from '@/views/settings/TransferPanel.vue'
 
 const { t } = useI18n()
 const apartment = useApartmentStore()
@@ -22,14 +25,18 @@ const tabs = computed(() => [
 
 <template>
   <section class="flex flex-col gap-4">
-    <div class="flex flex-wrap items-center gap-3">
-      <h1 class="mr-auto text-lg font-semibold text-forest">
-        {{ t('nav.settings') }}
-      </h1>
+    <PageHeader :title="t('nav.settings')" :description="t('pages.settings')">
       <UiSegmented v-model="tab" :options="tabs" :label="t('nav.settings')" />
-    </div>
+    </PageHeader>
     <template v-if="tab === 'apartment'">
-      <ApartmentForm v-if="apartment.current" :apartment="apartment.current" />
+      <template v-if="apartment.current">
+        <!-- After a transfer the payment details are empty: they were the old owner's (K5) -->
+        <UiAlert v-if="!apartment.current.bank_account_iban" severity="warn">
+          {{ t('settings.paymentDetailsMissing') }}
+        </UiAlert>
+        <ApartmentForm :apartment="apartment.current" />
+        <TransferPanel :apartment-name="apartment.current.name" />
+      </template>
       <UiSkeleton v-else height="20rem" />
     </template>
     <RoomsPanel v-else-if="tab === 'rooms'" />

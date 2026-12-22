@@ -20,7 +20,7 @@ const SPLITS = ['EQUAL', 'BY_ROOM_WEIGHT', 'PER_PERSON'] as const
 type Kind = (typeof KINDS)[number]
 type Split = (typeof SPLITS)[number]
 
-const props = defineProps<{ utilityId: number; tariff?: Tariff | null }>()
+const props = defineProps<{ utilityId: number; tariff?: Tariff | null; from?: Tariff | null }>()
 const emit = defineEmits<{ saved: [] }>()
 const visible = defineModel<boolean>('visible', { required: true })
 
@@ -47,17 +47,25 @@ const form = reactive({
   components: [] as Row[],
 })
 
+/** The 1st of the month after the later of today and the source's start (G6 of stage 6). */
+function nextMonthStart(source: Tariff): string {
+  const base = source.valid_from > today() ? source.valid_from : today()
+  const [year, month] = base.split('-').map(Number) as [number, number]
+  return month === 12 ? `${year + 1}-01-01` : `${year}-${String(month + 1).padStart(2, '0')}-01`
+}
+
 watch(visible, (open) => {
   if (!open) return
-  const v = props.tariff
+  // Editing a version, or a new one: empty, or with everything of `from` ("new version from")
+  const v = props.tariff ?? props.from
   Object.assign(form, {
     name: v?.name ?? '',
-    valid_from: v?.valid_from ?? today(),
-    valid_to: v?.valid_to ?? '',
+    valid_from: props.tariff?.valid_from ?? (props.from ? nextMonthStart(props.from) : today()),
+    valid_to: props.tariff?.valid_to ?? '',
     vat_percent: v ? shift(v.vat_rate, 2) : '23',
     conversion_factor: v?.conversion_factor ?? '1',
     split_method: (v?.split_method as Split) ?? 'EQUAL',
-    is_template: v?.is_template ?? false,
+    is_template: props.tariff?.is_template ?? false,
     components: (v?.components ?? []).map((c) => ({
       name: c.name,
       component_type: c.component_type as Kind,
@@ -111,8 +119,11 @@ async function save() {
 </script>
 
 <template>
-  <UiDialog v-model:visible="visible" :header="tariff ? t('tariffs.editTariff') : t('tariffs.addTariff')" width="lg">
+  <UiDialog v-model:visible="visible" :header="tariff ? t('tariffs.editTariff') : from ? t('tariffs.newVersion') : t('tariffs.addTariff')" width="lg">
     <form class="flex flex-col gap-4" @submit.prevent="save">
+      <p v-if="from && !tariff" class="text-sm text-muted">
+        {{ t('tariffs.newVersionHint', { name: from.name }) }}
+      </p>
       <div class="grid gap-4 sm:grid-cols-3">
         <label class="flex flex-col gap-1.5 text-sm font-medium sm:col-span-3">
           {{ t('tariffs.name') }}

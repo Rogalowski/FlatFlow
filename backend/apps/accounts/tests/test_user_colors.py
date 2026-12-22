@@ -170,6 +170,8 @@ def test_adding_tenancy_resolves_duplicate_user_color(
             room_id=rooms[1].pk,
             email=collision_user.email,
             display_name="Nowy",
+            last_name="Nowak",
+            phone="+48600100200",
             start_date=date(2026, 5, 1),
             send_invite=False,
         ),

@@ -20,6 +20,13 @@ class Apartment(models.Model):
         FOREST_HOUSE = "FOREST_HOUSE"
         LOFT = "LOFT"
 
+    class ResidentsSee(models.TextChoices):
+        """What a resident sees of the others' bills (R1 of stage 8)."""
+
+        NONE = "NONE"  # only his own share
+        SHARES = "SHARES"  # the others' utilities (days, weights, breakdown)
+        SHARES_AND_RENTS = "SHARES_AND_RENTS"  # also their rent, totals and payment state
+
     owner = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="owned_apartments"
     )
@@ -41,10 +48,17 @@ class Apartment(models.Model):
     bank_recipient_name = models.CharField(max_length=140, blank=True)
     blik_phone = models.CharField(max_length=16, blank=True)
     transfer_title_template = models.CharField(max_length=140, blank=True)
+    residents_see = models.CharField(
+        max_length=16, choices=ResidentsSee.choices, default=ResidentsSee.NONE
+    )
     created_at = models.DateTimeField(auto_now_add=True)
 
     def __str__(self) -> str:
         return self.name
+
+    @property
+    def residents_see_rents(self) -> bool:
+        return self.residents_see == self.ResidentsSee.SHARES_AND_RENTS
 
 
 class Room(models.Model):
@@ -107,3 +121,38 @@ class Tenancy(models.Model):
         if self.status == self.Status.ARCHIVED:
             return self.Status.ARCHIVED
         return self.Status.SCHEDULED if self.start_date > today else self.Status.ACTIVE
+
+
+class OwnershipTransfer(models.Model):
+    """The owner offers the apartment to another account; it moves only when that person
+    accepts (K5 of stage 7). One waiting offer per apartment."""
+
+    class Status(models.TextChoices):
+        PENDING = "PENDING"
+        ACCEPTED = "ACCEPTED"
+        REJECTED = "REJECTED"
+        CANCELLED = "CANCELLED"
+
+    apartment = models.ForeignKey(Apartment, on_delete=models.CASCADE, related_name="transfers")
+    from_user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+"
+    )
+    to_user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="ownership_offers"
+    )
+    status = models.CharField(max_length=9, choices=Status.choices, default=Status.PENDING)
+    created_at = models.DateTimeField(auto_now_add=True)
+    responded_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["apartment"],
+                condition=models.Q(status="PENDING"),
+                name="one_pending_transfer_per_apartment",
+            )
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.apartment_id}: {self.from_user_id} -> {self.to_user_id} {self.status}"

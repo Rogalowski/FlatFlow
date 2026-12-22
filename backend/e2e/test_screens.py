@@ -25,6 +25,11 @@ SIZES: dict[str, ViewportSize] = {
 
 def shoot(page: Page, name: str, *, full: bool = True) -> None:
     page.wait_for_load_state("networkidle")
+    # A full-page shot does not scroll: images below the fold with loading="lazy" load first
+    page.evaluate(
+        "document.querySelectorAll('img[loading=lazy]').forEach(i => i.loading = 'eager')"
+    )
+    page.wait_for_function("[...document.images].every(i => i.complete)")
     page.wait_for_timeout(300)  # charts and transitions settle
     # an open <dialog> lives in the viewport: a full-page shot would shift the page under it
     page.screenshot(path=OUT / f"{name}.png", full_page=full)
@@ -40,10 +45,17 @@ def test_screens(site: str, browser: Browser, size: str) -> None:
     context = browser.new_context(viewport=SIZES[size], locale="pl-PL")
     try:
         page = context.new_page()
+        page.goto(f"{site}/")  # the public pages (stage 9)
+        shoot(page, f"{size}-00-home")
+        page.goto(f"{site}/prywatnosc")
+        shoot(page, f"{size}-00-privacy")
         page.goto(f"{site}/login")
         shoot(page, f"{size}-01-login")
         log_in(page, site, OWNER)
         shoot(page, f"{size}-02-dashboard")
+        page.get_by_role("button", name="Mieszkania").click()  # the switcher, open
+        shoot(page, f"{size}-02-switcher", full=False)
+        page.keyboard.press("Escape")
         for number, (name, path) in enumerate(
             [
                 ("billing", "/billing"),
@@ -53,6 +65,7 @@ def test_screens(site: str, browser: Browser, size: str) -> None:
                 ("expenses", "/expenses"),
                 ("cleaning", "/cleaning"),
                 ("maintenance", "/maintenance"),
+                ("reports", "/reports"),
                 ("settings", "/settings"),
             ],
             start=3,

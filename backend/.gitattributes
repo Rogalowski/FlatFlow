@@ -1,7 +1,0 @@
-# Force LF line endings for shell scripts and git hooks (bash fails on CRLF, e.g.
-# heredocs on Linux, Git for Windows autocrlf).
-*.sh text eol=lf
-deploy.sh text eol=lf
-scripts/git-hooks/* text eol=lf
-# The PDF fonts (apps/core/fonts): never touched by line-ending conversion
-*.ttf binary

@@ -8,8 +8,10 @@ from ninja import Schema
 from pydantic import AfterValidator, Field, StringConstraints
 
 from apps.accounts.models import Language
-from apps.accounts.schemas import DisplayName, Email
-from apps.apartments.models import Apartment, Tenancy
+from apps.accounts.naming import person_name, viewer_language
+from apps.accounts.schemas import DisplayName, Email, LastName
+from apps.accounts.schemas import Phone as PersonPhone
+from apps.apartments.models import Apartment, OwnershipTransfer, Tenancy
 from apps.core.schemas import AreaM2, Money, PatchSchema, Weight
 
 
@@ -61,6 +63,7 @@ class ApartmentIn(Schema):
     bank_recipient_name: RecipientName = ""
     blik_phone: Phone = ""
     transfer_title_template: TitleTemplate = ""
+    residents_see: Apartment.ResidentsSee = Apartment.ResidentsSee.NONE
 
 
 class ApartmentPatch(PatchSchema):
@@ -74,6 +77,7 @@ class ApartmentPatch(PatchSchema):
     bank_recipient_name: RecipientName | None = None
     blik_phone: Phone | None = None
     transfer_title_template: TitleTemplate | None = None
+    residents_see: Apartment.ResidentsSee | None = None
 
 
 class ApartmentOut(Schema):
@@ -90,6 +94,7 @@ class ApartmentOut(Schema):
     bank_recipient_name: str
     blik_phone: str
     transfer_title_template: str
+    residents_see: Apartment.ResidentsSee
     owner_name: str
     is_owner: bool
     created_at: datetime
@@ -99,8 +104,8 @@ class ApartmentOut(Schema):
         return obj.cover_image.url if obj.cover_image else None
 
     @staticmethod
-    def resolve_owner_name(obj: Apartment) -> str:
-        return obj.owner.display_name
+    def resolve_owner_name(obj: Apartment, context: dict[str, Any]) -> str:
+        return person_name(obj.owner, viewer_language(context))
 
     @staticmethod
     def resolve_is_owner(obj: Apartment, context: dict[str, Any]) -> bool:
@@ -141,11 +146,14 @@ class RoomOut(Schema):
 
 
 class TenancyCreateIn(Schema):
-    """New stay; ``monthly_rent`` omitted = the room's base rent, ``null`` = no rent."""
+    """New stay; ``monthly_rent`` omitted = the room's base rent, ``null`` = no rent. Last name
+    and phone are required (K7 of stage 7); an existing account keeps what it has."""
 
     room_id: int
     email: Email
     display_name: DisplayName
+    last_name: LastName
+    phone: PersonPhone
     preferred_language: Language = Language.PL
     start_date: date
     end_date: date | None = None
@@ -154,11 +162,15 @@ class TenancyCreateIn(Schema):
 
 
 class TenancyPatch(PatchSchema):
+    """``last_name`` / ``phone``: the owner fills an empty field of the person (K9)."""
+
     NULLABLE: ClassVar[frozenset[str]] = frozenset({"end_date", "monthly_rent"})
 
     start_date: date | None = None
     end_date: date | None = None
     monthly_rent: Money | None = None
+    last_name: LastName | None = None
+    phone: PersonPhone | None = None
 
 
 class ArchiveIn(Schema):
@@ -172,6 +184,8 @@ class ReplaceIn(Schema):
     end_date: date
     email: Email
     display_name: DisplayName
+    last_name: LastName
+    phone: PersonPhone
     preferred_language: Language = Language.PL
     start_date: date | None = None
     monthly_rent: Money | None = None
@@ -182,8 +196,22 @@ class RevokeIn(Schema):
     revoked: bool = True
 
 
+class RemoveIn(Schema):
+    """Remove a person from the apartment (H8 of stage 10): the stay ends on ``end_date``
+    (default today) and the access is cut off; the history and the bills stay."""
+
+    end_date: date | None = None
+    revoke_access: bool = True
+
+
 def _sees_private(obj: Tenancy, context: dict[str, Any]) -> bool:
     return context["request"].user.pk in (obj.apartment.owner_id, obj.user_id)
+
+
+def _sees_contact(obj: Tenancy, context: dict[str, Any]) -> bool:
+    """E-mail, last name, phone: as ``_sees_private``, but a deleted account is anonymous
+    (H7 of stage 10)."""
+    return obj.user.removed_at is None and _sees_private(obj, context)
 
 
 def _is_owner(obj: Tenancy, context: dict[str, Any]) -> bool:
@@ -191,8 +219,10 @@ def _is_owner(obj: Tenancy, context: dict[str, Any]) -> bool:
 
 
 class TenancyOut(Schema):
-    """A stay. For a co-tenant the private fields are ``null``: e-mail and rent are visible to the
-    owner and to the person themselves, the access flags only to the owner."""
+    """A stay. For a co-tenant the private fields are ``null``: e-mail, last name, phone and rent
+    are visible to the owner and to the person themselves (the rent also when the owner shares
+    rents with the residents, R1 of stage 8), the access flags only to the owner. A deleted
+    account (``account_removed``) has no contact data for anybody."""
 
     id: int
     room_id: int
@@ -201,6 +231,8 @@ class TenancyOut(Schema):
     display_name: str
     color_hex: str
     email: str | None
+    last_name: str | None
+    phone: str | None
     role: str
     start_date: date
     end_date: date | None
@@ -208,14 +240,19 @@ class TenancyOut(Schema):
     status: str
     access_revoked: bool | None
     access_revoked_at: datetime | None
+    account_removed: bool
+
+    @staticmethod
+    def resolve_account_removed(obj: Tenancy) -> bool:
+        return obj.user.removed_at is not None
 
     @staticmethod
     def resolve_room_name(obj: Tenancy) -> str:
         return obj.room.name
 
     @staticmethod
-    def resolve_display_name(obj: Tenancy) -> str:
-        return obj.user.display_name
+    def resolve_display_name(obj: Tenancy, context: dict[str, Any]) -> str:
+        return person_name(obj.user, viewer_language(context))
 
     @staticmethod
     def resolve_color_hex(obj: Tenancy) -> str:
@@ -223,11 +260,21 @@ class TenancyOut(Schema):
 
     @staticmethod
     def resolve_email(obj: Tenancy, context: dict[str, Any]) -> str | None:
-        return obj.user.email if _sees_private(obj, context) else None
+        return obj.user.email if _sees_contact(obj, context) else None
+
+    @staticmethod
+    def resolve_last_name(obj: Tenancy, context: dict[str, Any]) -> str | None:
+        return obj.user.last_name if _sees_contact(obj, context) else None
+
+    @staticmethod
+    def resolve_phone(obj: Tenancy, context: dict[str, Any]) -> str | None:
+        return obj.user.phone if _sees_contact(obj, context) else None
 
     @staticmethod
     def resolve_monthly_rent(obj: Tenancy, context: dict[str, Any]) -> Decimal | None:
-        return obj.monthly_rent if _sees_private(obj, context) else None
+        if _sees_private(obj, context) or obj.apartment.residents_see_rents:
+            return obj.monthly_rent
+        return None
 
     @staticmethod
     def resolve_status(obj: Tenancy) -> str:
@@ -245,3 +292,43 @@ class TenancyOut(Schema):
 class ReplaceOut(Schema):
     archived: TenancyOut
     created: TenancyOut
+
+
+class TransferIn(Schema):
+    """The next owner by e-mail. An address without an account needs the person's name, last
+    name and phone (K5, K7 of stage 7); an existing account keeps its data."""
+
+    email: Email
+    display_name: DisplayName | None = None
+    last_name: LastName | None = None
+    phone: PersonPhone | None = None
+    preferred_language: Language = Language.PL
+
+
+class RespondIn(Schema):
+    accept: bool
+
+
+class TransferOut(Schema):
+    id: int
+    apartment_id: int
+    apartment_name: str
+    from_user_id: int
+    from_name: str
+    to_user_id: int
+    to_name: str
+    status: str
+    created_at: datetime
+    responded_at: datetime | None
+
+    @staticmethod
+    def resolve_apartment_name(obj: OwnershipTransfer) -> str:
+        return obj.apartment.name
+
+    @staticmethod
+    def resolve_from_name(obj: OwnershipTransfer, context: dict[str, Any]) -> str:
+        return person_name(obj.from_user, viewer_language(context))
+
+    @staticmethod
+    def resolve_to_name(obj: OwnershipTransfer, context: dict[str, Any]) -> str:
+        return person_name(obj.to_user, viewer_language(context))

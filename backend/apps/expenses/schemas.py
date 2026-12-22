@@ -1,10 +1,11 @@
 from datetime import date, datetime
 from decimal import Decimal
-from typing import Annotated, ClassVar
+from typing import Annotated, Any, ClassVar
 
 from ninja import Schema
 from pydantic import Field, StringConstraints
 
+from apps.accounts.naming import person_name, viewer_language
 from apps.core.schemas import PatchSchema
 from apps.expenses.models import SharedExpense
 
@@ -49,8 +50,8 @@ class ExpenseOut(Schema):
     created_at: datetime
 
     @staticmethod
-    def resolve_paid_by_name(obj: SharedExpense) -> str:
-        return obj.paid_by.display_name
+    def resolve_paid_by_name(obj: SharedExpense, context: dict[str, Any]) -> str:
+        return person_name(obj.paid_by, viewer_language(context))
 
     @staticmethod
     def resolve_paid_by_color(obj: SharedExpense) -> str:

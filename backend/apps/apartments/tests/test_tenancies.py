@@ -7,8 +7,10 @@ from django.core import mail
 from django.test import Client
 from django.utils import timezone
 
+from apps.accounts.deletion import delete_account
 from apps.accounts.models import MagicLoginToken, User
 from apps.apartments.models import Apartment, Room, Tenancy
+from apps.cleaning.models import CleaningDutyType, CleaningTaskAssignment
 
 JSON = "application/json"
 
@@ -22,6 +24,8 @@ def stay(room: Room, email: str, name: str, **fields: object) -> dict[str, objec
         "room_id": room.pk,
         "email": email,
         "display_name": name,
+        "last_name": "Nowak",
+        "phone": "+48600100200",
         "start_date": "2026-01-01",
     } | fields
 
@@ -277,7 +281,12 @@ def test_tenancies_of_another_apartment_are_not_found(
     assert owner_client.patch(url, {"monthly_rent": "1"}, content_type=JSON).status_code == 404
     for action, body in (("archive", end), ("invite", {}), ("revoke-access", {})):
         assert owner_client.post(f"{url}{action}/", body, content_type=JSON).status_code == 404
-    handover = end | {"email": "x@example.com", "display_name": "X"}
+    handover = end | {
+        "email": "x@example.com",
+        "display_name": "X",
+        "last_name": "Y",
+        "phone": "+48600100200",
+    }
     assert owner_client.post(f"{url}replace/", handover, content_type=JSON).status_code == 404
     # A stranger does not learn that the apartment exists
     stranger = api(make_user("obcy@example.com"))
@@ -315,3 +324,163 @@ def test_a_failed_invitation_mail_does_not_fail_the_new_tenancy(
     response = owner_client.post(tenancies_url(apartment), payload, content_type=JSON)
     assert response.status_code == 201
     assert Tenancy.objects.filter(user__email="kamil@example.com").exists()
+
+
+def test_last_name_and_phone_of_a_new_resident(
+    apartment: Apartment,
+    rooms: list[Room],
+    owner: User,
+    owner_client: Client,
+    make_user: Callable[..., User],
+    make_tenancy: Callable[..., Tenancy],
+    api: Callable[[User], Client],
+) -> None:
+    """K7 / K9 of stage 7: required for an invitation, private, never overwritten."""
+    url = tenancies_url(apartment)
+    for missing in ("last_name", "phone"):
+        body = stay(rooms[1], "kamil@example.com", "Kamil")
+        del body[missing]
+        assert owner_client.post(url, body, content_type=JSON).status_code == 422
+    bad = stay(rooms[1], "kamil@example.com", "Kamil", phone="600 100 200")
+    assert owner_client.post(url, bad, content_type=JSON).status_code == 422
+
+    made = owner_client.post(
+        url, stay(rooms[1], "kamil@example.com", "Kamil", send_invite=False), content_type=JSON
+    ).json()
+    assert (made["last_name"], made["phone"]) == ("Nowak", "+48600100200")
+
+    # An existing account keeps its data; only an empty field is filled in
+    ola = make_user("ola@example.com", "Ola", last_name="Lis")
+    body = stay(rooms[2], "ola@example.com", "X", last_name="Inna", send_invite=False)
+    owner_client.post(url, body, content_type=JSON)
+    ola.refresh_from_db()
+    assert (ola.display_name, ola.last_name, ola.phone) == ("Ola", "Lis", "+48600100200")
+
+    # A co-tenant sees neither, the person and the owner do
+    listed = {t["display_name"]: t for t in api(ola).get(url).json()}
+    assert (listed["Kamil"]["last_name"], listed["Kamil"]["phone"]) == (None, None)
+    assert listed["Ola"]["last_name"] == "Lis"
+
+
+def test_the_owner_fills_only_empty_fields_of_a_resident(
+    apartment: Apartment,
+    rooms: list[Room],
+    owner_client: Client,
+    make_user: Callable[..., User],
+    make_tenancy: Callable[..., Tenancy],
+) -> None:
+    old = make_user("old@example.com", "Old", phone="+48500000000")
+    stay_of_old = make_tenancy(old, rooms[1])
+    url = f"{tenancies_url(apartment)}{stay_of_old.pk}/"
+    filled = owner_client.patch(url, {"last_name": "Stary"}, content_type=JSON)
+    assert filled.json()["last_name"] == "Stary"
+    again = owner_client.patch(url, {"phone": "+48600000000"}, content_type=JSON)
+    assert (again.status_code, again.json()["code"]) == (409, "profile_field_set")
+    old.refresh_from_db()
+    assert (old.last_name, old.phone) == ("Stary", "+48500000000")
+
+
+def test_a_deleted_account_cannot_be_filled_again(
+    apartment: Apartment,
+    rooms: list[Room],
+    owner_client: Client,
+    make_user: Callable[..., User],
+    make_tenancy: Callable[..., Tenancy],
+) -> None:
+    """K6 of stage 7: the anonymization stays; the owner cannot put the data back."""
+    gone = make_user("removed-1@removed.invalid", "Ola", removed_at=timezone.now())
+    stay_of_gone = make_tenancy(gone, rooms[1], end=date(2026, 6, 30), status="ARCHIVED")
+    url = f"{tenancies_url(apartment)}{stay_of_gone.pk}/"
+    refused = owner_client.patch(url, {"last_name": "Lis"}, content_type=JSON)
+    assert (refused.status_code, refused.json()["code"]) == (409, "account_removed")
+    gone.refresh_from_db()
+    assert gone.last_name == ""
+
+
+def test_the_owner_removes_a_person_and_keeps_the_history(
+    apartment: Apartment,
+    rooms: list[Room],
+    owner: User,
+    make_user: Callable[..., User],
+    make_tenancy: Callable[..., Tenancy],
+    api: Callable[[User], Client],
+) -> None:
+    """H7, H8 of stage 10: one action ends the stay and cuts the access off; the person leaves
+    the cleaning duties after the end; the owner keeps the history with the contact data, and
+    a deleted account in it is anonymous."""
+    kamil = make_user("kamil@example.com", "Kamil", last_name="Lis", phone="+48600100200")
+    ola = make_user("ola@example.com", "Ola")
+    own = make_tenancy(owner, rooms[0])
+    kamil_stay = make_tenancy(kamil, rooms[1])
+    make_tenancy(ola, rooms[2])
+    jacek, base = api(owner), f"/api/apartments/{apartment.pk}"
+    kitchen = CleaningDutyType.objects.create(apartment=apartment, name="Kuchnia")
+
+    def duty(monday: str, people: list[User]) -> int:
+        slot = jacek.post(f"{base}/cleaning-slots/", {"week_start": monday}, JSON).json()
+        created = jacek.post(
+            f"{base}/cleaning-slots/{slot['id']}/assignments/",
+            {"duty_type_id": kitchen.pk, "user_ids": [p.pk for p in people]},
+            JSON,
+        )
+        return int(created.json()["id"])
+
+    before, alone, shared = (
+        duty("2026-06-22", [kamil]),
+        duty("2026-07-06", [kamil]),
+        duty("2026-07-13", [kamil, ola]),
+    )
+    remove = f"{tenancies_url(apartment)}{kamil_stay.pk}/remove/"
+    assert api(ola).post(remove, {}, JSON).status_code == 403
+    kamil_client = api(kamil)
+    removed = jacek.post(remove, {"end_date": "2026-06-30"}, JSON).json()
+    assert (removed["status"], removed["end_date"], removed["access_revoked"]) == (
+        "ARCHIVED",
+        "2026-06-30",
+        True,
+    )
+    assert kamil_client.get(tenancies_url(apartment)).status_code == 401  # sessions ended
+    people = {
+        pk: set(CleaningTaskAssignment.objects.get(pk=pk).assigned_users.all())
+        for pk in (before, shared)
+    }
+    assert people == {before: {kamil}, shared: {ola}}
+    assert not CleaningTaskAssignment.objects.filter(pk=alone).exists()
+    assert jacek.post(remove, {}, JSON).json()["access_revoked"] is True  # again: nothing new
+
+    # The owner's own stay only ends (nobody cuts the owner off)
+    mine = jacek.post(f"{tenancies_url(apartment)}{own.pk}/remove/", {}, JSON).json()
+    assert (mine["status"], mine["access_revoked"]) == ("ARCHIVED", False)
+
+    history = {x["user_id"]: x for x in jacek.get(tenancies_url(apartment)).json()}
+    assert (history[kamil.pk]["last_name"], history[kamil.pk]["phone"]) == ("Lis", "+48600100200")
+    assert history[kamil.pk]["account_removed"] is False
+    delete_account(kamil, timezone.localdate())
+    gone = {x["user_id"]: x for x in jacek.get(tenancies_url(apartment)).json()}[kamil.pk]
+    assert (gone["display_name"], gone["account_removed"]) == ("Kamil (usunięty użytkownik)", True)
+    assert (gone["email"], gone["last_name"], gone["phone"]) == (None, None, None)
+    assert gone["end_date"] == "2026-06-30"
+
+
+def test_removal_needs_a_started_stay_and_cuts_off_from_today_at_most(
+    apartment: Apartment,
+    rooms: list[Room],
+    owner: User,
+    make_user: Callable[..., User],
+    make_tenancy: Callable[..., Tenancy],
+    api: Callable[[User], Client],
+) -> None:
+    """Stage 10 review: a stay not started would count one day; a cut-off with a later end
+    would lock out somebody who still lives here."""
+    future = make_tenancy(make_user("nowy@example.com", "Nowy"), rooms[1], start=date(2027, 3, 1))
+    living = make_tenancy(make_user("ola@example.com", "Ola"), rooms[2])
+    jacek = api(owner)
+    early = jacek.post(f"{tenancies_url(apartment)}{future.pk}/remove/", {}, JSON)
+    assert (early.status_code, early.json()["code"]) == (409, "tenancy_not_started")
+    later = (timezone.localdate() + timedelta(days=10)).isoformat()
+    remove = f"{tenancies_url(apartment)}{living.pk}/remove/"
+    refused = jacek.post(remove, {"end_date": later}, JSON)
+    assert (refused.status_code, refused.json()["code"]) == (400, "removal_in_future")
+    # Without the cut-off a later end is a planned move-out
+    planned = jacek.post(remove, {"end_date": later, "revoke_access": False}, JSON).json()
+    assert (planned["status"], planned["access_revoked"]) == ("ARCHIVED", False)

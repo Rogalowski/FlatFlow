@@ -65,9 +65,13 @@ def apartment_user_colors(
     """Map ``color_hex -> display_name`` for users tied to the apartment (owner + all stays)."""
     from apps.accounts.models import User
 
-    qs = User.objects.filter(
-        Q(owned_apartments__pk=apartment_id) | Q(tenancies__apartment_id=apartment_id)
-    ).exclude(color_hex="")
+    qs = (
+        User.objects.filter(
+            Q(owned_apartments__pk=apartment_id) | Q(tenancies__apartment_id=apartment_id)
+        )
+        .exclude(color_hex="")
+        .filter(removed_at__isnull=True)
+    )
     if exclude_user_id is not None:
         qs = qs.exclude(pk=exclude_user_id)
     co_users = qs.distinct().order_by("id").values_list("color_hex", "display_name")
@@ -95,6 +99,7 @@ def taken_colors_for(user: User) -> dict[str, str]:
         )
         .exclude(pk=user.pk)
         .exclude(color_hex="")
+        .filter(removed_at__isnull=True)  # a deleted account no longer holds its color
         .distinct()
         .order_by("id")
         .values_list("color_hex", "display_name")

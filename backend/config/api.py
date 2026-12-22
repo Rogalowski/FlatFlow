@@ -17,11 +17,15 @@ from ninja.security import django_auth
 
 from apps.accounts.api import router as auth_router
 from apps.apartments.api import router as apartments_router
+from apps.apartments.api import transfers_router
+from apps.audit.api import router as audit_router
 from apps.cleaning.api import router as cleaning_router
 from apps.core.errors import error_code
 from apps.expenses.api import router as expenses_router
 from apps.maintenance.api import router as maintenance_router
 from apps.notifications.api import router as notifications_router
+from apps.reports.api import router as reports_router
+from apps.usage.api import router as usage_router
 from apps.utilities.api import router as utilities_router
 
 
@@ -50,13 +54,19 @@ api = NinjaAPI(
     openapi_url="/openapi.json" if settings.DEBUG else None,
 )
 api.add_router("/auth", auth_router)
+# Before "apartments": its /apartments/{apartment_id}/ (str converter) would also take
+# /apartments/overview/ (stage 8)
+api.add_router("/", reports_router)
 api.add_router("/apartments", apartments_router)
+api.add_router("/ownership-transfers", transfers_router)
 # Full paths: /apartments/{id}/utilities/..., /tenancies/{id}/exclusions/, /shares/, /payments/
 api.add_router("/", utilities_router)
 api.add_router("/", expenses_router)
 api.add_router("/", cleaning_router)
 api.add_router("/", maintenance_router)
+api.add_router("/", audit_router)
 api.add_router("/notifications", notifications_router)
+api.add_router("/usage", usage_router)
 
 
 @api.exception_handler(HttpError)

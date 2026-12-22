@@ -45,6 +45,10 @@ class User(AbstractBaseUser, PermissionsMixin):
 
     email = models.EmailField(unique=True)
     display_name = models.CharField(max_length=100)
+    # Private (the owner and the person themselves): required in new forms, blank for older
+    # accounts (K7, K9 of stage 7)
+    last_name = models.CharField(max_length=100, blank=True)
+    phone = models.CharField(max_length=16, blank=True)
     preferred_language = models.CharField(
         max_length=2, choices=Language.choices, default=Language.PL
     )
@@ -53,6 +57,8 @@ class User(AbstractBaseUser, PermissionsMixin):
     is_active = models.BooleanField(default=True)
     is_staff = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
+    # Set when the person deleted the account (K6 of stage 7): only the first name stays
+    removed_at = models.DateTimeField(null=True, blank=True)
 
     objects = UserManager()
 
@@ -75,6 +81,7 @@ class MagicLoginToken(models.Model):
     class Purpose(models.TextChoices):
         LOGIN = "LOGIN"
         INVITE = "INVITE"
+        DELETE = "DELETE"  # confirms deleting the account (K6 of stage 7), never logs in
 
     token_hash = models.CharField(max_length=64, unique=True)
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="magic_tokens")

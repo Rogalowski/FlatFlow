@@ -13,11 +13,17 @@ import { useSessionStore } from '@/stores/session'
 import type { Assignment } from '@/views/cleaning/cleaning'
 
 const props = defineProps<{ assignment: Assignment | null }>()
-const emit = defineEmits<{ close: []; status: [status: 'DONE' | 'PENDING']; swap: []; edit: []; remove: [] }>()
+const emit = defineEmits<{ close: []; status: [status: 'DONE' | 'PENDING']; swap: []; ask: []; unbook: []; edit: []; remove: [] }>()
 
 const { t } = useI18n()
 const session = useSessionStore()
 const mine = computed(() => props.assignment?.users.some((u) => u.id === session.me?.id) ?? false)
+/** My own booking, still open and only mine: I may call it off (H6 of stage 10). */
+const myBooking = computed(() => {
+  const a = props.assignment
+  return !!a && a.booked_by_id === session.me?.id && a.status === 'PENDING' && a.users.length === 1 && mine.value
+})
+const booker = computed(() => props.assignment?.users.find((u) => u.id === props.assignment?.booked_by_id)?.display_name)
 const when = computed(() => {
   const a = props.assignment
   if (!a) return ''
@@ -58,6 +64,9 @@ const when = computed(() => {
           <dd>{{ assignment.note }}</dd>
         </template>
       </dl>
+      <p v-if="booker" class="-mt-2 text-xs text-muted">
+        {{ t('cleaning.bookedBy', { name: booker }) }}
+      </p>
       <div class="flex flex-wrap gap-2">
         <template v-if="mine || session.isOwner">
           <UiButton v-if="assignment.status !== 'DONE'" @click="emit('status', 'DONE')">
@@ -70,7 +79,13 @@ const when = computed(() => {
         <UiButton v-if="mine && assignment.status === 'PENDING'" variant="outline" @click="emit('swap')">
           {{ t('cleaning.proposeSwap') }}
         </UiButton>
+        <UiButton v-if="myBooking" variant="ghost" @click="emit('unbook')">
+          {{ t('cleaning.unbook') }}
+        </UiButton>
         <template v-if="session.isOwner">
+          <UiButton v-if="assignment.status === 'PENDING'" variant="outline" @click="emit('ask')">
+            {{ t('cleaning.ownerRequest') }}
+          </UiButton>
           <UiButton variant="ghost" @click="emit('edit')">
             {{ t('common.edit') }}
           </UiButton>

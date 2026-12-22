@@ -3,3 +3,5 @@
 *.sh text eol=lf
 deploy.sh text eol=lf
 scripts/git-hooks/* text eol=lf
+# The PDF fonts (apps/core/fonts): never touched by line-ending conversion
+*.ttf binary

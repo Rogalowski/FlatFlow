@@ -48,7 +48,9 @@ def summary(request: HttpRequest, apartment_id: int, year: Year | None = None) -
     """Yearly sums of the residents and who buys next."""
     apartment = get_membership(current_user(request), apartment_id).apartment
     today = timezone.localdate()
-    return services.summary(apartment, year or today.year, today)
+    return services.summary(
+        apartment, year or today.year, today, current_user(request).preferred_language
+    )
 
 
 @router.post(BASE + "/equalize-join/", response={201: ExpenseOut})

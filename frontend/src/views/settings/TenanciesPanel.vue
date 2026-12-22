@@ -16,6 +16,7 @@ import { isLocale } from '@/i18n'
 import { useConfirm } from '@/lib/confirm'
 import { errorMessage, useFeedback } from '@/lib/feedback'
 import { day, money, today } from '@/lib/format'
+import { addDays } from '@/lib/dates'
 import { useLoad } from '@/lib/useLoad'
 import { useSessionStore } from '@/stores/session'
 import ExclusionsDialog from '@/views/settings/ExclusionsDialog.vue'
@@ -42,12 +43,29 @@ watch([() => session.apartmentId, () => session.profileVersion], data.reload, { 
 
 const groups = computed(() => {
   const all = data.data.value?.tenancies ?? []
+  const ended = all.filter((x) => x.status === 'ARCHIVED').sort((a, b) => (b.end_date ?? '').localeCompare(a.end_date ?? ''))
   return [
     { label: t('settings.current'), list: all.filter((x) => x.status === 'ACTIVE') },
     { label: t('settings.scheduled'), list: all.filter((x) => x.status === 'SCHEDULED') },
-    { label: t('settings.archived'), list: all.filter((x) => x.status === 'ARCHIVED') },
+    { label: t('settings.history'), list: ended },
   ]
 })
+
+/** How long the stay lasted (or lasts so far), counting its last day: whole months, or days
+ *  under a month. */
+function length(x: Tenancy): string {
+  const end = addDays(x.end_date ?? today(), 1)
+  if (x.status === 'SCHEDULED' || end <= x.start_date) return ''
+  const [y1, m1, d1] = x.start_date.split('-').map(Number) as [number, number, number]
+  const [y2, m2, d2] = end.split('-').map(Number) as [number, number, number]
+  const months = (y2 - y1) * 12 + (m2 - m1) - (d2 < d1 ? 1 : 0)
+  if (months >= 1) return t('settings.months', months)
+  return t('settings.days', Math.round((Date.parse(end) - Date.parse(x.start_date)) / 86_400_000))
+}
+
+function fullName(x: Tenancy): string {
+  return x.last_name ? `${x.display_name} ${x.last_name}` : x.display_name
+}
 
 const dialog = ref(false)
 const mode = ref<Mode>('create')
@@ -90,6 +108,8 @@ function actionsFor(x: Tenancy): MenuItem[] {
       { label: t('settings.tenancyMode.replace'), command: () => open('replace', x) },
       { label: t('settings.tenancyMode.archive'), command: () => open('archive', x) },
     )
+    // A stay that has not started changes its dates instead (H8 of stage 10)
+    if (x.status === 'ACTIVE') items.push({ label: t('settings.tenancyMode.remove'), command: () => open('remove', x) })
   } else if (tenant) {
     items.push({
       label: x.access_revoked ? t('settings.restoreAccess') : t('settings.revokeAccess'),
@@ -158,13 +178,18 @@ function revoke(x: Tenancy) {
         <li v-for="x in list" :key="x.id" class="flex flex-wrap items-center gap-x-4 gap-y-1 py-2.5 text-sm">
           <div class="min-w-48 flex-1">
             <p class="flex flex-wrap items-center gap-1.5 font-medium">
-              <PersonBadge :name="x.display_name" :color="x.color_hex" />
+              <PersonBadge :name="fullName(x)" :color="x.color_hex" />
               <span v-if="x.role === 'OWNER_RESIDENT'" class="text-xs text-muted">{{ t('shell.owner') }}</span>
+              <span v-if="x.account_removed" class="rounded-full bg-canvas px-2 py-0.5 text-xs text-muted">{{ t('settings.accountRemoved') }}</span>
             </p>
             <p class="text-xs text-muted">
-              {{ x.room_name }} · {{ day(x.start_date) }} – {{ x.end_date ? day(x.end_date) : '…' }}<template v-if="x.email">
-                · {{ x.email }}
+              {{ x.room_name }} · {{ day(x.start_date) }} – {{ x.end_date ? day(x.end_date) : '…' }}<template v-if="length(x)">
+                · {{ length(x) }}
               </template>
+            </p>
+            <p v-if="x.phone || x.email" class="flex flex-wrap gap-x-3 text-xs">
+              <a v-if="x.phone" :href="`tel:${x.phone}`" class="text-sage hover:underline">{{ x.phone }}</a>
+              <a v-if="x.email" :href="`mailto:${x.email}`" class="text-sage hover:underline">{{ x.email }}</a>
             </p>
           </div>
           <span v-if="x.monthly_rent" class="num">{{ t('settings.rentValue', { amount: money(x.monthly_rent, lang) }) }}</span>

@@ -22,6 +22,8 @@ from apps.apartments.models import Apartment
 from apps.core.errors import ApiError
 
 logger = logging.getLogger(__name__)
+# Tokens that open a session; ``DELETE`` only confirms deleting the account (K6 of stage 7)
+LOGIN_PURPOSES = (MagicLoginToken.Purpose.LOGIN, MagicLoginToken.Purpose.INVITE)
 
 
 def sha256(value: str) -> str:
@@ -37,7 +39,8 @@ def current_user(request: HttpRequest) -> User:
 
 
 def require_csrf(request: HttpRequest) -> None:
-    """Django's CSRF check for endpoints without session auth (Ninja checks it only with it)."""
+    """Django's CSRF check for endpoints without session auth (Ninja checks it only with it).
+    Django logs a refusal itself (logger ``django.security.csrf``)."""
     if check_csrf(request) is not None:
         raise ApiError(403, "csrf_failed", "CSRF check failed")
 
@@ -56,30 +59,55 @@ def client_ip(request: HttpRequest) -> str:
 
 
 def check_rate_limit(email: str, ip: str) -> None:
-    """Record a link request, or raise 429 when the e-mail or the IP is over its limit."""
+    """Record a link request, or raise 429 when the e-mail or the IP is over its limit.
+    ``email`` may also be a key of another limited action (``telegram:<id>``, ``transfer:<id>``)."""
     since = timezone.now() - timedelta(minutes=settings.MAGIC_LINK_RATE_WINDOW_MINUTES)
     LinkRequest.objects.filter(created_at__lt=since).delete()
     email_hash = sha256(email)
     per_email = LinkRequest.objects.filter(email_hash=email_hash).count()
     per_ip = LinkRequest.objects.filter(ip=ip).count()
     if per_email >= settings.MAGIC_LINK_RATE_PER_EMAIL or per_ip >= settings.MAGIC_LINK_RATE_PER_IP:
+        # Security events in the log (stage 9): never the address itself, its hash only
+        action = email.split(":", 1)[0] if ":" in email else "link"
+        logger.warning("Security: rate limit (%s) hit by %s from %s", action, email_hash[:12], ip)
         raise ApiError(429, "rate_limited", "Too many link requests, try again later")
     LinkRequest.objects.create(email_hash=email_hash, ip=ip)
 
 
-def get_or_create_user(email: str, display_name: str, language: str) -> User:
-    """Existing account by e-mail (its name and language stay), or a new one."""
-    return User.objects.filter(email=email).first() or User.objects.create_user(
-        email, display_name=display_name, preferred_language=language
-    )
+def get_or_create_user(
+    email: str, display_name: str, language: str, last_name: str = "", phone: str = ""
+) -> User:
+    """Existing account by e-mail (its name and language stay; only an empty last name or
+    phone is filled in, K7 of stage 7), or a new one."""
+    user = User.objects.filter(email=email).first()
+    if user is None:
+        return User.objects.create_user(
+            email,
+            display_name=display_name,
+            preferred_language=language,
+            last_name=last_name,
+            phone=phone,
+        )
+    filled = [
+        field
+        for field, value in (("last_name", last_name), ("phone", phone))
+        if value and not getattr(user, field)
+    ]
+    for field in filled:
+        setattr(user, field, last_name if field == "last_name" else phone)
+    if filled:
+        user.save(update_fields=filled)
+    return user
 
 
 def send_link(user: User, purpose: str, apartment: Apartment | None = None) -> str:
     """Create a one-time token and mail its link to the user, in the user's language; returns
-    the link."""
+    the link. ``DELETE``: the confirmation of deleting the account (its own page and mail)."""
     raw = secrets.token_urlsafe(32)
-    link = f"{settings.SITE_URL}/auth/magic?token={raw}"
     invite = purpose == MagicLoginToken.Purpose.INVITE
+    delete = purpose == MagicLoginToken.Purpose.DELETE
+    link = f"{settings.SITE_URL}/auth/{'delete' if delete else 'magic'}?token={raw}"
+    template = "invite" if invite else "delete_account" if delete else "login_link"
     ttl = (
         timedelta(hours=settings.MAGIC_LINK_INVITE_TTL_HOURS)
         if invite
@@ -93,7 +121,7 @@ def send_link(user: User, purpose: str, apartment: Apartment | None = None) -> s
         expires_at=timezone.now() + ttl,
     )
     text = render_to_string(
-        f"accounts/email/{'invite' if invite else 'login_link'}.{user.preferred_language}.txt",
+        f"accounts/email/{template}.{user.preferred_language}.txt",
         {
             "app_name": settings.APP_NAME,
             "user": user,
@@ -122,28 +150,45 @@ def request_login_link(email: str, ip: str) -> str | None:
     return link if settings.MAGIC_LINK_IN_RESPONSE else None
 
 
-def signup(email: str, display_name: str, language: str, ip: str) -> None:
-    """Public owner signup (``ALLOW_PUBLIC_SIGNUP``): new account if needed, then a login link."""
+def signup(
+    email: str, display_name: str, language: str, ip: str, last_name: str = "", phone: str = ""
+) -> None:
+    """Public owner signup (``ALLOW_PUBLIC_SIGNUP``): new account if needed, then a login link.
+    An existing account is never changed: the caller does not prove he owns the address."""
     if not settings.ALLOW_PUBLIC_SIGNUP:
         raise ApiError(403, "signup_disabled", "Public signup is disabled")
     check_rate_limit(email, ip)
-    user = get_or_create_user(email, display_name, language)
+    user = User.objects.filter(email=email).first() or get_or_create_user(
+        email, display_name, language, last_name, phone
+    )
     if user.is_active and not is_locked_out(user):
         send_link(user, MagicLoginToken.Purpose.LOGIN)
 
 
-def consume_token(raw: str) -> User:
-    """Use up a valid token and return its user."""
+def consume_token(
+    raw: str, purposes: tuple[str, ...] = LOGIN_PURPOSES, user: User | None = None
+) -> User:
+    """Use up a valid token of one of ``purposes`` and return its user (a deletion link never
+    logs in, a login link never deletes). With ``user`` a token of anybody else is refused
+    without being used up."""
     now = timezone.now()
-    token = MagicLoginToken.objects.select_related("user").filter(token_hash=sha256(raw)).first()
+    tokens = MagicLoginToken.objects.select_related("user").filter(
+        token_hash=sha256(raw), purpose__in=purposes
+    )
+    if user is not None:
+        tokens = tokens.filter(user=user)
+    token = tokens.first()
     if token is None or token.used_at is not None or token.expires_at <= now:
+        logger.warning("Security: unknown, used or expired link token (%s)", "/".join(purposes))
         raise ApiError(400, "invalid_token", "The link is invalid or has expired")
     # Conditional update: of two concurrent requests with the same token only one wins
     if not MagicLoginToken.objects.filter(pk=token.pk, used_at__isnull=True).update(used_at=now):
         raise ApiError(400, "invalid_token", "The link is invalid or has expired")
     if not token.user.is_active:
+        logger.warning("Security: link token of the inactive user %s", token.user_id)
         raise ApiError(400, "invalid_token", "The link is invalid or has expired")
     if is_locked_out(token.user):
+        logger.warning("Security: link token of the cut-off user %s", token.user_id)
         raise ApiError(403, "access_revoked", "Access to the apartment has been revoked")
     return token.user
 

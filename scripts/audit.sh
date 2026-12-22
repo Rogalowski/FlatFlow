@@ -11,7 +11,9 @@
 #     serwer (lista PyPI/OSV nie podaje wagi, więc blokuje każda znana podatność;
 #     wyjątek tylko świadomie: PIP_AUDIT_IGNORE="ID1 ID2"),
 #   - pnpm audit --prod od poziomu high — kod, który trafia do przeglądarek,
-#   - bandit (backend, waga medium+) — błędy bezpieczeństwa we własnym kodzie.
+#   - bandit (backend, waga medium+) — błędy bezpieczeństwa we własnym kodzie,
+#   - gitleaks (hook z .pre-commit-config.yaml, wszystkie pliki) — sekrety w repo;
+#     bez pre-commit krok jest pominięty z komunikatem.
 # Tylko raport: podatności narzędzi frontendu (devDependencies) i paczki
 # z nowszą wersją (aktualizacja: bash scripts/setup_dev.sh --update).
 #
@@ -51,6 +53,23 @@ pnpm audit --audit-level high 2>&1 | tail -n 2 || true
 echo "==> Audyt: własny kod backendu (bandit, waga medium+)"
 cd "${ROOT}/backend" || exit 1
 if ! "${PY}" -m bandit -c pyproject.toml -r . -ll -q; then FAILED+=("bandit"); fi
+
+echo "==> Audyt: sekrety w repozytorium (gitleaks przez pre-commit)"
+cd "${ROOT}" || exit 1
+# The hook from .pre-commit-config.yaml, on every tracked file (not only the next commit)
+PRE_COMMIT=()  # an array: the venv path has spaces (FlatFlow — kopia)
+if "${PY}" -m pre_commit --version >/dev/null 2>&1; then
+  PRE_COMMIT=("${PY}" -m pre_commit)
+elif command -v pre-commit >/dev/null; then
+  PRE_COMMIT=(pre-commit)
+fi
+if [ "${#PRE_COMMIT[@]}" -eq 0 ]; then
+  step "pominięte: brak pre-commit (instalacja: pip install pre-commit, potem pre-commit install)"
+elif [ ! -d "${ROOT}/.git" ]; then
+  step "pominięte: katalog nie jest repozytorium gita"
+elif ! "${PRE_COMMIT[@]}" run gitleaks --all-files; then
+  FAILED+=("gitleaks")
+fi
 
 echo "==> Raport: paczki frontendu z nowszą wersją (bez blokady)"
 cd "${ROOT}/frontend" || exit 1

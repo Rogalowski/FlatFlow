@@ -5,6 +5,7 @@ from typing import Annotated, Any, ClassVar
 from ninja import Schema
 from pydantic import Field, StringConstraints
 
+from apps.accounts.naming import person_name, viewer_language
 from apps.core.schemas import Money, PatchSchema
 from apps.utilities.models import (
     BillingPeriod,
@@ -205,7 +206,9 @@ class CloneIn(Schema):
 
 
 class PeriodIn(Schema):
-    """Dates omitted: the whole month. ``label`` omitted: MM/YYYY or the date range."""
+    """Dates omitted: the whole month. ``label`` omitted: MM/YYYY or the date range.
+    ``with_entries``: an entry for every active utility with a tariff valid at the start (the
+    others are listed in ``missing_utilities``; G7 of stage 6)."""
 
     year: Annotated[int, Field(ge=2000, le=2100)]
     month: Annotated[int, Field(ge=1, le=12)]
@@ -216,6 +219,7 @@ class PeriodIn(Schema):
     include_rent: bool = False
     label: Label = ""
     notes: Annotated[str, _text(2000)] = ""
+    with_entries: bool = False
 
 
 class PeriodPatch(PatchSchema):
@@ -278,7 +282,8 @@ class ReadingOut(Schema):
 class WarningOut(Schema):
     """Soft warning, never a block. ``reading_gap``: ``value_before`` differs from the meter's
     last reading (``meter_id``, ``expected``, ``actual``). ``tariff_not_valid``: the pinned tariff
-    is not valid at the period's start (``tariff_version_id``)."""
+    is not valid at the period's start (``tariff_version_id``). ``reading_missing``: a metered
+    utility without readings, quantity or a manual cost (G7 of stage 6)."""
 
     code: str
     meter_id: int | None = None
@@ -374,8 +379,8 @@ class ShareOut(Schema):
         return obj.tenancy.user_id
 
     @staticmethod
-    def resolve_display_name(obj: UtilityParticipantShare) -> str:
-        return obj.tenancy.user.display_name
+    def resolve_display_name(obj: UtilityParticipantShare, context: dict[str, Any]) -> str:
+        return person_name(obj.tenancy.user, viewer_language(context))
 
     @staticmethod
     def resolve_color_hex(obj: UtilityParticipantShare) -> str:
@@ -388,6 +393,77 @@ class ShareOut(Schema):
     @staticmethod
     def resolve_media_breakdown(obj: UtilityParticipantShare) -> dict[str, Any]:
         return dict(obj.media_breakdown_json)
+
+
+def _rents(obj: UtilityParticipantShare) -> bool:
+    return obj.billing_period.apartment.residents_see_rents
+
+
+class OtherShareOut(Schema):
+    """Another person's share as a participant sees it (R2 of stage 8): the utilities always,
+    the rent, totals and payment state only when the owner shares rents (else ``null``); never
+    the share id, the payments, the transfer title or the due date (only the own bill has them)."""
+
+    tenancy_id: int
+    user_id: int
+    display_name: str
+    color_hex: str
+    days_present: int
+    room_weight_snapshot: Decimal
+    effective_weight_snapshot: Decimal
+    excluded_services: list[int]
+    media_breakdown: dict[str, Decimal]
+    media_total: Decimal
+    rent_amount: Decimal | None
+    manual_adjustment: Decimal | None
+    grand_total: Decimal | None
+    amount_paid: Decimal | None
+    remaining_amount: Decimal | None
+    payment_status: str | None
+
+    @staticmethod
+    def resolve_user_id(obj: UtilityParticipantShare) -> int:
+        return ShareOut.resolve_user_id(obj)
+
+    @staticmethod
+    def resolve_display_name(obj: UtilityParticipantShare, context: dict[str, Any]) -> str:
+        return ShareOut.resolve_display_name(obj, context)
+
+    @staticmethod
+    def resolve_color_hex(obj: UtilityParticipantShare) -> str:
+        return ShareOut.resolve_color_hex(obj)
+
+    @staticmethod
+    def resolve_excluded_services(obj: UtilityParticipantShare) -> list[int]:
+        return ShareOut.resolve_excluded_services(obj)
+
+    @staticmethod
+    def resolve_media_breakdown(obj: UtilityParticipantShare) -> dict[str, Any]:
+        return ShareOut.resolve_media_breakdown(obj)
+
+    @staticmethod
+    def resolve_rent_amount(obj: UtilityParticipantShare) -> Decimal | None:
+        return obj.rent_amount if _rents(obj) else None
+
+    @staticmethod
+    def resolve_manual_adjustment(obj: UtilityParticipantShare) -> Decimal | None:
+        return obj.manual_adjustment if _rents(obj) else None
+
+    @staticmethod
+    def resolve_grand_total(obj: UtilityParticipantShare) -> Decimal | None:
+        return obj.grand_total if _rents(obj) else None
+
+    @staticmethod
+    def resolve_amount_paid(obj: UtilityParticipantShare) -> Decimal | None:
+        return obj.amount_paid if _rents(obj) else None
+
+    @staticmethod
+    def resolve_remaining_amount(obj: UtilityParticipantShare) -> Decimal | None:
+        return obj.remaining_amount if _rents(obj) else None
+
+    @staticmethod
+    def resolve_payment_status(obj: UtilityParticipantShare) -> str | None:
+        return obj.payment_status if _rents(obj) else None
 
 
 class SharePatch(PatchSchema):
@@ -447,10 +523,13 @@ class PeriodSummaryOut(Schema):
 
 class PeriodOut(PeriodSummaryOut):
     """A period with its entries; ``shares`` are all of them for the owner, the own one for a
-    participant."""
+    participant, who also gets the others in ``other_shares`` when the owner shares them.
+    ``missing_utilities``: active utilities without an entry (drafts only)."""
 
     entries: list[EntryOut]
     shares: list[ShareOut]
+    other_shares: list[OtherShareOut]
+    missing_utilities: list[str]
 
     @staticmethod
     def resolve_entries(obj: BillingPeriod) -> list[UtilityEntry]:
@@ -461,3 +540,11 @@ class PeriodOut(PeriodSummaryOut):
     @staticmethod
     def resolve_shares(obj: BillingPeriod, context: dict[str, Any]) -> list[Any]:
         return list(billing.visible_shares(obj, context["request"].user))
+
+    @staticmethod
+    def resolve_other_shares(obj: BillingPeriod, context: dict[str, Any]) -> list[Any]:
+        return billing.other_shares(obj, context["request"].user)
+
+    @staticmethod
+    def resolve_missing_utilities(obj: BillingPeriod) -> list[str]:
+        return billing.missing_utilities(obj)

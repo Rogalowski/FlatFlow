@@ -38,10 +38,15 @@ def open_billing(page: Page, site: str, email: str) -> None:
     page.get_by_role("link", name="Media", exact=True).click()
 
 
-def add_utility(page: Page, name: str, meters: dict[str, tuple[str, str]]) -> None:
-    page.get_by_role("button", name="Dodaj medium").click()
-    dialog = page.get_by_role("dialog", name="Dodaj medium")
-    dialog.get_by_label("Medium").select_option(label=name)
+def enter_readings(page: Page, name: str, meters: dict[str, tuple[str, str]]) -> None:
+    """The period came with every utility (G7 of stage 6): the owner types the readings."""
+    row = page.locator("li", has_text=name).first
+    expect(row).to_be_visible()
+    if not meters:
+        return
+    expect(row.get_by_text("Brak odczytu licznika")).to_be_visible()
+    row.get_by_role("button", name="Edytuj").click()
+    dialog = page.get_by_role("dialog", name="Edytuj medium")
     for meter, (suggested, after) in meters.items():
         tile = dialog.locator("fieldset > div", has_text=meter)
         # "before" comes from the November reading and stays editable
@@ -49,21 +54,25 @@ def add_utility(page: Page, name: str, meters: dict[str, tuple[str, str]]) -> No
         tile.get_by_label("Stan po").fill(after)
     dialog.get_by_role("button", name="Zapisz").click()
     expect(dialog).to_be_hidden()
-    expect(page.locator("li", has_text=name).first).to_be_visible()
+    expect(
+        page.locator("li", has_text=name).first.get_by_text("Brak odczytu licznika")
+    ).to_have_count(0)
 
 
 def test_owner_enters_december_and_the_tenant_pays(site: str, page: Page, browser: Browser) -> None:
-    # The owner creates the period and enters every utility
+    # The owner creates the period (with every utility at once) and types the readings
     open_billing(page, site, OWNER)
     page.get_by_role("button", name="Nowy okres").click()
     dialog = page.get_by_role("dialog", name="Nowy okres")
     dialog.get_by_label(re.compile(r"^Miesiąc")).select_option("12")  # not "Rodzaj: Pełny miesiąc"
     dialog.get_by_label(re.compile(r"^Rok")).select_option("2026")
     dialog.get_by_label("Data spisu liczników").fill("2026-12-31")
+    everything = dialog.get_by_role("checkbox", name=re.compile(r"Dodaj od razu wszystkie aktywne"))
+    expect(everything).to_be_checked()
     dialog.get_by_role("button", name="Zapisz").click()
     expect(page.get_by_role("heading", name="12/2026")).to_be_visible()
     for name, meters in DECEMBER:
-        add_utility(page, name, meters)
+        enter_readings(page, name, meters)
 
     page.get_by_role("button", name="Przelicz").click()
     expect(page.get_by_text("Przeliczono")).to_be_visible()

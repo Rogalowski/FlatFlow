@@ -1,6 +1,9 @@
 import io
 from collections.abc import Callable
+from datetime import date
+from decimal import Decimal
 from pathlib import Path
+from typing import Any
 
 import pytest
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -10,6 +13,7 @@ from pytest_django import Settings
 
 from apps.accounts.models import User
 from apps.apartments.models import Apartment, Room, Tenancy
+from apps.expenses.models import SharedExpense
 
 JSON = "application/json"
 
@@ -119,17 +123,35 @@ def test_in_private_mode_an_invited_tenant_cannot_create_apartments(
     kamil = make_user("kamil@example.com")
     make_tenancy(kamil, rooms[1])
     client = api(kamil)
+    assert client.get("/api/auth/me/").json()["can_create_apartment"] is False
     response = client.post("/api/apartments/", {"name": "Moje"}, content_type=JSON)
     assert response.status_code == 403
     assert response.json()["code"] == "apartment_creation_not_allowed"
 
     # An owner of one apartment may add another; with public signup anyone may
+    owner_client = api(apartment.owner)
+    assert owner_client.get("/api/auth/me/").json()["can_create_apartment"] is True
     assert (
-        api(apartment.owner).post("/api/apartments/", {"name": "B"}, content_type=JSON).status_code
-        == 201
+        owner_client.post("/api/apartments/", {"name": "B"}, content_type=JSON).status_code == 201
     )
     settings.ALLOW_PUBLIC_SIGNUP = True
+    assert client.get("/api/auth/me/").json()["can_create_apartment"] is True
     assert client.post("/api/apartments/", {"name": "Moje"}, content_type=JSON).status_code == 201
+
+
+def test_a_signed_up_user_without_apartments_may_create_one(
+    make_user: Callable[..., User], api: Callable[[User], Client], settings: Settings
+) -> None:
+    """A fresh public-signup account (no staff flag, no apartment) - the SPA reads the flag."""
+    settings.ALLOW_PUBLIC_SIGNUP = True
+    client = api(make_user("nowy@example.com"))
+    me = client.get("/api/auth/me/").json()
+    assert me["apartments"] == []
+    assert me["can_create_apartment"] is True
+    assert (
+        client.post("/api/apartments/", {"name": "Pierwsze"}, content_type=JSON).status_code == 201
+    )
+    assert client.get("/api/auth/me/").json()["apartments"][0]["is_owner"] is True
 
 
 def test_json_constants_are_not_numbers(owner: User, api: Callable[[User], Client]) -> None:
@@ -156,6 +178,37 @@ def test_apartment_with_tenancies_cannot_be_deleted(
     assert client.delete(f"/api/apartments/{apartment.pk}/").status_code == 204
     assert not Apartment.objects.exists()
     assert not Room.objects.exists()
+
+
+def test_purchases_keep_the_apartment_and_its_cover_goes_after_the_delete(
+    apartment: Apartment,
+    owner: User,
+    api: Callable[[User], Client],
+    settings: Settings,
+    tmp_path: Path,
+    django_capture_on_commit_callbacks: Callable[..., Any],
+) -> None:
+    settings.MEDIA_ROOT = tmp_path
+    client = api(owner)
+    client.post(
+        f"/api/apartments/{apartment.pk}/cover/", {"file": SimpleUploadedFile("a.png", png())}
+    )
+    expense = SharedExpense.objects.create(
+        apartment=apartment,
+        paid_by=owner,
+        created_by=owner,
+        expense_date=date(2026, 3, 1),
+        billing_year=2026,
+        amount=Decimal("10.00"),
+    )
+    refused = client.delete(f"/api/apartments/{apartment.pk}/")
+    assert (refused.status_code, refused.json()["code"]) == (409, "apartment_has_tenancies")
+    assert len(list((tmp_path / "covers").iterdir())) == 1
+
+    expense.delete()
+    with django_capture_on_commit_callbacks(execute=True):
+        assert client.delete(f"/api/apartments/{apartment.pk}/").status_code == 204
+    assert list((tmp_path / "covers").iterdir()) == []
 
 
 def test_cover_image_upload_and_removal(
@@ -213,3 +266,51 @@ def test_cover_image_validation(
     make_tenancy(kamil, rooms[1])
     response = api(kamil).post(url, {"file": SimpleUploadedFile("x.png", png())})
     assert response.status_code == 403
+
+
+def test_a_cover_is_drawn_again_upright_without_exif_and_not_too_big(
+    apartment: Apartment,
+    owner: User,
+    api: Callable[[User], Client],
+    settings: Settings,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """B4 of stage 9: what the phone wrote into the photo (place, camera) does not stay."""
+    settings.MEDIA_ROOT = tmp_path
+    client = api(owner)
+    url = f"/api/apartments/{apartment.pk}/cover/"
+    exif = Image.Exif()
+    exif[0x0110] = "Phone XYZ"  # camera model
+    exif[0x0112] = 6  # orientation: rotate by 90 degrees
+    buffer = io.BytesIO()
+    Image.new("RGB", (300, 100), "#1B4332").save(
+        buffer, "JPEG", exif=exif.tobytes(), comment=b"Krzywka 12, Jacek"
+    )
+    response = client.post(url, {"file": SimpleUploadedFile("p.jpg", buffer.getvalue())})
+    assert response.status_code == 200, response.json()
+    stored = tmp_path / "covers" / response.json()["cover_image_url"].rsplit("/", 1)[1]
+    with Image.open(stored) as saved:
+        assert (saved.format, saved.size) == ("JPEG", (100, 300))  # upright
+        assert dict(saved.getexif()) == {}
+        assert "comment" not in saved.info
+
+    wide = io.BytesIO()
+    Image.new("RGB", (3000, 100), "#2D6A4F").save(wide, "PNG")
+    response = client.post(url, {"file": SimpleUploadedFile("w.png", wide.getvalue())})
+    stored = tmp_path / "covers" / response.json()["cover_image_url"].rsplit("/", 1)[1]
+    with Image.open(stored) as saved:
+        assert saved.size == (2400, 80)
+
+    monkeypatch.setattr("apps.apartments.services.COVER_MAX_PIXELS", 10)  # png(): 4 x 4
+    refused = client.post(url, {"file": SimpleUploadedFile("x.png", png())})
+    assert (refused.status_code, refused.json()["code"]) == (400, "image_dimensions")
+    monkeypatch.setattr(Image, "MAX_IMAGE_PIXELS", 4)  # 16 px: a "bomb" twice over the limit
+    monkeypatch.setattr("apps.apartments.services.COVER_MAX_PIXELS", 10_000)
+    bomb = client.post(url, {"file": SimpleUploadedFile("b.png", png())})
+    assert (bomb.status_code, bomb.json()["code"]) == (400, "image_dimensions")
+    monkeypatch.undo()
+    gif = io.BytesIO()
+    Image.new("RGB", (4, 4)).save(gif, "GIF")
+    other = client.post(url, {"file": SimpleUploadedFile("g.gif", gif.getvalue())})
+    assert (other.status_code, other.json()["code"]) == (400, "invalid_image")

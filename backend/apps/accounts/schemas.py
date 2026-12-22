@@ -1,3 +1,4 @@
+import re
 from typing import Annotated
 
 from django.core.exceptions import ValidationError as DjangoValidationError
@@ -7,7 +8,7 @@ from pydantic import AfterValidator, Field, StringConstraints
 
 from apps.accounts.colors import USER_COLOR_SET
 from apps.accounts.models import Language, User
-from apps.apartments.access import member_apartments
+from apps.apartments.access import may_create_apartment, member_apartments
 from apps.core.schemas import PatchSchema
 
 
@@ -26,12 +27,27 @@ def _valid_email(value: str) -> str:
     return value
 
 
+PHONE = re.compile(r"^\+[1-9]\d{7,14}$")
+
+
+def _valid_phone(value: str) -> str:
+    """International format (E.164: ``+48123456789``); spaces, dashes and brackets dropped."""
+    compact = re.sub(r"[\s\-().]", "", value)
+    if compact.startswith("00"):
+        compact = "+" + compact[2:]
+    if not PHONE.match(compact):
+        raise ValueError("phone in international format, e.g. +48 600 100 200")
+    return compact
+
+
 Email = Annotated[
     str,
     StringConstraints(strip_whitespace=True, to_lower=True, max_length=254),
     AfterValidator(_valid_email),
 ]
 DisplayName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
+LastName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
+Phone = Annotated[str, StringConstraints(max_length=30), AfterValidator(_valid_phone)]
 PaletteColor = Annotated[str, AfterValidator(_valid_palette_color)]
 
 
@@ -50,6 +66,8 @@ class DevLinkOut(Schema):
 class SignupIn(Schema):
     email: Email
     display_name: DisplayName
+    last_name: LastName
+    phone: Phone
     preferred_language: Language = Language.PL
 
 
@@ -63,12 +81,21 @@ class MeOut(Schema):
     id: int
     email: str
     display_name: str
+    last_name: str
+    phone: str
     preferred_language: str
     color_hex: str
     theme_from_color: bool
     is_staff: bool
+    # The administrator of the system: the usage statistics tab (H11 of stage 10)
+    is_superuser: bool
+    can_create_apartment: bool
     apartments: list[MembershipOut]
     unread_notifications: int
+
+    @staticmethod
+    def resolve_can_create_apartment(obj: User) -> bool:
+        return may_create_apartment(obj)
 
     @staticmethod
     def resolve_apartments(obj: User) -> list[dict[str, object]]:
@@ -84,6 +111,8 @@ class MeOut(Schema):
 
 class MePatch(PatchSchema):
     display_name: DisplayName | None = None
+    last_name: LastName | None = None
+    phone: Phone | None = None
     preferred_language: Language | None = None
     color_hex: PaletteColor | None = None
     theme_from_color: bool | None = None
@@ -92,3 +121,15 @@ class MePatch(PatchSchema):
 class UserColorOut(Schema):
     color_hex: str
     taken_by: str | None = None
+
+
+class BlockerOut(Schema):
+    """``account_has_tenancy`` / ``account_owns_apartments`` / ``account_has_unpaid_shares``
+    (with the apartments) / ``last_superuser``."""
+
+    code: str
+    apartments: list[str]
+
+
+class DeletionOut(Schema):
+    blockers: list[BlockerOut]

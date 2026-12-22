@@ -8,19 +8,23 @@ from django.db import IntegrityError, transaction
 from django.db.models import Sum
 
 from apps.accounts.models import User
+from apps.accounts.naming import person_name
 from apps.apartments.access import Membership
 from apps.apartments.models import Apartment
 from apps.apartments.services import residents
+from apps.audit.services import Action, Module, diff, record, snapshot
 from apps.core.errors import ApiError
 from apps.expenses.models import SharedExpense
 from apps.notifications.models import Notification
-from apps.notifications.services import notify
+from apps.notifications.services import notify, notify_members
 
 if TYPE_CHECKING:
     from apps.expenses.schemas import ExpenseIn
 
 Entry = SharedExpense.EntryType
 ZERO = Decimal("0.00")
+# Fields of a purchase kept in the change log
+LOGGED = ("expense_date", "amount", "description", "paid_by_id", "billing_year", "entry_type")
 
 
 def reference_day(year: int, today: date) -> date:
@@ -46,9 +50,9 @@ def totals(apartment: Apartment, year: int, users: list[User]) -> dict[int, Deci
     return {u.pk: sums.get(u.pk) or ZERO for u in users}
 
 
-def summary(apartment: Apartment, year: int, today: date) -> dict[str, Any]:
+def summary(apartment: Apartment, year: int, today: date, language: str = "pl") -> dict[str, Any]:
     """Yearly sums of the residents of the reference day and who buys next (the lowest sum;
-    a tie goes to the longer stay)."""
+    a tie goes to the longer stay). Names in ``language`` (a deleted account is marked)."""
     people = _people(apartment, reference_day(year, today))
     sums = totals(apartment, year, people)
     next_user = min(people, key=lambda u: sums[u.pk], default=None)
@@ -60,7 +64,7 @@ def summary(apartment: Apartment, year: int, today: date) -> dict[str, Any]:
         "residents": [
             {
                 "user_id": u.pk,
-                "display_name": u.display_name,
+                "display_name": person_name(u, language),
                 "color_hex": u.color_hex,
                 "total": sums[u.pk],
                 "is_next": u == next_user,
@@ -99,18 +103,41 @@ def add_expense(membership: Membership, user: User, data: ExpenseIn, today: date
     _check_entry(membership, data.entry_type, data.amount)
     payer_id = data.paid_by_id if membership.is_owner and data.paid_by_id else user.pk
     payer = _check_payer(apartment, payer_id, data.expense_date)
-    expense = SharedExpense.objects.create(
-        apartment=apartment,
-        paid_by=payer,
-        expense_date=data.expense_date,
-        billing_year=data.billing_year or data.expense_date.year,
-        amount=data.amount,
-        description=data.description,
-        entry_type=data.entry_type,
-        created_by=user,
-    )
-    _tell_others(expense, user, today)
+    with transaction.atomic():
+        expense = SharedExpense.objects.create(
+            apartment=apartment,
+            paid_by=payer,
+            expense_date=data.expense_date,
+            billing_year=data.billing_year or data.expense_date.year,
+            amount=data.amount,
+            description=data.description,
+            entry_type=data.entry_type,
+            created_by=user,
+        )
+        _log(user, Action.CREATED, expense, {}, notify_others=data.entry_type != Entry.PURCHASE)
+    _tell_others(expense, user, today)  # a purchase: EXPENSE_ADDED with the queue instead
     return expense
+
+
+def _log(
+    actor: User,
+    action: str,
+    expense: SharedExpense,
+    before: dict[str, Any],
+    notify_others: bool = True,
+) -> None:
+    """The change log (G4 of stage 6): ``before`` = {} when created; deleted: the snapshot."""
+    now = {} if action == Action.DELETED else snapshot(expense, LOGGED)
+    record(
+        actor,
+        Module.EXPENSES,
+        action,
+        expense,
+        apartment=expense.apartment,
+        label=expense.description,
+        changes=diff(before, now),
+        notify_others=notify_others,
+    )
 
 
 def _tell_others(expense: SharedExpense, author: User, today: date) -> None:
@@ -150,18 +177,23 @@ def update_expense(
     _may_change(membership, user, expense)
     if "paid_by_id" in changes and not membership.is_owner:
         changes.pop("paid_by_id")
+    before = snapshot(expense, LOGGED)
     for field, value in changes.items():
         setattr(expense, field, value)
     if expense.entry_type in (Entry.PURCHASE, Entry.ADJUSTMENT):
         _check_entry(membership, expense.entry_type, expense.amount)
     _check_payer(membership.apartment, expense.paid_by_id, expense.expense_date)
-    expense.save()
+    with transaction.atomic():
+        expense.save()
+        _log(user, Action.UPDATED, expense, before)
     return expense
 
 
 def delete_expense(membership: Membership, user: User, expense: SharedExpense) -> None:
     _may_change(membership, user, expense)
-    expense.delete()
+    with transaction.atomic():
+        _log(user, Action.DELETED, expense, snapshot(expense, LOGGED))
+        expense.delete()
 
 
 def equalize_join(
@@ -187,7 +219,7 @@ def equalize_join(
     amount = min(totals(apartment, year, others).values(), default=ZERO)
     try:
         with transaction.atomic():
-            return SharedExpense.objects.create(
+            expense = SharedExpense.objects.create(
                 apartment=apartment,
                 paid_by=tenancy.user,
                 expense_date=reference_day(year, tenancy.start_date),
@@ -197,6 +229,8 @@ def equalize_join(
                 entry_type=Entry.JOIN_EQUALIZATION,
                 created_by=owner,
             )
+            _log(owner, Action.CREATED, expense, {})
+            return expense
     except IntegrityError as exc:  # a parallel request was first (one per person and year)
         raise ApiError(409, "already_equalized", "The person is already equalized") from exc
 
@@ -216,7 +250,7 @@ def rollover_year(apartment: Apartment, owner: User, year: int, today: date) -> 
             raise ApiError(409, "rollover_done", f"Year {year} has already been carried over")
         sums = totals(apartment, year, people)
         lowest = min(sums.values(), default=ZERO)
-        return [
+        carried = [
             SharedExpense.objects.create(
                 apartment=apartment,
                 paid_by=person,
@@ -230,3 +264,15 @@ def rollover_year(apartment: Apartment, owner: User, year: int, today: date) -> 
             for person in people
             if sums[person.pk] > lowest
         ]
+        for expense in carried:
+            _log(owner, Action.CREATED, expense, {}, notify_others=False)
+        if carried:  # one notice for the whole year, not one per person
+            notify_members(
+                apartment,
+                owner,
+                "EXPENSES_ROLLOVER",
+                lambda language: {"label": f"{year} → {year + 1}", "details": ""},
+                day=today,
+                action_url=f"/apartments/{apartment.pk}/expenses",
+            )
+        return carried

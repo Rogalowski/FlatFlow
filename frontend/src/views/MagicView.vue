@@ -36,6 +36,9 @@ onMounted(async () => {
 
 <template>
   <PublicCard>
+    <h1 class="sr-only">
+      {{ t('auth.logIn') }}
+    </h1>
     <div v-if="!failed" class="flex items-center gap-3 text-muted">
       <LoaderCircle class="size-6 animate-spin text-sage" aria-hidden="true" />
       {{ t('auth.verifying') }}

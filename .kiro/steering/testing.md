@@ -32,6 +32,11 @@ kod wyjścia, pełny log w `%TEMP%\flatflow-gate.log`. Najpierw testy zmienionej
   bramce): każdy widok na desktopie i telefonie, PNG w `%TEMP%\flatflow-screens`
   (`FLATFLOW_SCREENS_DIR`) — czytaj je narzędziem read. Wspólne fixtures `site` i `log_in` w
   `backend/e2e/conftest.py`.
+- Zrzuty na stronę publiczną: `pytest -m landing e2e` (po `pnpm build`, nie w bramce): pulpit
+  mieszkania z `seed_demo` (desktop, telefon) jako WebP do `frontend/public/landing/`; potem
+  jeszcze raz `pnpm build`, żeby trafiły do `dist`.
+- `e2e/test_csp.py` (marker `e2e`, w bramce): strony aplikacji, publiczne i admin bez naruszeń CSP;
+  próba kontrolna dowodzi, że nasłuch naruszeń działa.
 
 `config/tests/test_frontend.py` łączy obie strony: powłoka SPA pod każdą trasą klienta, aktualny
 `frontend/src/api/openapi.json` (po zmianie schematów `manage.py export_openapi` + `pnpm api:types`)
@@ -79,7 +84,7 @@ Pod pytest (`PYTEST_VERSION` w środowisku) `config/settings.py` nadpisuje zmien
 | 2 — wyprowadzka + najem, 6 — wpłaty częściowe + `due_date` | 2 | `apps/utilities/tests/test_billing.py` |
 | 3 — wakat, 4 — opt-out Internetu | 2 | `apps/utilities/tests/test_calculator.py` |
 | 7 — kolejka zakupów (wyrównanie + przeniesienie roku) | 3 | `apps/expenses/tests/test_expenses.py` |
-| 8 — kalendarz sprzątania, 9 — zamiana + powiadomienia PL/EN | 3 | `apps/cleaning/tests/test_cleaning.py` |
+| 8 — kalendarz sprzątania, 9 — zamiana + powiadomienia PL/EN | 3 | `apps/cleaning/tests/test_cleaning.py` (Test 9 od Etapu 10 sprawdza regułę usera H4: zamiana od razu w grafiku, odrzucenie cofa) |
 
 Przypomnienia (`send_reminders`) testuj przez `call_command("send_reminders", now="...")`
 (`apps/notifications/tests/test_reminders.py`): każdy przebieg z jawnym czasem, idempotencja =

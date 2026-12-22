@@ -12,10 +12,14 @@ const ME: Schemas['MeOut'] = {
   id: 7,
   email: 'ola@example.com',
   display_name: 'Ola',
+  last_name: '',
+  phone: '',
   preferred_language: 'pl',
   color_hex: '#2563EB',
   theme_from_color: false,
   is_staff: false,
+  is_superuser: false,
+  can_create_apartment: false,
   apartments: [{ id: 1, name: 'Na Krzywka', is_owner: false }],
   unread_notifications: 0,
 }
@@ -122,6 +126,8 @@ describe('the share panel', () => {
     total_gross: '300.00',
     entries: [entry(11, 'Gaz'), entry(12, 'Internet')],
     shares: [share],
+    other_shares: [],
+    missing_utilities: [],
   } as Schemas['PeriodOut']
   const apartment = {
     bank_account_iban: 'PL61109010140000071219812874',
@@ -160,6 +166,43 @@ describe('the share panel', () => {
     expect((await mountPanel(false)).text()).not.toContain('Dodaj wpłatę')
     expect((await mountPanel(true)).text()).toContain('Dodaj wpłatę')
   })
+
+  it('shows a resident the others the owner shares, with rents only when shared', async () => {
+    const other = (name: string, rents: boolean): Schemas['OtherShareOut'] => ({
+      tenancy_id: name.length,
+      user_id: name.length + 10,
+      display_name: name,
+      color_hex: '#1B4332',
+      days_present: 31,
+      room_weight_snapshot: '0.3000',
+      effective_weight_snapshot: '0.3000',
+      excluded_services: [],
+      media_breakdown: {},
+      media_total: '90.00',
+      rent_amount: rents ? '900.00' : null,
+      manual_adjustment: rents ? '0.00' : null,
+      grand_total: rents ? '990.00' : null,
+      amount_paid: rents ? '0.00' : null,
+      remaining_amount: rents ? '990.00' : null,
+      payment_status: rents ? 'UNPAID' : null,
+    })
+    async function mountPeriod(rents: boolean) {
+      const pinia = freshPinia()
+      const session = useSessionStore(pinia)
+      session.me = ME
+      session.apartmentId = 1
+      answers.set('GET /api/apartments/1/billing-periods/3/', { ...period, other_shares: [other('Kamil', rents), other('Jacek', rents)] })
+      const { default: PeriodView } = await import('@/views/billing/PeriodView.vue')
+      const wrapper = await mountApp(PeriodView, {}, pinia, '/apartments/1/billing/3')
+      await settle()
+      return wrapper.findAll('section').find((s) => s.find('h2').exists() && s.find('h2').text() === 'Pozostali mieszkańcy')!
+    }
+    const utilities = await mountPeriod(false)
+    expect(utilities.findAll('tbody tr').map((r) => r.find('td').text())).toEqual(['Kamil', 'Jacek'])
+    expect(utilities.findAll('th').map((h) => h.text())).toEqual(['Osoba', 'Dni', 'Waga', 'Media'])
+    const withRents = (await mountPeriod(true)).text().replace(/\u00a0/g, ' ')
+    expect(withRents).toContain('990,00 zł')
+  })
 })
 
 describe('the bell', () => {
@@ -172,17 +215,52 @@ describe('the bell', () => {
       id,
       apartment_id: 1,
       requester: person(3, 'Kamil'),
+      from_user: person(3, 'Kamil'),
       target_user: person(target, 'X'),
       source_assignment_id: 1,
       target_assignment_id: null,
+      duty_name: 'Kuchnia',
+      week_start: '2026-12-21',
+      assigned_date: null,
       status,
       message: '',
       created_at: '',
+      applied_at: '',
       responded_at: null,
     })
     store.swaps = [swap(1, 7, 'PENDING'), swap(2, 7, 'ACCEPTED'), swap(3, 9, 'PENDING')]
     const notice = (related: number) => ({ related_object_type: 'cleaning.cleaningswaprequest', related_object_id: related }) as Schemas['NotificationOut']
     expect([1, 2, 3].map((id) => store.pendingSwap(notice(id))?.id)).toEqual([1, undefined, undefined])
+  })
+
+  it('loads only the newest five', async () => {
+    const pinia = freshPinia()
+    useSessionStore(pinia).me = ME
+    const store = useNotificationsStore(pinia)
+    const notices = [1, 2, 3, 4, 5].map((id) => ({ id, title: `N${id}` }) as Schemas['NotificationOut'])
+    answers.set('GET /api/notifications/', { results: notices, next: 'http://localhost/api/notifications/?cursor=abc&page_size=5', previous: null })
+    answers.set('GET /api/cleaning-swaps/', [])
+    answers.set('GET /api/ownership-transfers/', [])
+    await store.load()
+    expect(requests.find((r) => r.path.startsWith('/api/notifications/'))?.path).toBe('/api/notifications/?page_size=5')
+    expect(store.items.map((n) => n.id)).toEqual([1, 2, 3, 4, 5])
+  })
+
+  it('answers an apartment transfer offer addressed to me and reloads my apartments', async () => {
+    const pinia = freshPinia()
+    useSessionStore(pinia).me = ME
+    const store = useNotificationsStore(pinia)
+    const offer = (id: number, to: number) =>
+      ({ id, apartment_id: 2, apartment_name: 'Loft', from_user_id: 1, from_name: 'Jacek', to_user_id: to, to_name: 'Ola', status: 'PENDING', created_at: '', responded_at: null }) as Schemas['TransferOut']
+    store.transfers = [offer(4, 7), offer(5, 9)]
+    const notice = (related: number) => ({ related_object_type: 'apartments.ownershiptransfer', related_object_id: related }) as Schemas['NotificationOut']
+    expect([4, 5].map((id) => store.canDecide(notice(id)))).toEqual([true, false])
+    answers.set('POST /api/ownership-transfers/4/respond/', { ...offer(4, 7), status: 'ACCEPTED' })
+    answers.set('GET /api/auth/me/', { ...ME, apartments: [{ id: 2, name: 'Loft', is_owner: true }] })
+    expect(await store.decide(notice(4), true)).toBe('transfer')
+    expect(requests.find((r) => r.path === '/api/ownership-transfers/4/respond/')?.body).toEqual({ accept: true })
+    expect(useSessionStore(pinia).me?.apartments[0]?.is_owner).toBe(true)
+    expect(store.canDecide(notice(4))).toBe(false)
   })
 })
 
@@ -209,6 +287,7 @@ describe('a draft period for the owner', () => {
       notes: '',
       total_gross: '40.00',
       shares: [],
+      missing_utilities: ['Woda'],
       entries: [
         {
           id: 30,
@@ -228,6 +307,24 @@ describe('a draft period for the owner', () => {
           readings: [{ id: 1, meter_id: 4, meter_name: 'Gazomierz', value_before: '100.000', value_after: '110.000' }],
           warnings: [{ code: 'reading_gap', meter_id: 4, expected: '96.500', actual: '100.000', tariff_version_id: null }],
         },
+        {
+          id: 31,
+          utility_service_id: 5,
+          utility_service_name: 'Prąd',
+          unit: 'kWh',
+          tariff_version_id: 2,
+          date_from: '2026-04-01',
+          date_to: '2026-04-30',
+          days_count: 30,
+          reading_date: null,
+          manual_quantity: null,
+          calculated_usage: null,
+          calculated_cost_gross: null,
+          override_cost_gross: null,
+          split_method_override: null,
+          readings: [],
+          warnings: [{ code: 'reading_missing', meter_id: null, expected: null, actual: null, tariff_version_id: null }],
+        },
       ],
     }
     const url = '/api/apartments/1/billing-periods/3/'
@@ -238,9 +335,12 @@ describe('a draft period for the owner', () => {
     await settle()
     expect(wrapper.text()).toContain('Ostatni odczyt licznika to 96,5')
     expect(wrapper.text()).toContain('10 m³') // what was measured, with the unit
+    expect(wrapper.text()).toContain('Brak odczytu licznika')
+    expect(wrapper.text()).toContain('Bez pozycji w tym okresie: Woda')
 
     await wrapper.findAll('button').find((b) => b.text() === 'Publikuj')!.trigger('click')
     await settle()
+    expect(wrapper.text()).toContain('Bez odczytu licznika: Prąd.')
     await wrapper.find('input[type="date"]').setValue('2026-05-12')
     await wrapper.findAll('form').at(-1)!.trigger('submit')
     await settle()
@@ -313,6 +413,7 @@ describe('a draft period for the owner', () => {
         },
       ],
       shares: [share(1, 'Jacek', '16.21', '16.21'), share(2, 'Ola', '16.20', '0.10')],
+      missing_utilities: [],
     })
     const { default: PeriodView } = await import('@/views/billing/PeriodView.vue')
     const wrapper = await mountApp(PeriodView, {}, pinia, '/apartments/1/billing/4')
@@ -344,12 +445,29 @@ describe('a new resident', () => {
     expect(rent.attributes('placeholder')?.replace(/\u00a0/g, ' ')).toBe('puste = czynsz pokoju (900,00 zł)')
     const name = wrapper.findAll('input').find((i) => i.attributes('maxlength') === '80')!
     await name.setValue('Przemek')
+    await wrapper.findAll('input').find((i) => i.attributes('maxlength') === '100')!.setValue('Nowak')
+    await wrapper.find('input[type="tel"]').setValue('+48 600 100 200')
     await wrapper.find('input[type="email"]').setValue('przemek@example.com')
     await wrapper.find('form').trigger('submit')
     await settle()
     const body = requests.find((r) => r.path === '/api/apartments/1/tenancies/')?.body as Record<string, unknown>
-    expect(body).toMatchObject({ room_id: 2, display_name: 'Przemek', email: 'przemek@example.com' })
+    expect(body).toMatchObject({ room_id: 2, display_name: 'Przemek', last_name: 'Nowak', phone: '+48 600 100 200', email: 'przemek@example.com' })
     expect(body).not.toHaveProperty('monthly_rent')
+  })
+})
+
+describe('the home page without apartments', () => {
+  it('offers a new apartment when the backend allows it (public signup), not otherwise', async () => {
+    const { default: HomeView } = await import('@/views/HomeView.vue')
+    const pinia = freshPinia()
+    const session = useSessionStore(pinia)
+    session.me = { ...ME, apartments: [], can_create_apartment: true }
+    let wrapper = await mountApp(HomeView, {}, pinia)
+    expect(wrapper.findAll('button').some((b) => b.text() === 'Nowe mieszkanie')).toBe(true)
+
+    session.me = { ...ME, apartments: [], can_create_apartment: false }
+    wrapper = await mountApp(HomeView, {}, pinia)
+    expect(wrapper.findAll('button').some((b) => b.text() === 'Nowe mieszkanie')).toBe(false)
   })
 })
 

@@ -7,6 +7,8 @@ import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 
 import { api, call, type Schemas } from '@/api/client'
+import EmptyState from '@/components/EmptyState.vue'
+import PageHeader from '@/components/PageHeader.vue'
 import StatusTag from '@/components/StatusTag.vue'
 import { isLocale } from '@/i18n'
 import { errorMessage } from '@/lib/feedback'
@@ -46,15 +48,14 @@ function open(id: number) {
 
 <template>
   <section class="flex flex-col gap-4">
-    <div class="flex items-center justify-between gap-2">
-      <h1 class="text-lg font-semibold text-forest">
-        {{ t('billing.periods') }}
-      </h1>
-      <UiButton v-if="session.isOwner" size="sm" @click="creating = true">
-        <Plus class="size-4" />
-        {{ t('billing.newPeriod') }}
-      </UiButton>
-    </div>
+    <PageHeader :title="t('billing.periods')" :description="t('pages.billing')">
+      <template v-if="session.isOwner" #default>
+        <UiButton size="sm" @click="creating = true">
+          <Plus class="size-4" />
+          {{ t('billing.newPeriod') }}
+        </UiButton>
+      </template>
+    </PageHeader>
 
     <div v-if="periods.loading.value && !periods.data.value" class="flex flex-col gap-2">
       <UiSkeleton v-for="i in 3" :key="i" height="4rem" />
@@ -62,9 +63,9 @@ function open(id: number) {
     <p v-else-if="periods.error.value" class="text-sm text-alert">
       {{ errorMessage(periods.error.value) }}
     </p>
-    <p v-else-if="!years.length" class="card p-6 text-center text-sm text-muted">
-      {{ session.isOwner ? t('billing.noPeriodsOwner') : t('billing.noPeriods') }}
-    </p>
+    <div v-else-if="!years.length" class="card">
+      <EmptyState :title="session.isOwner ? t('billing.noPeriodsOwner') : t('billing.noPeriods')" />
+    </div>
 
     <div v-for="[year, items] in years" :key="year" class="flex flex-col gap-2">
       <h2 class="text-sm font-semibold text-muted">

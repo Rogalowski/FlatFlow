@@ -4,11 +4,11 @@ import { computed, ref, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 
+import NotificationItem from '@/components/NotificationItem.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiDropdown from '@/components/ui/UiDropdown.vue'
-import { moment } from '@/lib/format'
 import { useFeedback } from '@/lib/feedback'
-import { useNotificationsStore, type Notification, type Swap } from '@/stores/notifications'
+import { useNotificationsStore, type Notification } from '@/stores/notifications'
 import { useSessionStore } from '@/stores/session'
 
 const { t } = useI18n()
@@ -43,11 +43,12 @@ async function open(item: Notification) {
   if (item.action_url) await router.push(item.action_url)
 }
 
-async function decide(item: Notification, swap: Swap, accept: boolean) {
+async function decide(item: Notification, accept: boolean) {
   try {
-    await store.respond(swap, accept)
+    const kind = await store.decide(item, accept)
+    if (!kind) return
     if (!item.is_read) await store.markRead([item.id])
-    feedback.done(t(accept ? 'notifications.swapAccepted' : 'notifications.swapRejected'))
+    feedback.done(t(`notifications.${kind}${accept ? 'Accepted' : 'Rejected'}`))
   } catch (error) {
     feedback.fail(error)
     await store.load()
@@ -97,22 +98,19 @@ async function readAll() {
         {{ t('notifications.empty') }}
       </p>
       <ul v-else class="max-h-[60vh] divide-y divide-line overflow-y-auto">
-        <li v-for="item in store.items" :key="item.id" class="px-2 py-3" :class="item.is_read ? '' : 'bg-leaf'">
-          <button type="button" class="block w-full text-left" @click="open(item)">
-            <span class="block text-sm font-medium">{{ item.title }}</span>
-            <span class="mt-0.5 block text-sm whitespace-pre-line text-muted">{{ item.body }}</span>
-            <span class="mt-1 block text-xs text-muted">{{ moment(item.created_at) }}</span>
-          </button>
-          <div v-if="store.pendingSwap(item)" class="mt-2 flex gap-2">
-            <UiButton size="sm" @click="decide(item, store.pendingSwap(item)!, true)">
-              {{ t('notifications.accept') }}
-            </UiButton>
-            <UiButton size="sm" variant="outline" @click="decide(item, store.pendingSwap(item)!, false)">
-              {{ t('notifications.reject') }}
-            </UiButton>
-          </div>
-        </li>
+        <NotificationItem
+          v-for="item in store.items"
+          :key="item.id"
+          :item="item"
+          @open="open(item)"
+          @decide="(accept) => decide(item, accept)"
+        />
       </ul>
+      <div class="mt-1 border-t border-line pt-2 text-center">
+        <RouterLink :to="{ name: 'notifications' }" class="text-sm font-medium text-sage hover:underline" @click="panel?.close()">
+          {{ t('notifications.showAll') }}
+        </RouterLink>
+      </div>
     </div>
   </UiDropdown>
 </template>

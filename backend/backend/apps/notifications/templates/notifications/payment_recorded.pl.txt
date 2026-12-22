@@ -1,2 +1,0 @@
-{% autoescape off %}Zaksięgowano wpłatę {{ payment|floatformat:2 }} zł
-Rozliczenie {{ label }}: {% if paid %}opłacone w całości.{% else %}pozostało {{ remaining|floatformat:2 }} zł.{% endif %}{% endautoescape %}

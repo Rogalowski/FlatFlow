@@ -1,2 +1,2 @@
-{% autoescape off %}Cleaning swap {% if accepted %}accepted{% else %}rejected{% endif %}
-{{ target }} {% if accepted %}accepted{% else %}rejected{% endif %} the swap: {{ duty }} ({{ when }}).{% endautoescape %}
+{% autoescape off %}Cleaning swap {% if withdrawn %}withdrawn{% elif accepted %}accepted{% else %}rejected{% endif %}
+{% if withdrawn %}{{ requester }} withdrew the swap{% else %}{{ target }} {% if accepted %}accepted{% else %}rejected{% endif %} the swap{% endif %}: {{ duty }} ({{ when }}).{% if not accepted and applied %}{% if reverted %} The schedule is back as it was.{% else %} The schedule changed in the meantime, so it stays as it is.{% endif %}{% endif %}{% endautoescape %}

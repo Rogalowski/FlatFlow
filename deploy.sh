@@ -56,13 +56,18 @@
 #      błąd konfiguracji przerywa deploy, działający proces zostaje przy starej wersji
 #      (ale na dysku jest już nowy kod: popraw i uruchom deploy jeszcze raz; timer
 #      przypomnień stoi od wgrania kodu do końca udanego deployu);
-#   2. po restarcie: `manage.py smoke_live --wait 30 --probes` (komenda w config/) — tylko
+#   2. gdy są nowe migracje: kopia bazy (`scripts/backup_db.sh`, ten sam zrzut co timer
+#      kopii) przed `migrate`; nieudana kopia przerywa deploy przed zmianą schematu;
+#   3. po restarcie: `manage.py smoke_live --wait 30 --probes` (komenda w config/) — tylko
 #      odczyt: baza, strona i skrypt z buildu, API z ciasteczkiem CSRF, statyka admina,
 #      przekierowanie http->https (SECURE_SSL_REDIRECT), logowanie do SMTP, SITE_URL po
 #      HTTPS. Błąd = deploy kończy się błędem (bez automatycznego wycofania).
 #
-# Zadania okresowe (przypomnienia o płatnościach, sprzątaniu, serwisie — `send_reminders`
-# oraz `clearsessions`): timer użytkownika systemd (${SERVICE}-reminders.timer, co 15 min).
+# Zadania okresowe (przypomnienia o płatnościach, sprzątaniu, serwisie — `send_reminders`,
+# `clearsessions`, `prune_auth` — stare prośby o link i tokeny, `prune_usage` — statystyki
+# użytkowania starsze niż 180 dni): timer użytkownika systemd
+# (${SERVICE}-reminders.timer, co 15 min).
+# Wysyłka Telegram / WhatsApp (`deliver_notifications`): ${SERVICE}-deliver.timer, co minutę.
 #
 set -euo pipefail
 
@@ -441,9 +446,10 @@ mv .deploy_stage/frontend/dist .deploy_dist
 # successful deploy (enable --now below). The running gunicorn keeps the old code in memory.
 export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
 systemctl --user stop "${SERVICE}-reminders.timer" 2>/dev/null || true
+systemctl --user stop "${SERVICE}-deliver.timer" 2>/dev/null || true
 trap 'echo "UWAGA: deploy przerwany po wgraniu nowego kodu. Działający proces ma starą wersję,"
-      echo "  ale restart (np. po awarii) uruchomi nowy kod; timer przypomnień wraca dopiero"
-      echo "  pod koniec udanego deployu. Popraw przyczynę i uruchom deploy jeszcze raz."' ERR
+      echo "  ale restart (np. po awarii) uruchomi nowy kod; timery przypomnień i wysyłki wracają"
+      echo "  dopiero pod koniec udanego deployu. Popraw przyczynę i uruchom deploy jeszcze raz."' ERR
 
 if command -v rsync >/dev/null 2>&1; then
   rsync -a --delete \
@@ -520,6 +526,19 @@ except UnicodeDecodeError as exc:
 fi
 ./.venv/bin/python manage.py check --deploy
 
+# Nowe migracje = najpierw kopia bazy (ten sam skrypt co codzienny timer, ~/backups) na wypadek
+# zepsutych danych (powrót: README, „Serwer”, krok 5). Nieudana kopia przerywa deploy, zanim
+# schemat się zmieni (backup_db.sh wysyła też alert do superuserów). migrate --check kończy się
+# błędem także bez połączenia z bazą: wtedy pada też kopia, a deploy staje jak na migracji.
+if ! ./.venv/bin/python manage.py migrate --check >/dev/null 2>&1; then
+  if command -v pg_dump >/dev/null 2>&1; then
+    echo "    Niezastosowane migracje (albo brak połączenia z bazą): kopia bazy (scripts/backup_db.sh)"
+    bash scripts/backup_db.sh
+  else
+    echo "    UWAGA: nowe migracje bez kopii bazy (brak pg_dump na serwerze, README: Serwer, krok 1)"
+  fi
+fi
+
 # Migracje
 ./.venv/bin/python manage.py migrate --noinput
 
@@ -585,7 +604,7 @@ Description=FlatFlow (${SERVICE}) — przypomnienia i zadania okresowe
 [Service]
 Type=oneshot
 WorkingDirectory=${APP_DIR}/backend
-ExecStart=/bin/sh -c './.venv/bin/python manage.py send_reminders && ./.venv/bin/python manage.py clearsessions'"
+ExecStart=/bin/sh -c './.venv/bin/python manage.py send_reminders && ./.venv/bin/python manage.py clearsessions && ./.venv/bin/python manage.py prune_auth && ./.venv/bin/python manage.py prune_usage'"
 
 write_unit "${REMIND_SVC}.timer" "[Unit]
 Description=FlatFlow (${SERVICE}) — przypomnienia co 15 min
@@ -600,6 +619,32 @@ WantedBy=timers.target"
 "${SCTL[@]}" daemon-reload
 "${SCTL[@]}" enable --quiet --now "${REMIND_SVC}.timer"
 echo "    Zadania okresowe: timer ${REMIND_SVC}.timer (co 15 min)"
+
+# --- Wysyłka powiadomień Telegram / WhatsApp (timer co minutę, K2 Etapu 7) ---
+# Kolejka NotificationDelivery: ponowienia po 1, 5 i 30 min. Bez TELEGRAM_BOT_TOKEN kanał
+# Telegram jest wyłączony; FIELD_ENCRYPTION_KEYS (WhatsApp) jest na serwerze wymagany (E008).
+DELIVER_SVC="${SERVICE}-deliver"
+write_unit "${DELIVER_SVC}.service" "[Unit]
+Description=FlatFlow (${SERVICE}) — wysyłka powiadomień Telegram / WhatsApp
+
+[Service]
+Type=oneshot
+WorkingDirectory=${APP_DIR}/backend
+ExecStart=${APP_DIR}/backend/.venv/bin/python manage.py deliver_notifications"
+
+write_unit "${DELIVER_SVC}.timer" "[Unit]
+Description=FlatFlow (${SERVICE}) — wysyłka powiadomień co minutę
+
+[Timer]
+OnCalendar=*:*:00
+Persistent=false
+
+[Install]
+WantedBy=timers.target"
+
+"${SCTL[@]}" daemon-reload
+"${SCTL[@]}" enable --quiet --now "${DELIVER_SVC}.timer"
+echo "    Powiadomienia zewnętrzne: timer ${DELIVER_SVC}.timer (co minutę)"
 
 # --- Codzienna kopia bazy (timer użytkownika, bez roota) ---
 # backend/scripts/backup_db.sh: pg_dump do ~/backups/<katalog aplikacji>, kopie starsze niż

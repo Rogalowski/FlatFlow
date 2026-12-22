@@ -1,21 +1,13 @@
-# Python / Django
 .venv/
 __pycache__/
 *.pyc
-.pytest_cache/
-.mypy_cache/
-.ruff_cache/
-
-# Django collectstatic output — generowane
+db.sqlite3
+.env
+# Per-server copies (.env.test, .env.prod) hold real secrets; templates stay tracked.
+.env.*
+!.env.example
+!.env.*.example
+!.env.pytest
 staticfiles/
-
-# Frontend / Node
-node_modules
-*.log
-.DS_Store
-
-# Data ostatniego udanego audytu (scripts/audit.sh) — stan lokalny
-/.last-audit
-
-# Kopie plików zależności przed aktualizacją (scripts/setup_dev.sh --update*, --restore)
-/.deps-backup/
+# Uploaded apartment cover images
+/media/

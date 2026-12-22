@@ -25,6 +25,7 @@ from django.db import connection
 TIMEOUT = 15  # seconds per request
 MAX_BODY = 1024 * 1024
 MODULE_SCRIPT = re.compile(r'<script\b(?=[^>]*\btype="module")[^>]*\bsrc="([^"]+)"')
+STYLESHEET = re.compile(r'<link\b(?=[^>]*\brel="stylesheet")[^>]*\bhref="([^"]+)"')
 
 
 @dataclass
@@ -75,6 +76,7 @@ class Command(BaseCommand):
             ("database", self.database),
             ("page", self.page),
             ("script", self.script),
+            ("home", self.home),
             ("api", self.api),
             ("admin static", self.admin_static),
             ("https redirect", self.https_redirect),
@@ -117,7 +119,7 @@ class Command(BaseCommand):
         return connection.vendor
 
     def page(self) -> str:
-        answer = self.get("/")
+        answer = self.get("/login")  # the app's shell ("/" is the public page for a guest)
         self.expect(answer, 200)
         found = MODULE_SCRIPT.search(answer.body.decode("utf-8", "replace"))
         if not found or not found.group(1).startswith("/" + settings.STATIC_URL.lstrip("/")):
@@ -131,6 +133,15 @@ class Command(BaseCommand):
         answer = self.get(self.script_path)
         self.expect(answer, 200)
         return answer.headers.get("Content-Type", "")
+
+    def home(self) -> str:
+        """The public page of a guest at "/": its own entry in the manifest (B1 of stage 9)."""
+        answer = self.get("/")
+        self.expect(answer, 200)
+        found = STYLESHEET.search(answer.body.decode("utf-8", "replace"))
+        if not found or not found.group(1).startswith("/" + settings.STATIC_URL.lstrip("/")):
+            raise AssertionError("no stylesheet from the build in the public page")
+        return found.group(1)
 
     def api(self) -> str:
         answer = self.get("/api/config/")

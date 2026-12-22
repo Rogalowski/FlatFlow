@@ -1,6 +1,6 @@
 """Utilities, meters and tariffs of an apartment, including tariff versioning and cloning."""
 
-from datetime import timedelta
+from datetime import date, timedelta
 from typing import TYPE_CHECKING, Any
 
 from django.db import transaction
@@ -14,6 +14,7 @@ from apps.utilities.models import (
     Meter,
     TariffComponent,
     TariffVersion,
+    UtilityEntry,
     UtilityService,
 )
 
@@ -104,6 +105,7 @@ def save_tariff(
     touches_prices = components is not None or bool(set(changes or {}) - {"name", "valid_to"})
     if tariff.pk and touches_prices and _in_published_period(tariff):
         raise ApiError(409, "tariff_in_use", "The tariff is used in a published period; clone it")
+    is_new = tariff.pk is None
     for field, value in (changes or {}).items():
         setattr(tariff, field, value)
     if tariff.valid_to is not None and tariff.valid_to < tariff.valid_from:
@@ -136,7 +138,40 @@ def save_tariff(
                 )
                 for c in components
             )
+        if not tariff.is_template and (is_new or {"valid_from", "valid_to"} & set(changes or {})):
+            _repin_drafts(tariff)
     return get_tariff(tariff.utility_service.apartment, tariff.pk)
+
+
+def _covers(tariff: TariffVersion, day: date) -> bool:
+    return tariff.valid_from <= day and (tariff.valid_to is None or day <= tariff.valid_to)
+
+
+def _repin_drafts(tariff: TariffVersion) -> None:
+    """A new (or re-dated) version takes over the draft entries of its utility whose dated
+    tariff no longer covers their start and it does (G6 of stage 6: no ``tariff_not_valid``
+    left behind). Only never-published drafts: a reopened period is a correction and keeps its
+    rates; entries on a template stay. The old computed cost is cleared until recalculated."""
+    entries = (
+        UtilityEntry.objects.filter(
+            utility_service_id=tariff.utility_service_id,
+            billing_period__status=BillingPeriod.Status.DRAFT,
+            billing_period__published_at__isnull=True,
+            tariff_version__is_template=False,
+            date_from__gte=tariff.valid_from,
+        )
+        .exclude(tariff_version=tariff)
+        .select_related("tariff_version")
+    )
+    if tariff.valid_to is not None:
+        entries = entries.filter(date_from__lte=tariff.valid_to)
+    for entry in entries:
+        if not _covers(entry.tariff_version, entry.date_from):
+            entry.tariff_version = tariff
+            entry.calculated_usage = entry.calculated_cost_gross = None
+            entry.save(
+                update_fields=["tariff_version", "calculated_usage", "calculated_cost_gross"]
+            )
 
 
 def add_tariff(apartment: Apartment, data: TariffIn) -> TariffVersion:

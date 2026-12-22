@@ -234,6 +234,246 @@
         ]
       }
     },
+    "/api/auth/me/deletion/": {
+      "get": {
+        "operationId": "apps_accounts_api_deletion_state",
+        "summary": "Deletion State",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeletionOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "What has to happen before the account can be deleted (empty: nothing).",
+        "tags": [
+          "auth"
+        ],
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
+    "/api/auth/me/delete-request/": {
+      "post": {
+        "operationId": "apps_accounts_api_delete_request",
+        "summary": "Delete Request",
+        "parameters": [],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "description": "Mail the confirmation link, or 409 with the first obstacle.",
+        "tags": [
+          "auth"
+        ],
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
+    "/api/auth/delete-account/": {
+      "post": {
+        "operationId": "apps_accounts_api_delete_account",
+        "summary": "Delete Account",
+        "parameters": [],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "description": "The link from the mail, in the session of the same user: anonymize and log out.",
+        "tags": [
+          "auth"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TokenIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
+    "/api/apartments/overview/": {
+      "get": {
+        "operationId": "apps_reports_api_overview",
+        "summary": "Overview",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ApartmentCardOut"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            }
+          }
+        },
+        "description": "The user's apartments for the switcher (R11): role, residents, amount, next cleaning.",
+        "tags": [
+          "reports"
+        ],
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
+    "/api/apartments/{apartment_id}/dashboard/": {
+      "get": {
+        "operationId": "apps_reports_api_apartment_dashboard",
+        "summary": "Apartment Dashboard",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "apartment_id",
+            "schema": {
+              "title": "Apartment Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "Everything the dashboard shows, in one request (R10).",
+        "tags": [
+          "reports"
+        ],
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
+    "/api/apartments/{apartment_id}/reports/pdf/": {
+      "get": {
+        "operationId": "apps_reports_api_report",
+        "summary": "Report",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "apartment_id",
+            "schema": {
+              "title": "Apartment Id",
+              "type": "integer"
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "year",
+            "schema": {
+              "maximum": 2100,
+              "minimum": 2000,
+              "title": "Year",
+              "type": "integer"
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "month",
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 12,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Month"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "scope",
+            "schema": {
+              "default": "all",
+              "enum": [
+                "all",
+                "utilities",
+                "expenses"
+              ],
+              "title": "Scope",
+              "type": "string"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "lang",
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Language"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "description": "A month (``month``) or the whole ``year``: utilities, purchases or both, in ``lang``\n(default: the user's language); exactly what the user sees in the app (R4 of stage 8).",
+        "tags": [
+          "reports"
+        ],
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
     "/api/apartments/": {
       "get": {
         "operationId": "apps_apartments_api_list_apartments",
@@ -1028,6 +1268,229 @@
           },
           "required": true
         },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
+    "/api/apartments/{apartment_id}/tenancies/{tenancy_id}/remove/": {
+      "post": {
+        "operationId": "apps_apartments_api_remove_person",
+        "summary": "Remove Person",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "apartment_id",
+            "schema": {
+              "title": "Apartment Id",
+              "type": "integer"
+            },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "tenancy_id",
+            "schema": {
+              "title": "Tenancy Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenancyOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "Remove the person from the apartment: the stay ends and the access is cut off.",
+        "tags": [
+          "apartments"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RemoveIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
+    "/api/apartments/{apartment_id}/transfer/": {
+      "post": {
+        "operationId": "apps_apartments_api_offer_transfer",
+        "summary": "Offer Transfer",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "apartment_id",
+            "schema": {
+              "title": "Apartment Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TransferOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "The owner offers the apartment to another account; it moves when that person accepts.",
+        "tags": [
+          "apartments"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TransferIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
+    "/api/ownership-transfers/": {
+      "get": {
+        "operationId": "apps_apartments_api_list_transfers",
+        "summary": "List Transfers",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/TransferOut"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            }
+          }
+        },
+        "description": "Waiting offers the user made or got (each side sees only its own).",
+        "tags": [
+          "apartments"
+        ],
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
+    "/api/ownership-transfers/{transfer_id}/respond/": {
+      "post": {
+        "operationId": "apps_apartments_api_respond_transfer",
+        "summary": "Respond Transfer",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "transfer_id",
+            "schema": {
+              "title": "Transfer Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TransferOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "Only the recipient decides.",
+        "tags": [
+          "apartments"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RespondIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
+    "/api/ownership-transfers/{transfer_id}/cancel/": {
+      "post": {
+        "operationId": "apps_apartments_api_cancel_transfer",
+        "summary": "Cancel Transfer",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "transfer_id",
+            "schema": {
+              "title": "Transfer Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TransferOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "Only the owner who offered withdraws.",
+        "tags": [
+          "apartments"
+        ],
         "security": [
           {
             "SessionAuth": []
@@ -3688,11 +4151,129 @@
         ]
       }
     },
+    "/api/apartments/{apartment_id}/cleaning-bookings/": {
+      "post": {
+        "operationId": "apps_cleaning_api_book",
+        "summary": "Book",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "apartment_id",
+            "schema": {
+              "title": "Apartment Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssignmentOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "A resident takes a duty for himself (a day or the whole week).",
+        "tags": [
+          "cleaning"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BookingIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
+    "/api/cleaning-bookings/{assignment_id}/": {
+      "delete": {
+        "operationId": "apps_cleaning_api_unbook",
+        "summary": "Unbook",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "assignment_id",
+            "schema": {
+              "title": "Assignment Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "description": "The author calls his booking off.",
+        "tags": [
+          "cleaning"
+        ],
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
     "/api/cleaning-swaps/": {
       "get": {
         "operationId": "apps_cleaning_api_list_swaps",
         "summary": "List Swaps",
-        "parameters": [],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "apartment_id",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Apartment Id"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "PENDING",
+                    "ACCEPTED",
+                    "REJECTED",
+                    "CANCELLED"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            },
+            "required": false
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK",
@@ -3709,7 +4290,7 @@
             }
           }
         },
-        "description": "Swaps the user asked for or was asked about.",
+        "description": "Swaps the user asked for, was asked about or owns the apartment of; optionally of one\napartment and in one status (the calendar asks for its own).",
         "tags": [
           "cleaning"
         ],
@@ -4076,6 +4657,122 @@
         ]
       }
     },
+    "/api/apartments/{apartment_id}/audit/": {
+      "get": {
+        "operationId": "apps_audit_api_list_entries",
+        "summary": "List Entries",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "apartment_id",
+            "schema": {
+              "title": "Apartment Id",
+              "type": "integer"
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "module",
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Module"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "object_id",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Object Id"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "action",
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Action"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "page_size",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Page Size"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PagedAuditOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "Newest first, in pages; ``module`` / ``object_id`` / ``action`` narrow it down (the\nmaintenance card shows the ``DONE`` entries of its item).",
+        "tags": [
+          "audit"
+        ],
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
     "/api/notifications/": {
       "get": {
         "operationId": "apps_notifications_api_list_notifications",
@@ -4090,6 +4787,38 @@
               "type": "boolean"
             },
             "required": false
+          },
+          {
+            "in": "query",
+            "name": "page_size",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Page Size"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            },
+            "required": false
           }
         ],
         "responses": {
@@ -4098,17 +4827,13 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/NotificationOut"
-                  },
-                  "title": "Response",
-                  "type": "array"
+                  "$ref": "#/components/schemas/PagedNotificationOut"
                 }
               }
             }
           }
         },
-        "description": "The newest notifications of the user (at most 100).",
+        "description": "The user's notifications, newest first, in pages (the bell asks for ``page_size=5``).",
         "tags": [
           "notifications"
         ],
@@ -4149,6 +4874,307 @@
           },
           "required": true
         },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
+    "/api/notifications/settings/": {
+      "get": {
+        "operationId": "apps_notifications_api_get_channels",
+        "summary": "Get Channels",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChannelsOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "The user's channels and categories (K1 of stage 7).",
+        "tags": [
+          "notifications"
+        ],
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      },
+      "patch": {
+        "operationId": "apps_notifications_api_update_channels",
+        "summary": "Update Channels",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChannelsOut"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "notifications"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChannelsPatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
+    "/api/notifications/telegram/link/": {
+      "post": {
+        "operationId": "apps_notifications_api_telegram_link",
+        "summary": "Telegram Link",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LinkOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "A one-time link to the bot (15 minutes): \"Start\" there connects the chat (K3).",
+        "tags": [
+          "notifications"
+        ],
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
+    "/api/notifications/telegram/check/": {
+      "post": {
+        "operationId": "apps_notifications_api_telegram_check",
+        "summary": "Telegram Check",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChannelsOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "Read the bot's new messages now (the timer does it every minute) and say the state.",
+        "tags": [
+          "notifications"
+        ],
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
+    "/api/notifications/telegram/": {
+      "delete": {
+        "operationId": "apps_notifications_api_telegram_disconnect",
+        "summary": "Telegram Disconnect",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChannelsOut"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "notifications"
+        ],
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
+    "/api/notifications/whatsapp/": {
+      "put": {
+        "operationId": "apps_notifications_api_whatsapp_save",
+        "summary": "Whatsapp Save",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChannelsOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "The number and the CallMeBot key, encrypted; never returned (K4).",
+        "tags": [
+          "notifications"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WhatsAppIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      },
+      "delete": {
+        "operationId": "apps_notifications_api_whatsapp_disconnect",
+        "summary": "Whatsapp Disconnect",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChannelsOut"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "notifications"
+        ],
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
+    "/api/notifications/whatsapp/test/": {
+      "post": {
+        "operationId": "apps_notifications_api_whatsapp_test",
+        "summary": "Whatsapp Test",
+        "parameters": [],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "tags": [
+          "notifications"
+        ],
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
+    "/api/usage/events/": {
+      "post": {
+        "operationId": "apps_usage_api_record_events",
+        "summary": "Record Events",
+        "parameters": [],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "description": "Screens opened and controls clicked (names only, H9 of stage 10); no rate limit (H0).",
+        "tags": [
+          "usage"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EventsIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
+    "/api/usage/stats/": {
+      "get": {
+        "operationId": "apps_usage_api_usage_stats",
+        "summary": "Usage Stats",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "days",
+            "schema": {
+              "default": 30,
+              "maximum": 365,
+              "minimum": 1,
+              "title": "Days",
+              "type": "integer"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StatsOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "The summary of the last ``days`` days, for the superuser of the system.",
+        "tags": [
+          "usage"
+        ],
         "security": [
           {
             "SessionAuth": []
@@ -4233,6 +5259,14 @@
             "title": "Display Name",
             "type": "string"
           },
+          "last_name": {
+            "title": "Last Name",
+            "type": "string"
+          },
+          "phone": {
+            "title": "Phone",
+            "type": "string"
+          },
           "preferred_language": {
             "title": "Preferred Language",
             "type": "string"
@@ -4247,6 +5281,14 @@
           },
           "is_staff": {
             "title": "Is Staff",
+            "type": "boolean"
+          },
+          "is_superuser": {
+            "title": "Is Superuser",
+            "type": "boolean"
+          },
+          "can_create_apartment": {
+            "title": "Can Create Apartment",
             "type": "boolean"
           },
           "apartments": {
@@ -4265,10 +5307,14 @@
           "id",
           "email",
           "display_name",
+          "last_name",
+          "phone",
           "preferred_language",
           "color_hex",
           "theme_from_color",
           "is_staff",
+          "is_superuser",
+          "can_create_apartment",
           "apartments",
           "unread_notifications"
         ],
@@ -4334,6 +5380,17 @@
             "title": "Display Name",
             "type": "string"
           },
+          "last_name": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Last Name",
+            "type": "string"
+          },
+          "phone": {
+            "maxLength": 30,
+            "title": "Phone",
+            "type": "string"
+          },
           "preferred_language": {
             "allOf": [
               {
@@ -4345,7 +5402,9 @@
         },
         "required": [
           "email",
-          "display_name"
+          "display_name",
+          "last_name",
+          "phone"
         ],
         "title": "SignupIn",
         "type": "object"
@@ -4364,6 +5423,31 @@
               }
             ],
             "title": "Display Name"
+          },
+          "last_name": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Name"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "maxLength": 30,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
           },
           "preferred_language": {
             "anyOf": [
@@ -4423,6 +5507,918 @@
           "color_hex"
         ],
         "title": "UserColorOut",
+        "type": "object"
+      },
+      "BlockerOut": {
+        "description": "``account_has_tenancy`` / ``account_owns_apartments`` / ``account_has_unpaid_shares``\n(with the apartments) / ``last_superuser``.",
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "apartments": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Apartments",
+            "type": "array"
+          }
+        },
+        "required": [
+          "code",
+          "apartments"
+        ],
+        "title": "BlockerOut",
+        "type": "object"
+      },
+      "DeletionOut": {
+        "properties": {
+          "blockers": {
+            "items": {
+              "$ref": "#/components/schemas/BlockerOut"
+            },
+            "title": "Blockers",
+            "type": "array"
+          }
+        },
+        "required": [
+          "blockers"
+        ],
+        "title": "DeletionOut",
+        "type": "object"
+      },
+      "ApartmentCardOut": {
+        "description": "One apartment in the switcher; ``amount``: to collect (owner) or to pay (resident).",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "address": {
+            "title": "Address",
+            "type": "string"
+          },
+          "is_owner": {
+            "title": "Is Owner",
+            "type": "boolean"
+          },
+          "role": {
+            "title": "Role",
+            "type": "string"
+          },
+          "theme_preset": {
+            "title": "Theme Preset",
+            "type": "string"
+          },
+          "residents_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Residents Count"
+          },
+          "amount": {
+            "title": "Amount",
+            "type": "string"
+          },
+          "overdue": {
+            "title": "Overdue",
+            "type": "boolean"
+          },
+          "next_cleaning": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NextCleaningOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "address",
+          "is_owner",
+          "role",
+          "theme_preset",
+          "residents_count",
+          "amount",
+          "overdue",
+          "next_cleaning"
+        ],
+        "title": "ApartmentCardOut",
+        "type": "object"
+      },
+      "NextCleaningOut": {
+        "properties": {
+          "week_start": {
+            "format": "date",
+            "title": "Week Start",
+            "type": "string"
+          },
+          "assigned_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assigned Date"
+          },
+          "duty_name": {
+            "title": "Duty Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "week_start",
+          "assigned_date",
+          "duty_name"
+        ],
+        "title": "NextCleaningOut",
+        "type": "object"
+      },
+      "AssignmentOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "schedule_slot_id": {
+            "title": "Schedule Slot Id",
+            "type": "integer"
+          },
+          "week_start": {
+            "format": "date",
+            "title": "Week Start",
+            "type": "string"
+          },
+          "duty_type_id": {
+            "title": "Duty Type Id",
+            "type": "integer"
+          },
+          "duty_name": {
+            "title": "Duty Name",
+            "type": "string"
+          },
+          "color_hex": {
+            "title": "Color Hex",
+            "type": "string"
+          },
+          "assigned_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assigned Date"
+          },
+          "users": {
+            "items": {
+              "$ref": "#/components/schemas/PersonOut"
+            },
+            "title": "Users",
+            "type": "array"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "completed_by_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completed By Id"
+          },
+          "completed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completed At"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "booked_by_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Booked By Id"
+          }
+        },
+        "required": [
+          "id",
+          "schedule_slot_id",
+          "week_start",
+          "duty_type_id",
+          "duty_name",
+          "color_hex",
+          "assigned_date",
+          "users",
+          "status",
+          "completed_by_id",
+          "completed_at",
+          "note",
+          "booked_by_id"
+        ],
+        "title": "AssignmentOut",
+        "type": "object"
+      },
+      "AuditOut": {
+        "description": "One change; ``people`` names the user ids in ``changes`` (e.g. ``paid_by_id``).",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "module": {
+            "title": "Module",
+            "type": "string"
+          },
+          "action": {
+            "title": "Action",
+            "type": "string"
+          },
+          "object_type": {
+            "title": "Object Type",
+            "type": "string"
+          },
+          "object_id": {
+            "title": "Object Id",
+            "type": "integer"
+          },
+          "object_label": {
+            "title": "Object Label",
+            "type": "string"
+          },
+          "changes": {
+            "additionalProperties": {
+              "items": {},
+              "type": "array"
+            },
+            "title": "Changes",
+            "type": "object"
+          },
+          "people": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "People",
+            "type": "object"
+          },
+          "actor_id": {
+            "title": "Actor Id",
+            "type": "integer"
+          },
+          "actor_name": {
+            "title": "Actor Name",
+            "type": "string"
+          },
+          "actor_color": {
+            "title": "Actor Color",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "module",
+          "action",
+          "object_type",
+          "object_id",
+          "object_label",
+          "changes",
+          "people",
+          "actor_id",
+          "actor_name",
+          "actor_color",
+          "created_at"
+        ],
+        "title": "AuditOut",
+        "type": "object"
+      },
+      "CleaningTileOut": {
+        "properties": {
+          "has_duties": {
+            "title": "Has Duties",
+            "type": "boolean"
+          },
+          "weeks": {
+            "items": {
+              "$ref": "#/components/schemas/WeekOut"
+            },
+            "title": "Weeks",
+            "type": "array"
+          },
+          "unplanned_weeks": {
+            "title": "Unplanned Weeks",
+            "type": "integer"
+          },
+          "current_done": {
+            "title": "Current Done",
+            "type": "integer"
+          },
+          "current_total": {
+            "title": "Current Total",
+            "type": "integer"
+          },
+          "my_next": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AssignmentOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "has_duties",
+          "weeks",
+          "unplanned_weeks",
+          "current_done",
+          "current_total",
+          "my_next"
+        ],
+        "title": "CleaningTileOut",
+        "type": "object"
+      },
+      "DashboardOut": {
+        "properties": {
+          "today": {
+            "format": "date",
+            "title": "Today",
+            "type": "string"
+          },
+          "is_owner": {
+            "title": "Is Owner",
+            "type": "boolean"
+          },
+          "utilities": {
+            "$ref": "#/components/schemas/UtilitiesTileOut"
+          },
+          "payments": {
+            "$ref": "#/components/schemas/PaymentsTileOut"
+          },
+          "expenses": {
+            "$ref": "#/components/schemas/ExpensesTileOut"
+          },
+          "cleaning": {
+            "$ref": "#/components/schemas/CleaningTileOut"
+          },
+          "maintenance": {
+            "items": {
+              "$ref": "#/components/schemas/ItemOut"
+            },
+            "title": "Maintenance",
+            "type": "array"
+          },
+          "activity": {
+            "items": {
+              "$ref": "#/components/schemas/AuditOut"
+            },
+            "title": "Activity",
+            "type": "array"
+          }
+        },
+        "required": [
+          "today",
+          "is_owner",
+          "utilities",
+          "payments",
+          "expenses",
+          "cleaning",
+          "maintenance",
+          "activity"
+        ],
+        "title": "DashboardOut",
+        "type": "object"
+      },
+      "DraftOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "label"
+        ],
+        "title": "DraftOut",
+        "type": "object"
+      },
+      "ExpensesTileOut": {
+        "description": "``*_spent``: purchases only; ``ranking``: the yearly balance of the queue, highest first.",
+        "properties": {
+          "billing_year": {
+            "title": "Billing Year",
+            "type": "integer"
+          },
+          "year_spent": {
+            "title": "Year Spent",
+            "type": "string"
+          },
+          "month_spent": {
+            "title": "Month Spent",
+            "type": "string"
+          },
+          "next_user": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RankOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ranking": {
+            "items": {
+              "$ref": "#/components/schemas/RankOut"
+            },
+            "title": "Ranking",
+            "type": "array"
+          }
+        },
+        "required": [
+          "billing_year",
+          "year_spent",
+          "month_spent",
+          "next_user",
+          "ranking"
+        ],
+        "title": "ExpensesTileOut",
+        "type": "object"
+      },
+      "ItemOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "last_done_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Done Date"
+          },
+          "interval_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Interval Days"
+          },
+          "vendor_info": {
+            "title": "Vendor Info",
+            "type": "string"
+          },
+          "purchase_url": {
+            "title": "Purchase Url",
+            "type": "string"
+          },
+          "notify_email_enabled": {
+            "title": "Notify Email Enabled",
+            "type": "boolean"
+          },
+          "last_notified_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Notified At"
+          },
+          "next_due_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Due Date"
+          },
+          "days_left": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Days Left"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "last_done_date",
+          "interval_days",
+          "vendor_info",
+          "purchase_url",
+          "notify_email_enabled",
+          "last_notified_at",
+          "next_due_date",
+          "days_left",
+          "state"
+        ],
+        "title": "ItemOut",
+        "type": "object"
+      },
+      "MonthCostOut": {
+        "description": "The apartment's gross utilities of a month; ``cost`` ``null``: no published bill.",
+        "properties": {
+          "year": {
+            "title": "Year",
+            "type": "integer"
+          },
+          "month": {
+            "title": "Month",
+            "type": "integer"
+          },
+          "cost": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost"
+          }
+        },
+        "required": [
+          "year",
+          "month",
+          "cost"
+        ],
+        "title": "MonthCostOut",
+        "type": "object"
+      },
+      "OwnShareOut": {
+        "properties": {
+          "billing_period_id": {
+            "title": "Billing Period Id",
+            "type": "integer"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "due_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due Date"
+          },
+          "remaining_amount": {
+            "title": "Remaining Amount",
+            "type": "string"
+          },
+          "payment_status": {
+            "title": "Payment Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "billing_period_id",
+          "label",
+          "due_date",
+          "remaining_amount",
+          "payment_status"
+        ],
+        "title": "OwnShareOut",
+        "type": "object"
+      },
+      "PaymentsTileOut": {
+        "description": "``own_*``: the user's own shares (he has a stay here); the rest: the owner's view of\nthe others' shares (``paid_count`` / ``share_count`` of the last published period).",
+        "properties": {
+          "own_due": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Own Due"
+          },
+          "own_overdue_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Own Overdue Count"
+          },
+          "own_next": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OwnShareOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "to_collect": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "To Collect"
+          },
+          "overdue_amount": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Overdue Amount"
+          },
+          "overdue_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Overdue Count"
+          },
+          "paid_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paid Count"
+          },
+          "share_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Share Count"
+          }
+        },
+        "required": [
+          "own_due",
+          "own_overdue_count",
+          "own_next",
+          "to_collect",
+          "overdue_amount",
+          "overdue_count",
+          "paid_count",
+          "share_count"
+        ],
+        "title": "PaymentsTileOut",
+        "type": "object"
+      },
+      "PersonOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "display_name": {
+            "title": "Display Name",
+            "type": "string"
+          },
+          "color_hex": {
+            "title": "Color Hex",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "display_name",
+          "color_hex"
+        ],
+        "title": "PersonOut",
+        "type": "object"
+      },
+      "RankOut": {
+        "properties": {
+          "user_id": {
+            "title": "User Id",
+            "type": "integer"
+          },
+          "display_name": {
+            "title": "Display Name",
+            "type": "string"
+          },
+          "color_hex": {
+            "title": "Color Hex",
+            "type": "string"
+          },
+          "total": {
+            "title": "Total",
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_id",
+          "display_name",
+          "color_hex",
+          "total"
+        ],
+        "title": "RankOut",
+        "type": "object"
+      },
+      "UtilitiesTileOut": {
+        "properties": {
+          "latest": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MonthCostOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "previous": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MonthCostOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "change_percent": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Change Percent"
+          },
+          "series": {
+            "items": {
+              "$ref": "#/components/schemas/MonthCostOut"
+            },
+            "title": "Series",
+            "type": "array"
+          },
+          "draft": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DraftOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "latest",
+          "previous",
+          "change_percent",
+          "series",
+          "draft"
+        ],
+        "title": "UtilitiesTileOut",
+        "type": "object"
+      },
+      "WeekOut": {
+        "properties": {
+          "week_start": {
+            "format": "date",
+            "title": "Week Start",
+            "type": "string"
+          },
+          "week_end": {
+            "format": "date",
+            "title": "Week End",
+            "type": "string"
+          },
+          "planned": {
+            "title": "Planned",
+            "type": "boolean"
+          },
+          "is_skipped": {
+            "title": "Is Skipped",
+            "type": "boolean"
+          },
+          "assignments": {
+            "items": {
+              "$ref": "#/components/schemas/AssignmentOut"
+            },
+            "title": "Assignments",
+            "type": "array"
+          }
+        },
+        "required": [
+          "week_start",
+          "week_end",
+          "planned",
+          "is_skipped",
+          "assignments"
+        ],
+        "title": "WeekOut",
         "type": "object"
       },
       "ApartmentOut": {
@@ -4486,6 +6482,9 @@
             "title": "Transfer Title Template",
             "type": "string"
           },
+          "residents_see": {
+            "$ref": "#/components/schemas/ResidentsSee"
+          },
           "owner_name": {
             "title": "Owner Name",
             "type": "string"
@@ -4514,12 +6513,23 @@
           "bank_recipient_name",
           "blik_phone",
           "transfer_title_template",
+          "residents_see",
           "owner_name",
           "is_owner",
           "created_at"
         ],
         "title": "ApartmentOut",
         "type": "object"
+      },
+      "ResidentsSee": {
+        "description": "What a resident sees of the others' bills (R1 of stage 8).",
+        "enum": [
+          "NONE",
+          "SHARES",
+          "SHARES_AND_RENTS"
+        ],
+        "title": "ResidentsSee",
+        "type": "string"
       },
       "ApartmentIn": {
         "properties": {
@@ -4589,6 +6599,14 @@
             "minLength": 0,
             "title": "Transfer Title Template",
             "type": "string"
+          },
+          "residents_see": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ResidentsSee"
+              }
+            ],
+            "default": "NONE"
           }
         },
         "required": [
@@ -4735,6 +6753,16 @@
               }
             ],
             "title": "Transfer Title Template"
+          },
+          "residents_see": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ResidentsSee"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "title": "ApartmentPatch",
@@ -4979,7 +7007,7 @@
         "type": "object"
       },
       "TenancyOut": {
-        "description": "A stay. For a co-tenant the private fields are ``null``: e-mail and rent are visible to the\nowner and to the person themselves, the access flags only to the owner.",
+        "description": "A stay. For a co-tenant the private fields are ``null``: e-mail, last name, phone and rent\nare visible to the owner and to the person themselves (the rent also when the owner shares\nrents with the residents, R1 of stage 8), the access flags only to the owner. A deleted\naccount (``account_removed``) has no contact data for anybody.",
         "properties": {
           "id": {
             "title": "Id",
@@ -5015,6 +7043,28 @@
               }
             ],
             "title": "Email"
+          },
+          "last_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Name"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
           },
           "role": {
             "title": "Role",
@@ -5074,6 +7124,10 @@
               }
             ],
             "title": "Access Revoked At"
+          },
+          "account_removed": {
+            "title": "Account Removed",
+            "type": "boolean"
           }
         },
         "required": [
@@ -5084,19 +7138,22 @@
           "display_name",
           "color_hex",
           "email",
+          "last_name",
+          "phone",
           "role",
           "start_date",
           "end_date",
           "monthly_rent",
           "status",
           "access_revoked",
-          "access_revoked_at"
+          "access_revoked_at",
+          "account_removed"
         ],
         "title": "TenancyOut",
         "type": "object"
       },
       "TenancyCreateIn": {
-        "description": "New stay; ``monthly_rent`` omitted = the room's base rent, ``null`` = no rent.",
+        "description": "New stay; ``monthly_rent`` omitted = the room's base rent, ``null`` = no rent. Last name\nand phone are required (K7 of stage 7); an existing account keeps what it has.",
         "properties": {
           "room_id": {
             "title": "Room Id",
@@ -5111,6 +7168,17 @@
             "maxLength": 100,
             "minLength": 1,
             "title": "Display Name",
+            "type": "string"
+          },
+          "last_name": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Last Name",
+            "type": "string"
+          },
+          "phone": {
+            "maxLength": 30,
+            "title": "Phone",
             "type": "string"
           },
           "preferred_language": {
@@ -5163,12 +7231,15 @@
           "room_id",
           "email",
           "display_name",
+          "last_name",
+          "phone",
           "start_date"
         ],
         "title": "TenancyCreateIn",
         "type": "object"
       },
       "TenancyPatch": {
+        "description": "``last_name`` / ``phone``: the owner fills an empty field of the person (K9).",
         "properties": {
           "start_date": {
             "anyOf": [
@@ -5208,6 +7279,31 @@
               }
             ],
             "title": "Monthly Rent"
+          },
+          "last_name": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Name"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "maxLength": 30,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
           }
         },
         "title": "TenancyPatch",
@@ -5262,6 +7358,17 @@
             "title": "Display Name",
             "type": "string"
           },
+          "last_name": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Last Name",
+            "type": "string"
+          },
+          "phone": {
+            "maxLength": 30,
+            "title": "Phone",
+            "type": "string"
+          },
           "preferred_language": {
             "allOf": [
               {
@@ -5306,7 +7413,9 @@
         "required": [
           "end_date",
           "email",
-          "display_name"
+          "display_name",
+          "last_name",
+          "phone"
         ],
         "title": "ReplaceIn",
         "type": "object"
@@ -5320,6 +7429,171 @@
           }
         },
         "title": "RevokeIn",
+        "type": "object"
+      },
+      "RemoveIn": {
+        "description": "Remove a person from the apartment (H8 of stage 10): the stay ends on ``end_date``\n(default today) and the access is cut off; the history and the bills stay.",
+        "properties": {
+          "end_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Date"
+          },
+          "revoke_access": {
+            "default": true,
+            "title": "Revoke Access",
+            "type": "boolean"
+          }
+        },
+        "title": "RemoveIn",
+        "type": "object"
+      },
+      "TransferOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "apartment_id": {
+            "title": "Apartment Id",
+            "type": "integer"
+          },
+          "apartment_name": {
+            "title": "Apartment Name",
+            "type": "string"
+          },
+          "from_user_id": {
+            "title": "From User Id",
+            "type": "integer"
+          },
+          "from_name": {
+            "title": "From Name",
+            "type": "string"
+          },
+          "to_user_id": {
+            "title": "To User Id",
+            "type": "integer"
+          },
+          "to_name": {
+            "title": "To Name",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "responded_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Responded At"
+          }
+        },
+        "required": [
+          "id",
+          "apartment_id",
+          "apartment_name",
+          "from_user_id",
+          "from_name",
+          "to_user_id",
+          "to_name",
+          "status",
+          "created_at",
+          "responded_at"
+        ],
+        "title": "TransferOut",
+        "type": "object"
+      },
+      "TransferIn": {
+        "description": "The next owner by e-mail. An address without an account needs the person's name, last\nname and phone (K5, K7 of stage 7); an existing account keeps its data.",
+        "properties": {
+          "email": {
+            "maxLength": 254,
+            "title": "Email",
+            "type": "string"
+          },
+          "display_name": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Display Name"
+          },
+          "last_name": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Name"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "maxLength": 30,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          },
+          "preferred_language": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Language"
+              }
+            ],
+            "default": "pl"
+          }
+        },
+        "required": [
+          "email"
+        ],
+        "title": "TransferIn",
+        "type": "object"
+      },
+      "RespondIn": {
+        "properties": {
+          "accept": {
+            "title": "Accept",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "accept"
+        ],
+        "title": "RespondIn",
         "type": "object"
       },
       "UtilityOut": {
@@ -6356,6 +8630,143 @@
         "title": "EntryOut",
         "type": "object"
       },
+      "OtherShareOut": {
+        "description": "Another person's share as a participant sees it (R2 of stage 8): the utilities always,\nthe rent, totals and payment state only when the owner shares rents (else ``null``); never\nthe share id, the payments, the transfer title or the due date (only the own bill has them).",
+        "properties": {
+          "tenancy_id": {
+            "title": "Tenancy Id",
+            "type": "integer"
+          },
+          "user_id": {
+            "title": "User Id",
+            "type": "integer"
+          },
+          "display_name": {
+            "title": "Display Name",
+            "type": "string"
+          },
+          "color_hex": {
+            "title": "Color Hex",
+            "type": "string"
+          },
+          "days_present": {
+            "title": "Days Present",
+            "type": "integer"
+          },
+          "room_weight_snapshot": {
+            "title": "Room Weight Snapshot",
+            "type": "string"
+          },
+          "effective_weight_snapshot": {
+            "title": "Effective Weight Snapshot",
+            "type": "string"
+          },
+          "excluded_services": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Excluded Services",
+            "type": "array"
+          },
+          "media_breakdown": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Media Breakdown",
+            "type": "object"
+          },
+          "media_total": {
+            "title": "Media Total",
+            "type": "string"
+          },
+          "rent_amount": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rent Amount"
+          },
+          "manual_adjustment": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Manual Adjustment"
+          },
+          "grand_total": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Grand Total"
+          },
+          "amount_paid": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount Paid"
+          },
+          "remaining_amount": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remaining Amount"
+          },
+          "payment_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Payment Status"
+          }
+        },
+        "required": [
+          "tenancy_id",
+          "user_id",
+          "display_name",
+          "color_hex",
+          "days_present",
+          "room_weight_snapshot",
+          "effective_weight_snapshot",
+          "excluded_services",
+          "media_breakdown",
+          "media_total",
+          "rent_amount",
+          "manual_adjustment",
+          "grand_total",
+          "amount_paid",
+          "remaining_amount",
+          "payment_status"
+        ],
+        "title": "OtherShareOut",
+        "type": "object"
+      },
       "PaymentOut": {
         "properties": {
           "id": {
@@ -6397,7 +8808,7 @@
         "type": "object"
       },
       "PeriodOut": {
-        "description": "A period with its entries; ``shares`` are all of them for the owner, the own one for a\nparticipant.",
+        "description": "A period with its entries; ``shares`` are all of them for the owner, the own one for a\nparticipant, who also gets the others in ``other_shares`` when the owner shares them.\n``missing_utilities``: active utilities without an entry (drafts only).",
         "properties": {
           "id": {
             "title": "Id",
@@ -6498,6 +8909,20 @@
             },
             "title": "Shares",
             "type": "array"
+          },
+          "other_shares": {
+            "items": {
+              "$ref": "#/components/schemas/OtherShareOut"
+            },
+            "title": "Other Shares",
+            "type": "array"
+          },
+          "missing_utilities": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Missing Utilities",
+            "type": "array"
           }
         },
         "required": [
@@ -6517,7 +8942,9 @@
           "notes",
           "total_gross",
           "entries",
-          "shares"
+          "shares",
+          "other_shares",
+          "missing_utilities"
         ],
         "title": "PeriodOut",
         "type": "object"
@@ -6699,7 +9126,7 @@
         "type": "object"
       },
       "WarningOut": {
-        "description": "Soft warning, never a block. ``reading_gap``: ``value_before`` differs from the meter's\nlast reading (``meter_id``, ``expected``, ``actual``). ``tariff_not_valid``: the pinned tariff\nis not valid at the period's start (``tariff_version_id``).",
+        "description": "Soft warning, never a block. ``reading_gap``: ``value_before`` differs from the meter's\nlast reading (``meter_id``, ``expected``, ``actual``). ``tariff_not_valid``: the pinned tariff\nis not valid at the period's start (``tariff_version_id``). ``reading_missing``: a metered\nutility without readings, quantity or a manual cost (G7 of stage 6).",
         "properties": {
           "code": {
             "title": "Code",
@@ -6757,7 +9184,7 @@
         "type": "object"
       },
       "PeriodIn": {
-        "description": "Dates omitted: the whole month. ``label`` omitted: MM/YYYY or the date range.",
+        "description": "Dates omitted: the whole month. ``label`` omitted: MM/YYYY or the date range.\n``with_entries``: an entry for every active utility with a tariff valid at the start (the\nothers are listed in ``missing_utilities``; G7 of stage 6).",
         "properties": {
           "year": {
             "maximum": 2100,
@@ -6833,6 +9260,11 @@
             "minLength": 0,
             "title": "Notes",
             "type": "string"
+          },
+          "with_entries": {
+            "default": false,
+            "title": "With Entries",
+            "type": "boolean"
           }
         },
         "required": [
@@ -7992,124 +10424,6 @@
         "title": "DutyPatch",
         "type": "object"
       },
-      "AssignmentOut": {
-        "properties": {
-          "id": {
-            "title": "Id",
-            "type": "integer"
-          },
-          "schedule_slot_id": {
-            "title": "Schedule Slot Id",
-            "type": "integer"
-          },
-          "week_start": {
-            "format": "date",
-            "title": "Week Start",
-            "type": "string"
-          },
-          "duty_type_id": {
-            "title": "Duty Type Id",
-            "type": "integer"
-          },
-          "duty_name": {
-            "title": "Duty Name",
-            "type": "string"
-          },
-          "color_hex": {
-            "title": "Color Hex",
-            "type": "string"
-          },
-          "assigned_date": {
-            "anyOf": [
-              {
-                "format": "date",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Assigned Date"
-          },
-          "users": {
-            "items": {
-              "$ref": "#/components/schemas/PersonOut"
-            },
-            "title": "Users",
-            "type": "array"
-          },
-          "status": {
-            "title": "Status",
-            "type": "string"
-          },
-          "completed_by_id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Completed By Id"
-          },
-          "completed_at": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Completed At"
-          },
-          "note": {
-            "title": "Note",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "schedule_slot_id",
-          "week_start",
-          "duty_type_id",
-          "duty_name",
-          "color_hex",
-          "assigned_date",
-          "users",
-          "status",
-          "completed_by_id",
-          "completed_at",
-          "note"
-        ],
-        "title": "AssignmentOut",
-        "type": "object"
-      },
-      "PersonOut": {
-        "properties": {
-          "id": {
-            "title": "Id",
-            "type": "integer"
-          },
-          "display_name": {
-            "title": "Display Name",
-            "type": "string"
-          },
-          "color_hex": {
-            "title": "Color Hex",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "display_name",
-          "color_hex"
-        ],
-        "title": "PersonOut",
-        "type": "object"
-      },
       "SlotOut": {
         "properties": {
           "id": {
@@ -8388,7 +10702,47 @@
         "title": "StatusIn",
         "type": "object"
       },
+      "BookingIn": {
+        "description": "A resident takes a duty for himself (H6 of stage 10): ``assigned_date`` omitted = the\nwhole week starting on ``week_start`` (a Monday).",
+        "properties": {
+          "week_start": {
+            "format": "date",
+            "title": "Week Start",
+            "type": "string"
+          },
+          "duty_type_id": {
+            "title": "Duty Type Id",
+            "type": "integer"
+          },
+          "assigned_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assigned Date"
+          },
+          "note": {
+            "default": "",
+            "maxLength": 200,
+            "minLength": 0,
+            "title": "Note",
+            "type": "string"
+          }
+        },
+        "required": [
+          "week_start",
+          "duty_type_id"
+        ],
+        "title": "BookingIn",
+        "type": "object"
+      },
       "SwapOut": {
+        "description": "``from_user``: whose duty went to the target; ``applied_at`` empty = an older request\nthat only its acceptance applies.",
         "properties": {
           "id": {
             "title": "Id",
@@ -8399,6 +10753,9 @@
             "type": "integer"
           },
           "requester": {
+            "$ref": "#/components/schemas/PersonOut"
+          },
+          "from_user": {
             "$ref": "#/components/schemas/PersonOut"
           },
           "target_user": {
@@ -8419,6 +10776,27 @@
             ],
             "title": "Target Assignment Id"
           },
+          "duty_name": {
+            "title": "Duty Name",
+            "type": "string"
+          },
+          "week_start": {
+            "format": "date",
+            "title": "Week Start",
+            "type": "string"
+          },
+          "assigned_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assigned Date"
+          },
           "status": {
             "title": "Status",
             "type": "string"
@@ -8431,6 +10809,18 @@
             "format": "date-time",
             "title": "Created At",
             "type": "string"
+          },
+          "applied_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Applied At"
           },
           "responded_at": {
             "anyOf": [
@@ -8449,19 +10839,24 @@
           "id",
           "apartment_id",
           "requester",
+          "from_user",
           "target_user",
           "source_assignment_id",
           "target_assignment_id",
+          "duty_name",
+          "week_start",
+          "assigned_date",
           "status",
           "message",
           "created_at",
+          "applied_at",
           "responded_at"
         ],
         "title": "SwapOut",
         "type": "object"
       },
       "SwapIn": {
-        "description": "``target_assignment_id``: a duty of the target given in exchange (optional).",
+        "description": "``target_assignment_id``: a duty of the target given in exchange (optional).\n``from_user_id``: only the owner, for one of the assigned people (his request, H5 of stage\n10, with ``message`` as the note); default: the requester himself.",
         "properties": {
           "source_assignment_id": {
             "title": "Source Assignment Id",
@@ -8482,6 +10877,17 @@
             ],
             "title": "Target Assignment Id"
           },
+          "from_user_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "From User Id"
+          },
           "message": {
             "default": "",
             "maxLength": 300,
@@ -8495,120 +10901,6 @@
           "target_user_id"
         ],
         "title": "SwapIn",
-        "type": "object"
-      },
-      "RespondIn": {
-        "properties": {
-          "accept": {
-            "title": "Accept",
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "accept"
-        ],
-        "title": "RespondIn",
-        "type": "object"
-      },
-      "ItemOut": {
-        "properties": {
-          "id": {
-            "title": "Id",
-            "type": "integer"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          },
-          "last_done_date": {
-            "anyOf": [
-              {
-                "format": "date",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Last Done Date"
-          },
-          "interval_days": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Interval Days"
-          },
-          "vendor_info": {
-            "title": "Vendor Info",
-            "type": "string"
-          },
-          "purchase_url": {
-            "title": "Purchase Url",
-            "type": "string"
-          },
-          "notify_email_enabled": {
-            "title": "Notify Email Enabled",
-            "type": "boolean"
-          },
-          "last_notified_at": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Last Notified At"
-          },
-          "next_due_date": {
-            "anyOf": [
-              {
-                "format": "date",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Next Due Date"
-          },
-          "days_left": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Days Left"
-          },
-          "state": {
-            "title": "State",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "name",
-          "last_done_date",
-          "interval_days",
-          "vendor_info",
-          "purchase_url",
-          "notify_email_enabled",
-          "last_notified_at",
-          "next_due_date",
-          "days_left",
-          "state"
-        ],
-        "title": "ItemOut",
         "type": "object"
       },
       "ItemIn": {
@@ -8778,6 +11070,92 @@
         "title": "MarkDoneIn",
         "type": "object"
       },
+      "Action": {
+        "enum": [
+          "CREATED",
+          "UPDATED",
+          "DELETED",
+          "DONE"
+        ],
+        "title": "Action",
+        "type": "string"
+      },
+      "Input": {
+        "properties": {
+          "page_size": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page Size"
+          },
+          "cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cursor"
+          }
+        },
+        "title": "Input",
+        "type": "object"
+      },
+      "Module": {
+        "enum": [
+          "EXPENSES",
+          "MAINTENANCE"
+        ],
+        "title": "Module",
+        "type": "string"
+      },
+      "PagedAuditOut": {
+        "properties": {
+          "previous": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous"
+          },
+          "next": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next"
+          },
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/AuditOut"
+            },
+            "title": "Results",
+            "type": "array"
+          }
+        },
+        "required": [
+          "previous",
+          "next",
+          "results"
+        ],
+        "title": "PagedAuditOut",
+        "type": "object"
+      },
       "NotificationOut": {
         "properties": {
           "id": {
@@ -8869,6 +11247,46 @@
         "title": "NotificationOut",
         "type": "object"
       },
+      "PagedNotificationOut": {
+        "properties": {
+          "previous": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous"
+          },
+          "next": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next"
+          },
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/NotificationOut"
+            },
+            "title": "Results",
+            "type": "array"
+          }
+        },
+        "required": [
+          "previous",
+          "next",
+          "results"
+        ],
+        "title": "PagedNotificationOut",
+        "type": "object"
+      },
       "MarkReadOut": {
         "properties": {
           "updated": {
@@ -8901,6 +11319,384 @@
           }
         },
         "title": "MarkReadIn",
+        "type": "object"
+      },
+      "Category": {
+        "description": "What a notification is about, for the user's choice of channels (K1 of stage 7).",
+        "enum": [
+          "BILLS",
+          "EXPENSES",
+          "CLEANING",
+          "MAINTENANCE",
+          "ACCOUNT"
+        ],
+        "title": "Category",
+        "type": "string"
+      },
+      "ChannelsOut": {
+        "description": "Categories each channel carries (only important events leave the app); whether\nTelegram is set up on this server and connected for the user.",
+        "properties": {
+          "email_categories": {
+            "items": {
+              "$ref": "#/components/schemas/Category"
+            },
+            "title": "Email Categories",
+            "type": "array"
+          },
+          "telegram_categories": {
+            "items": {
+              "$ref": "#/components/schemas/Category"
+            },
+            "title": "Telegram Categories",
+            "type": "array"
+          },
+          "whatsapp_categories": {
+            "items": {
+              "$ref": "#/components/schemas/Category"
+            },
+            "title": "Whatsapp Categories",
+            "type": "array"
+          },
+          "telegram_available": {
+            "title": "Telegram Available",
+            "type": "boolean"
+          },
+          "telegram_connected": {
+            "title": "Telegram Connected",
+            "type": "boolean"
+          },
+          "whatsapp_available": {
+            "title": "Whatsapp Available",
+            "type": "boolean"
+          },
+          "whatsapp_connected": {
+            "title": "Whatsapp Connected",
+            "type": "boolean"
+          },
+          "whatsapp_hint": {
+            "title": "Whatsapp Hint",
+            "type": "string"
+          }
+        },
+        "required": [
+          "email_categories",
+          "telegram_categories",
+          "whatsapp_categories",
+          "telegram_available",
+          "telegram_connected",
+          "whatsapp_available",
+          "whatsapp_connected",
+          "whatsapp_hint"
+        ],
+        "title": "ChannelsOut",
+        "type": "object"
+      },
+      "ChannelsPatch": {
+        "properties": {
+          "email_categories": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/Category"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email Categories"
+          },
+          "telegram_categories": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/Category"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Telegram Categories"
+          },
+          "whatsapp_categories": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/Category"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Whatsapp Categories"
+          }
+        },
+        "title": "ChannelsPatch",
+        "type": "object"
+      },
+      "LinkOut": {
+        "properties": {
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url"
+        ],
+        "title": "LinkOut",
+        "type": "object"
+      },
+      "WhatsAppIn": {
+        "description": "The number (international format) and the user's own CallMeBot key.",
+        "properties": {
+          "phone": {
+            "maxLength": 30,
+            "title": "Phone",
+            "type": "string"
+          },
+          "apikey": {
+            "maxLength": 64,
+            "minLength": 4,
+            "title": "Apikey",
+            "type": "string"
+          }
+        },
+        "required": [
+          "phone",
+          "apikey"
+        ],
+        "title": "WhatsAppIn",
+        "type": "object"
+      },
+      "EventIn": {
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/EventKind"
+          },
+          "name": {
+            "pattern": "^[A-Za-z0-9_.:-]{1,120}$",
+            "title": "Name",
+            "type": "string"
+          },
+          "route": {
+            "default": "",
+            "pattern": "^[A-Za-z0-9_.:-]{0,60}$",
+            "title": "Route",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "name"
+        ],
+        "title": "EventIn",
+        "type": "object"
+      },
+      "EventKind": {
+        "enum": [
+          "VIEW",
+          "CLICK"
+        ],
+        "title": "EventKind",
+        "type": "string"
+      },
+      "EventsIn": {
+        "description": "A batch from the browser (sent every few seconds and when the tab is hidden).",
+        "properties": {
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/EventIn"
+            },
+            "maxItems": 50,
+            "minItems": 1,
+            "title": "Events",
+            "type": "array"
+          }
+        },
+        "required": [
+          "events"
+        ],
+        "title": "EventsIn",
+        "type": "object"
+      },
+      "CountOut": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name",
+          "count"
+        ],
+        "title": "CountOut",
+        "type": "object"
+      },
+      "DayOut": {
+        "properties": {
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "events": {
+            "title": "Events",
+            "type": "integer"
+          },
+          "users": {
+            "title": "Users",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "day",
+          "events",
+          "users"
+        ],
+        "title": "DayOut",
+        "type": "object"
+      },
+      "PersonStatOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "display_name": {
+            "title": "Display Name",
+            "type": "string"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "events": {
+            "title": "Events",
+            "type": "integer"
+          },
+          "views": {
+            "title": "Views",
+            "type": "integer"
+          },
+          "clicks": {
+            "title": "Clicks",
+            "type": "integer"
+          },
+          "last_seen": {
+            "format": "date-time",
+            "title": "Last Seen",
+            "type": "string"
+          },
+          "top_page": {
+            "title": "Top Page",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "display_name",
+          "email",
+          "events",
+          "views",
+          "clicks",
+          "last_seen",
+          "top_page"
+        ],
+        "title": "PersonStatOut",
+        "type": "object"
+      },
+      "StatsOut": {
+        "description": "``active_*``: people with any event in the last 1 / 7 / 30 days; the rest over ``days``.",
+        "properties": {
+          "days": {
+            "title": "Days",
+            "type": "integer"
+          },
+          "users_total": {
+            "title": "Users Total",
+            "type": "integer"
+          },
+          "active_1": {
+            "title": "Active 1",
+            "type": "integer"
+          },
+          "active_7": {
+            "title": "Active 7",
+            "type": "integer"
+          },
+          "active_30": {
+            "title": "Active 30",
+            "type": "integer"
+          },
+          "views": {
+            "title": "Views",
+            "type": "integer"
+          },
+          "clicks": {
+            "title": "Clicks",
+            "type": "integer"
+          },
+          "per_day": {
+            "items": {
+              "$ref": "#/components/schemas/DayOut"
+            },
+            "title": "Per Day",
+            "type": "array"
+          },
+          "pages": {
+            "items": {
+              "$ref": "#/components/schemas/CountOut"
+            },
+            "title": "Pages",
+            "type": "array"
+          },
+          "actions": {
+            "items": {
+              "$ref": "#/components/schemas/CountOut"
+            },
+            "title": "Actions",
+            "type": "array"
+          },
+          "people": {
+            "items": {
+              "$ref": "#/components/schemas/PersonStatOut"
+            },
+            "title": "People",
+            "type": "array"
+          }
+        },
+        "required": [
+          "days",
+          "users_total",
+          "active_1",
+          "active_7",
+          "active_30",
+          "views",
+          "clicks",
+          "per_day",
+          "pages",
+          "actions",
+          "people"
+        ],
+        "title": "StatsOut",
         "type": "object"
       }
     },

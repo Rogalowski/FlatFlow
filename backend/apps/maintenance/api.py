@@ -24,29 +24,29 @@ def list_items(request: HttpRequest, apartment_id: int) -> QuerySet[MaintenanceI
 def create_item(
     request: HttpRequest, apartment_id: int, payload: ItemIn
 ) -> Status[MaintenanceItem]:
-    apartment = require_owner(current_user(request), apartment_id)
+    owner = current_user(request)
+    apartment = require_owner(owner, apartment_id)
     fields = payload.model_dump()
     fields["purchase_url"] = str(fields["purchase_url"] or "")
-    return Status(201, MaintenanceItem.objects.create(apartment=apartment, **fields))
+    return Status(201, services.add_item(apartment, owner, fields))
 
 
 @router.patch(BASE + "/{item_id}/", response=ItemOut)
 def update_item(
     request: HttpRequest, apartment_id: int, item_id: int, payload: ItemPatch
 ) -> MaintenanceItem:
-    item = services.get_item(require_owner(current_user(request), apartment_id), item_id)
+    owner = current_user(request)
+    item = services.get_item(require_owner(owner, apartment_id), item_id)
     changes = payload.changes()
     if "purchase_url" in changes:
         changes["purchase_url"] = str(changes["purchase_url"] or "")
-    for field, value in changes.items():
-        setattr(item, field, value)
-    item.save(update_fields=list(changes))
-    return item
+    return services.update_item(item, owner, changes)
 
 
 @router.delete(BASE + "/{item_id}/", response={204: None})
 def delete_item(request: HttpRequest, apartment_id: int, item_id: int) -> Status[None]:
-    services.get_item(require_owner(current_user(request), apartment_id), item_id).delete()
+    owner = current_user(request)
+    services.delete_item(services.get_item(require_owner(owner, apartment_id), item_id), owner)
     return Status(204, None)
 
 
@@ -55,7 +55,8 @@ def mark_done(
     request: HttpRequest, apartment_id: int, item_id: int, payload: MarkDoneIn
 ) -> MaintenanceItem:
     """'Done today' - any member (spec: a tenant marks the water filter change)."""
-    apartment = get_membership(current_user(request), apartment_id).apartment
+    user = current_user(request)
+    apartment = get_membership(user, apartment_id).apartment
     item = services.get_item(apartment, item_id)
     today = timezone.localdate()
-    return services.mark_done(item, payload.done_on or today, today)
+    return services.mark_done(item, payload.done_on or today, today, user)

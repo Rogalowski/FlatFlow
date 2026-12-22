@@ -5,6 +5,7 @@ from decimal import Decimal
 from functools import partial
 from typing import TYPE_CHECKING, Any
 
+from django.conf import settings
 from django.db import transaction
 from django.db.models import DecimalField, OuterRef, Q, QuerySet, Subquery, Sum, Value
 from django.db.models.functions import Coalesce
@@ -71,8 +72,37 @@ def create_period(apartment: Apartment, data: PeriodIn) -> BillingPeriod:
     )
     _check_dates(period)
     period.label = period.label or _label(period)
-    period.save()
+    with transaction.atomic():
+        period.save()
+        if data.with_entries:
+            _add_all_entries(period)
     return period
+
+
+def _add_all_entries(period: BillingPeriod) -> None:
+    """An entry per active utility with a dated tariff valid at the start (G7 of stage 6); the
+    owner then types the readings. Utilities without one stay out (``missing_utilities``)."""
+    services = period.apartment.utility_services.filter(is_active=True).order_by("sort_order", "id")
+    for service in services:
+        try:
+            tariff = _pick_tariff(service, period.date_from, None)
+        except ApiError:
+            continue
+        entry = UtilityEntry(billing_period=period, utility_service=service, tariff_version=tariff)
+        _sync_dates(entry, period)
+        entry.save()
+
+
+def missing_utilities(period: BillingPeriod) -> list[str]:
+    """Names of the active utilities without an entry in a draft (nothing for published)."""
+    if period.status != BillingPeriod.Status.DRAFT:
+        return []
+    return list(
+        period.apartment.utility_services.filter(is_active=True)
+        .exclude(entries__billing_period=period)
+        .order_by("sort_order", "id")
+        .values_list("name", flat=True)
+    )
 
 
 def require_draft(period: BillingPeriod) -> None:
@@ -145,6 +175,18 @@ def visible_shares(period: BillingPeriod, user: User) -> QuerySet[Share]:
     return shares if period.apartment.owner_id == user.pk else shares.filter(tenancy__user=user)
 
 
+def other_shares(period: BillingPeriod, user: User) -> list[Share]:
+    """The others' shares a participant may see (``Apartment.residents_see``, R1 of stage 8);
+    nothing for the owner, who has them all in ``visible_shares``."""
+    apartment = period.apartment
+    if apartment.owner_id == user.pk or apartment.residents_see == Apartment.ResidentsSee.NONE:
+        return []
+    shares = period.shares.select_related("tenancy__user").exclude(tenancy__user=user)
+    for share in shares:
+        share.billing_period = period  # the schema reads the apartment's choice from here
+    return list(shares)
+
+
 def period_total(period: BillingPeriod) -> Decimal:
     """Gross utilities of the period as billed (overrides included)."""
     annotated: Decimal | None = getattr(period, "billed_total", None)
@@ -192,6 +234,13 @@ def entry_warnings(entry: UtilityEntry) -> list[dict[str, Any]]:
         tariff.valid_from <= on and (tariff.valid_to is None or on <= tariff.valid_to)
     ):
         warnings.append({"code": "tariff_not_valid", "tariff_version_id": tariff.pk})
+    if (
+        entry.utility_service.is_metered
+        and entry.manual_quantity is None
+        and entry.override_cost_gross is None
+        and not entry.readings.all()
+    ):
+        warnings.append({"code": "reading_missing"})
     return warnings
 
 
@@ -489,6 +538,11 @@ def _tell_tenants(period: BillingPeriod, correction: bool) -> None:
     """The owner published it himself: only the other residents are told."""
     apartment = period.apartment
     url = f"/apartments/{apartment.pk}/billing/{period.pk}"
+    # The month's report (R9 of stage 8): a full address, the text also goes out by e-mail
+    report_url = (
+        f"{settings.SITE_URL}/apartments/{apartment.pk}/reports"
+        f"?year={period.year}&month={period.month}"
+    )
     shares = list(
         period.shares.select_related("tenancy__user").exclude(tenancy__user=apartment.owner)
     )
@@ -503,6 +557,7 @@ def _tell_tenants(period: BillingPeriod, correction: bool) -> None:
                 "remaining": share.remaining_amount,
                 "due_date": share.due_date,
                 "transfer_title": share.transfer_title,
+                "report_url": report_url,
             },
             apartment=apartment,
             related=share,

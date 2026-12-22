@@ -138,6 +138,127 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/auth/me/deletion/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Deletion State
+         * @description What has to happen before the account can be deleted (empty: nothing).
+         */
+        get: operations["apps_accounts_api_deletion_state"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/me/delete-request/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Delete Request
+         * @description Mail the confirmation link, or 409 with the first obstacle.
+         */
+        post: operations["apps_accounts_api_delete_request"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/delete-account/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Delete Account
+         * @description The link from the mail, in the session of the same user: anonymize and log out.
+         */
+        post: operations["apps_accounts_api_delete_account"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/apartments/overview/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Overview
+         * @description The user's apartments for the switcher (R11): role, residents, amount, next cleaning.
+         */
+        get: operations["apps_reports_api_overview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/apartments/{apartment_id}/dashboard/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Apartment Dashboard
+         * @description Everything the dashboard shows, in one request (R10).
+         */
+        get: operations["apps_reports_api_apartment_dashboard"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/apartments/{apartment_id}/reports/pdf/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Report
+         * @description A month (``month``) or the whole ``year``: utilities, purchases or both, in ``lang``
+         *     (default: the user's language); exactly what the user sees in the app (R4 of stage 8).
+         */
+        get: operations["apps_reports_api_report"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/apartments/": {
         parameters: {
             query?: never;
@@ -338,6 +459,106 @@ export interface paths {
          * @description 'Cut off access after settlement' switch of an archived stay.
          */
         post: operations["apps_apartments_api_revoke_access"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/apartments/{apartment_id}/tenancies/{tenancy_id}/remove/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Remove Person
+         * @description Remove the person from the apartment: the stay ends and the access is cut off.
+         */
+        post: operations["apps_apartments_api_remove_person"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/apartments/{apartment_id}/transfer/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Offer Transfer
+         * @description The owner offers the apartment to another account; it moves when that person accepts.
+         */
+        post: operations["apps_apartments_api_offer_transfer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/ownership-transfers/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Transfers
+         * @description Waiting offers the user made or got (each side sees only its own).
+         */
+        get: operations["apps_apartments_api_list_transfers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/ownership-transfers/{transfer_id}/respond/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Respond Transfer
+         * @description Only the recipient decides.
+         */
+        post: operations["apps_apartments_api_respond_transfer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/ownership-transfers/{transfer_id}/cancel/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel Transfer
+         * @description Only the owner who offered withdraws.
+         */
+        post: operations["apps_apartments_api_cancel_transfer"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1015,6 +1236,46 @@ export interface paths {
         patch: operations["apps_cleaning_api_set_status"];
         trace?: never;
     };
+    "/api/apartments/{apartment_id}/cleaning-bookings/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Book
+         * @description A resident takes a duty for himself (a day or the whole week).
+         */
+        post: operations["apps_cleaning_api_book"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/cleaning-bookings/{assignment_id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Unbook
+         * @description The author calls his booking off.
+         */
+        delete: operations["apps_cleaning_api_unbook"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/cleaning-swaps/": {
         parameters: {
             query?: never;
@@ -1024,7 +1285,8 @@ export interface paths {
         };
         /**
          * List Swaps
-         * @description Swaps the user asked for or was asked about.
+         * @description Swaps the user asked for, was asked about or owns the apartment of; optionally of one
+         *     apartment and in one status (the calendar asks for its own).
          */
         get: operations["apps_cleaning_api_list_swaps"];
         put?: never;
@@ -1129,6 +1391,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/apartments/{apartment_id}/audit/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Entries
+         * @description Newest first, in pages; ``module`` / ``object_id`` / ``action`` narrow it down (the
+         *     maintenance card shows the ``DONE`` entries of its item).
+         */
+        get: operations["apps_audit_api_list_entries"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/notifications/": {
         parameters: {
             query?: never;
@@ -1138,7 +1421,7 @@ export interface paths {
         };
         /**
          * List Notifications
-         * @description The newest notifications of the user (at most 100).
+         * @description The user's notifications, newest first, in pages (the bell asks for ``page_size=5``).
          */
         get: operations["apps_notifications_api_list_notifications"];
         put?: never;
@@ -1160,6 +1443,162 @@ export interface paths {
         put?: never;
         /** Mark Read */
         post: operations["apps_notifications_api_mark_read"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/notifications/settings/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Channels
+         * @description The user's channels and categories (K1 of stage 7).
+         */
+        get: operations["apps_notifications_api_get_channels"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update Channels */
+        patch: operations["apps_notifications_api_update_channels"];
+        trace?: never;
+    };
+    "/api/notifications/telegram/link/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Telegram Link
+         * @description A one-time link to the bot (15 minutes): "Start" there connects the chat (K3).
+         */
+        post: operations["apps_notifications_api_telegram_link"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/notifications/telegram/check/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Telegram Check
+         * @description Read the bot's new messages now (the timer does it every minute) and say the state.
+         */
+        post: operations["apps_notifications_api_telegram_check"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/notifications/telegram/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Telegram Disconnect */
+        delete: operations["apps_notifications_api_telegram_disconnect"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/notifications/whatsapp/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Whatsapp Save
+         * @description The number and the CallMeBot key, encrypted; never returned (K4).
+         */
+        put: operations["apps_notifications_api_whatsapp_save"];
+        post?: never;
+        /** Whatsapp Disconnect */
+        delete: operations["apps_notifications_api_whatsapp_disconnect"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/notifications/whatsapp/test/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Whatsapp Test */
+        post: operations["apps_notifications_api_whatsapp_test"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/usage/events/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record Events
+         * @description Screens opened and controls clicked (names only, H9 of stage 10); no rate limit (H0).
+         */
+        post: operations["apps_usage_api_record_events"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/usage/stats/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Usage Stats
+         * @description The summary of the last ``days`` days, for the superuser of the system.
+         */
+        get: operations["apps_usage_api_usage_stats"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1197,6 +1636,10 @@ export interface components {
             email: string;
             /** Display Name */
             display_name: string;
+            /** Last Name */
+            last_name: string;
+            /** Phone */
+            phone: string;
             /** Preferred Language */
             preferred_language: string;
             /** Color Hex */
@@ -1205,6 +1648,10 @@ export interface components {
             theme_from_color: boolean;
             /** Is Staff */
             is_staff: boolean;
+            /** Is Superuser */
+            is_superuser: boolean;
+            /** Can Create Apartment */
+            can_create_apartment: boolean;
             /** Apartments */
             apartments: components["schemas"]["MembershipOut"][];
             /** Unread Notifications */
@@ -1235,6 +1682,10 @@ export interface components {
             email: string;
             /** Display Name */
             display_name: string;
+            /** Last Name */
+            last_name: string;
+            /** Phone */
+            phone: string;
             /** @default pl */
             preferred_language?: components["schemas"]["Language"];
         };
@@ -1242,6 +1693,10 @@ export interface components {
         MePatch: {
             /** Display Name */
             display_name?: string | null;
+            /** Last Name */
+            last_name?: string | null;
+            /** Phone */
+            phone?: string | null;
             preferred_language?: components["schemas"]["Language"] | null;
             /** Color Hex */
             color_hex?: string | null;
@@ -1254,6 +1709,303 @@ export interface components {
             color_hex: string;
             /** Taken By */
             taken_by?: string | null;
+        };
+        /**
+         * BlockerOut
+         * @description ``account_has_tenancy`` / ``account_owns_apartments`` / ``account_has_unpaid_shares``
+         *     (with the apartments) / ``last_superuser``.
+         */
+        BlockerOut: {
+            /** Code */
+            code: string;
+            /** Apartments */
+            apartments: string[];
+        };
+        /** DeletionOut */
+        DeletionOut: {
+            /** Blockers */
+            blockers: components["schemas"]["BlockerOut"][];
+        };
+        /**
+         * ApartmentCardOut
+         * @description One apartment in the switcher; ``amount``: to collect (owner) or to pay (resident).
+         */
+        ApartmentCardOut: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Address */
+            address: string;
+            /** Is Owner */
+            is_owner: boolean;
+            /** Role */
+            role: string;
+            /** Theme Preset */
+            theme_preset: string;
+            /** Residents Count */
+            residents_count: number | null;
+            /** Amount */
+            amount: string;
+            /** Overdue */
+            overdue: boolean;
+            next_cleaning: components["schemas"]["NextCleaningOut"] | null;
+        };
+        /** NextCleaningOut */
+        NextCleaningOut: {
+            /**
+             * Week Start
+             * Format: date
+             */
+            week_start: string;
+            /** Assigned Date */
+            assigned_date: string | null;
+            /** Duty Name */
+            duty_name: string;
+        };
+        /** AssignmentOut */
+        AssignmentOut: {
+            /** Id */
+            id: number;
+            /** Schedule Slot Id */
+            schedule_slot_id: number;
+            /**
+             * Week Start
+             * Format: date
+             */
+            week_start: string;
+            /** Duty Type Id */
+            duty_type_id: number;
+            /** Duty Name */
+            duty_name: string;
+            /** Color Hex */
+            color_hex: string;
+            /** Assigned Date */
+            assigned_date: string | null;
+            /** Users */
+            users: components["schemas"]["PersonOut"][];
+            /** Status */
+            status: string;
+            /** Completed By Id */
+            completed_by_id: number | null;
+            /** Completed At */
+            completed_at: string | null;
+            /** Note */
+            note: string;
+            /** Booked By Id */
+            booked_by_id: number | null;
+        };
+        /**
+         * AuditOut
+         * @description One change; ``people`` names the user ids in ``changes`` (e.g. ``paid_by_id``).
+         */
+        AuditOut: {
+            /** Id */
+            id: number;
+            /** Module */
+            module: string;
+            /** Action */
+            action: string;
+            /** Object Type */
+            object_type: string;
+            /** Object Id */
+            object_id: number;
+            /** Object Label */
+            object_label: string;
+            /** Changes */
+            changes: {
+                [key: string]: unknown[];
+            };
+            /** People */
+            people: {
+                [key: string]: string;
+            };
+            /** Actor Id */
+            actor_id: number;
+            /** Actor Name */
+            actor_name: string;
+            /** Actor Color */
+            actor_color: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /** CleaningTileOut */
+        CleaningTileOut: {
+            /** Has Duties */
+            has_duties: boolean;
+            /** Weeks */
+            weeks: components["schemas"]["WeekOut"][];
+            /** Unplanned Weeks */
+            unplanned_weeks: number;
+            /** Current Done */
+            current_done: number;
+            /** Current Total */
+            current_total: number;
+            my_next: components["schemas"]["AssignmentOut"] | null;
+        };
+        /** DashboardOut */
+        DashboardOut: {
+            /**
+             * Today
+             * Format: date
+             */
+            today: string;
+            /** Is Owner */
+            is_owner: boolean;
+            utilities: components["schemas"]["UtilitiesTileOut"];
+            payments: components["schemas"]["PaymentsTileOut"];
+            expenses: components["schemas"]["ExpensesTileOut"];
+            cleaning: components["schemas"]["CleaningTileOut"];
+            /** Maintenance */
+            maintenance: components["schemas"]["ItemOut"][];
+            /** Activity */
+            activity: components["schemas"]["AuditOut"][];
+        };
+        /** DraftOut */
+        DraftOut: {
+            /** Id */
+            id: number;
+            /** Label */
+            label: string;
+        };
+        /**
+         * ExpensesTileOut
+         * @description ``*_spent``: purchases only; ``ranking``: the yearly balance of the queue, highest first.
+         */
+        ExpensesTileOut: {
+            /** Billing Year */
+            billing_year: number;
+            /** Year Spent */
+            year_spent: string;
+            /** Month Spent */
+            month_spent: string;
+            next_user: components["schemas"]["RankOut"] | null;
+            /** Ranking */
+            ranking: components["schemas"]["RankOut"][];
+        };
+        /** ItemOut */
+        ItemOut: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Last Done Date */
+            last_done_date: string | null;
+            /** Interval Days */
+            interval_days: number | null;
+            /** Vendor Info */
+            vendor_info: string;
+            /** Purchase Url */
+            purchase_url: string;
+            /** Notify Email Enabled */
+            notify_email_enabled: boolean;
+            /** Last Notified At */
+            last_notified_at: string | null;
+            /** Next Due Date */
+            next_due_date: string | null;
+            /** Days Left */
+            days_left: number | null;
+            /** State */
+            state: string;
+        };
+        /**
+         * MonthCostOut
+         * @description The apartment's gross utilities of a month; ``cost`` ``null``: no published bill.
+         */
+        MonthCostOut: {
+            /** Year */
+            year: number;
+            /** Month */
+            month: number;
+            /** Cost */
+            cost: string | null;
+        };
+        /** OwnShareOut */
+        OwnShareOut: {
+            /** Billing Period Id */
+            billing_period_id: number;
+            /** Label */
+            label: string;
+            /** Due Date */
+            due_date: string | null;
+            /** Remaining Amount */
+            remaining_amount: string;
+            /** Payment Status */
+            payment_status: string;
+        };
+        /**
+         * PaymentsTileOut
+         * @description ``own_*``: the user's own shares (he has a stay here); the rest: the owner's view of
+         *     the others' shares (``paid_count`` / ``share_count`` of the last published period).
+         */
+        PaymentsTileOut: {
+            /** Own Due */
+            own_due: string | null;
+            /** Own Overdue Count */
+            own_overdue_count: number | null;
+            own_next: components["schemas"]["OwnShareOut"] | null;
+            /** To Collect */
+            to_collect: string | null;
+            /** Overdue Amount */
+            overdue_amount: string | null;
+            /** Overdue Count */
+            overdue_count: number | null;
+            /** Paid Count */
+            paid_count: number | null;
+            /** Share Count */
+            share_count: number | null;
+        };
+        /** PersonOut */
+        PersonOut: {
+            /** Id */
+            id: number;
+            /** Display Name */
+            display_name: string;
+            /** Color Hex */
+            color_hex: string;
+        };
+        /** RankOut */
+        RankOut: {
+            /** User Id */
+            user_id: number;
+            /** Display Name */
+            display_name: string;
+            /** Color Hex */
+            color_hex: string;
+            /** Total */
+            total: string;
+        };
+        /** UtilitiesTileOut */
+        UtilitiesTileOut: {
+            latest: components["schemas"]["MonthCostOut"] | null;
+            previous: components["schemas"]["MonthCostOut"] | null;
+            /** Change Percent */
+            change_percent: string | null;
+            /** Series */
+            series: components["schemas"]["MonthCostOut"][];
+            draft: components["schemas"]["DraftOut"] | null;
+        };
+        /** WeekOut */
+        WeekOut: {
+            /**
+             * Week Start
+             * Format: date
+             */
+            week_start: string;
+            /**
+             * Week End
+             * Format: date
+             */
+            week_end: string;
+            /** Planned */
+            planned: boolean;
+            /** Is Skipped */
+            is_skipped: boolean;
+            /** Assignments */
+            assignments: components["schemas"]["AssignmentOut"][];
         };
         /** ApartmentOut */
         ApartmentOut: {
@@ -1283,6 +2035,7 @@ export interface components {
             blik_phone: string;
             /** Transfer Title Template */
             transfer_title_template: string;
+            residents_see: components["schemas"]["ResidentsSee"];
             /** Owner Name */
             owner_name: string;
             /** Is Owner */
@@ -1293,6 +2046,12 @@ export interface components {
              */
             created_at: string;
         };
+        /**
+         * ResidentsSee
+         * @description What a resident sees of the others' bills (R1 of stage 8).
+         * @enum {string}
+         */
+        ResidentsSee: "NONE" | "SHARES" | "SHARES_AND_RENTS";
         /** ApartmentIn */
         ApartmentIn: {
             /** Name */
@@ -1336,6 +2095,8 @@ export interface components {
              * @default
              */
             transfer_title_template?: string;
+            /** @default NONE */
+            residents_see?: components["schemas"]["ResidentsSee"];
         };
         /**
          * RentProration
@@ -1367,6 +2128,7 @@ export interface components {
             blik_phone?: string | null;
             /** Transfer Title Template */
             transfer_title_template?: string | null;
+            residents_see?: components["schemas"]["ResidentsSee"] | null;
         };
         /** RoomOut */
         RoomOut: {
@@ -1435,8 +2197,10 @@ export interface components {
         };
         /**
          * TenancyOut
-         * @description A stay. For a co-tenant the private fields are ``null``: e-mail and rent are visible to the
-         *     owner and to the person themselves, the access flags only to the owner.
+         * @description A stay. For a co-tenant the private fields are ``null``: e-mail, last name, phone and rent
+         *     are visible to the owner and to the person themselves (the rent also when the owner shares
+         *     rents with the residents, R1 of stage 8), the access flags only to the owner. A deleted
+         *     account (``account_removed``) has no contact data for anybody.
          */
         TenancyOut: {
             /** Id */
@@ -1453,6 +2217,10 @@ export interface components {
             color_hex: string;
             /** Email */
             email: string | null;
+            /** Last Name */
+            last_name: string | null;
+            /** Phone */
+            phone: string | null;
             /** Role */
             role: string;
             /**
@@ -1470,10 +2238,13 @@ export interface components {
             access_revoked: boolean | null;
             /** Access Revoked At */
             access_revoked_at: string | null;
+            /** Account Removed */
+            account_removed: boolean;
         };
         /**
          * TenancyCreateIn
-         * @description New stay; ``monthly_rent`` omitted = the room's base rent, ``null`` = no rent.
+         * @description New stay; ``monthly_rent`` omitted = the room's base rent, ``null`` = no rent. Last name
+         *     and phone are required (K7 of stage 7); an existing account keeps what it has.
          */
         TenancyCreateIn: {
             /** Room Id */
@@ -1482,6 +2253,10 @@ export interface components {
             email: string;
             /** Display Name */
             display_name: string;
+            /** Last Name */
+            last_name: string;
+            /** Phone */
+            phone: string;
             /** @default pl */
             preferred_language?: components["schemas"]["Language"];
             /**
@@ -1499,7 +2274,10 @@ export interface components {
              */
             send_invite?: boolean;
         };
-        /** TenancyPatch */
+        /**
+         * TenancyPatch
+         * @description ``last_name`` / ``phone``: the owner fills an empty field of the person (K9).
+         */
         TenancyPatch: {
             /** Start Date */
             start_date?: string | null;
@@ -1507,6 +2285,10 @@ export interface components {
             end_date?: string | null;
             /** Monthly Rent */
             monthly_rent?: number | string | null;
+            /** Last Name */
+            last_name?: string | null;
+            /** Phone */
+            phone?: string | null;
         };
         /** ArchiveIn */
         ArchiveIn: {
@@ -1536,6 +2318,10 @@ export interface components {
             email: string;
             /** Display Name */
             display_name: string;
+            /** Last Name */
+            last_name: string;
+            /** Phone */
+            phone: string;
             /** @default pl */
             preferred_language?: components["schemas"]["Language"];
             /** Start Date */
@@ -1555,6 +2341,68 @@ export interface components {
              * @default true
              */
             revoked?: boolean;
+        };
+        /**
+         * RemoveIn
+         * @description Remove a person from the apartment (H8 of stage 10): the stay ends on ``end_date``
+         *     (default today) and the access is cut off; the history and the bills stay.
+         */
+        RemoveIn: {
+            /** End Date */
+            end_date?: string | null;
+            /**
+             * Revoke Access
+             * @default true
+             */
+            revoke_access?: boolean;
+        };
+        /** TransferOut */
+        TransferOut: {
+            /** Id */
+            id: number;
+            /** Apartment Id */
+            apartment_id: number;
+            /** Apartment Name */
+            apartment_name: string;
+            /** From User Id */
+            from_user_id: number;
+            /** From Name */
+            from_name: string;
+            /** To User Id */
+            to_user_id: number;
+            /** To Name */
+            to_name: string;
+            /** Status */
+            status: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Responded At */
+            responded_at: string | null;
+        };
+        /**
+         * TransferIn
+         * @description The next owner by e-mail. An address without an account needs the person's name, last
+         *     name and phone (K5, K7 of stage 7); an existing account keeps its data.
+         */
+        TransferIn: {
+            /** Email */
+            email: string;
+            /** Display Name */
+            display_name?: string | null;
+            /** Last Name */
+            last_name?: string | null;
+            /** Phone */
+            phone?: string | null;
+            /** @default pl */
+            preferred_language?: components["schemas"]["Language"];
+        };
+        /** RespondIn */
+        RespondIn: {
+            /** Accept */
+            accept: boolean;
         };
         /** UtilityOut */
         UtilityOut: {
@@ -1893,6 +2741,48 @@ export interface components {
             /** Warnings */
             warnings: components["schemas"]["WarningOut"][];
         };
+        /**
+         * OtherShareOut
+         * @description Another person's share as a participant sees it (R2 of stage 8): the utilities always,
+         *     the rent, totals and payment state only when the owner shares rents (else ``null``); never
+         *     the share id, the payments, the transfer title or the due date (only the own bill has them).
+         */
+        OtherShareOut: {
+            /** Tenancy Id */
+            tenancy_id: number;
+            /** User Id */
+            user_id: number;
+            /** Display Name */
+            display_name: string;
+            /** Color Hex */
+            color_hex: string;
+            /** Days Present */
+            days_present: number;
+            /** Room Weight Snapshot */
+            room_weight_snapshot: string;
+            /** Effective Weight Snapshot */
+            effective_weight_snapshot: string;
+            /** Excluded Services */
+            excluded_services: number[];
+            /** Media Breakdown */
+            media_breakdown: {
+                [key: string]: string;
+            };
+            /** Media Total */
+            media_total: string;
+            /** Rent Amount */
+            rent_amount: string | null;
+            /** Manual Adjustment */
+            manual_adjustment: string | null;
+            /** Grand Total */
+            grand_total: string | null;
+            /** Amount Paid */
+            amount_paid: string | null;
+            /** Remaining Amount */
+            remaining_amount: string | null;
+            /** Payment Status */
+            payment_status: string | null;
+        };
         /** PaymentOut */
         PaymentOut: {
             /** Id */
@@ -1917,7 +2807,8 @@ export interface components {
         /**
          * PeriodOut
          * @description A period with its entries; ``shares`` are all of them for the owner, the own one for a
-         *     participant.
+         *     participant, who also gets the others in ``other_shares`` when the owner shares them.
+         *     ``missing_utilities``: active utilities without an entry (drafts only).
          */
         PeriodOut: {
             /** Id */
@@ -1960,6 +2851,10 @@ export interface components {
             entries: components["schemas"]["EntryOut"][];
             /** Shares */
             shares: components["schemas"]["ShareOut"][];
+            /** Other Shares */
+            other_shares: components["schemas"]["OtherShareOut"][];
+            /** Missing Utilities */
+            missing_utilities: string[];
         };
         /** ReadingOut */
         ReadingOut: {
@@ -2027,7 +2922,8 @@ export interface components {
          * WarningOut
          * @description Soft warning, never a block. ``reading_gap``: ``value_before`` differs from the meter's
          *     last reading (``meter_id``, ``expected``, ``actual``). ``tariff_not_valid``: the pinned tariff
-         *     is not valid at the period's start (``tariff_version_id``).
+         *     is not valid at the period's start (``tariff_version_id``). ``reading_missing``: a metered
+         *     utility without readings, quantity or a manual cost (G7 of stage 6).
          */
         WarningOut: {
             /** Code */
@@ -2044,6 +2940,8 @@ export interface components {
         /**
          * PeriodIn
          * @description Dates omitted: the whole month. ``label`` omitted: MM/YYYY or the date range.
+         *     ``with_entries``: an entry for every active utility with a tariff valid at the start (the
+         *     others are listed in ``missing_utilities``; G7 of stage 6).
          */
         PeriodIn: {
             /** Year */
@@ -2073,6 +2971,11 @@ export interface components {
              * @default
              */
             notes?: string;
+            /**
+             * With Entries
+             * @default false
+             */
+            with_entries?: boolean;
         };
         /**
          * Type
@@ -2455,45 +3358,6 @@ export interface components {
             /** Is Active */
             is_active?: boolean | null;
         };
-        /** AssignmentOut */
-        AssignmentOut: {
-            /** Id */
-            id: number;
-            /** Schedule Slot Id */
-            schedule_slot_id: number;
-            /**
-             * Week Start
-             * Format: date
-             */
-            week_start: string;
-            /** Duty Type Id */
-            duty_type_id: number;
-            /** Duty Name */
-            duty_name: string;
-            /** Color Hex */
-            color_hex: string;
-            /** Assigned Date */
-            assigned_date: string | null;
-            /** Users */
-            users: components["schemas"]["PersonOut"][];
-            /** Status */
-            status: string;
-            /** Completed By Id */
-            completed_by_id: number | null;
-            /** Completed At */
-            completed_at: string | null;
-            /** Note */
-            note: string;
-        };
-        /** PersonOut */
-        PersonOut: {
-            /** Id */
-            id: number;
-            /** Display Name */
-            display_name: string;
-            /** Color Hex */
-            color_hex: string;
-        };
         /** SlotOut */
         SlotOut: {
             /** Id */
@@ -2607,18 +3471,53 @@ export interface components {
         StatusIn: {
             status: components["schemas"]["Status"];
         };
-        /** SwapOut */
+        /**
+         * BookingIn
+         * @description A resident takes a duty for himself (H6 of stage 10): ``assigned_date`` omitted = the
+         *     whole week starting on ``week_start`` (a Monday).
+         */
+        BookingIn: {
+            /**
+             * Week Start
+             * Format: date
+             */
+            week_start: string;
+            /** Duty Type Id */
+            duty_type_id: number;
+            /** Assigned Date */
+            assigned_date?: string | null;
+            /**
+             * Note
+             * @default
+             */
+            note?: string;
+        };
+        /**
+         * SwapOut
+         * @description ``from_user``: whose duty went to the target; ``applied_at`` empty = an older request
+         *     that only its acceptance applies.
+         */
         SwapOut: {
             /** Id */
             id: number;
             /** Apartment Id */
             apartment_id: number;
             requester: components["schemas"]["PersonOut"];
+            from_user: components["schemas"]["PersonOut"];
             target_user: components["schemas"]["PersonOut"];
             /** Source Assignment Id */
             source_assignment_id: number;
             /** Target Assignment Id */
             target_assignment_id: number | null;
+            /** Duty Name */
+            duty_name: string;
+            /**
+             * Week Start
+             * Format: date
+             */
+            week_start: string;
+            /** Assigned Date */
+            assigned_date: string | null;
             /** Status */
             status: string;
             /** Message */
@@ -2628,12 +3527,16 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /** Applied At */
+            applied_at: string | null;
             /** Responded At */
             responded_at: string | null;
         };
         /**
          * SwapIn
          * @description ``target_assignment_id``: a duty of the target given in exchange (optional).
+         *     ``from_user_id``: only the owner, for one of the assigned people (his request, H5 of stage
+         *     10, with ``message`` as the note); default: the requester himself.
          */
         SwapIn: {
             /** Source Assignment Id */
@@ -2642,41 +3545,13 @@ export interface components {
             target_user_id: number;
             /** Target Assignment Id */
             target_assignment_id?: number | null;
+            /** From User Id */
+            from_user_id?: number | null;
             /**
              * Message
              * @default
              */
             message?: string;
-        };
-        /** RespondIn */
-        RespondIn: {
-            /** Accept */
-            accept: boolean;
-        };
-        /** ItemOut */
-        ItemOut: {
-            /** Id */
-            id: number;
-            /** Name */
-            name: string;
-            /** Last Done Date */
-            last_done_date: string | null;
-            /** Interval Days */
-            interval_days: number | null;
-            /** Vendor Info */
-            vendor_info: string;
-            /** Purchase Url */
-            purchase_url: string;
-            /** Notify Email Enabled */
-            notify_email_enabled: boolean;
-            /** Last Notified At */
-            last_notified_at: string | null;
-            /** Next Due Date */
-            next_due_date: string | null;
-            /** Days Left */
-            days_left: number | null;
-            /** State */
-            state: string;
         };
         /** ItemIn */
         ItemIn: {
@@ -2722,6 +3597,32 @@ export interface components {
             /** Done On */
             done_on?: string | null;
         };
+        /**
+         * Action
+         * @enum {string}
+         */
+        Action: "CREATED" | "UPDATED" | "DELETED" | "DONE";
+        /** Input */
+        Input: {
+            /** Page Size */
+            page_size?: number | null;
+            /** Cursor */
+            cursor?: string | null;
+        };
+        /**
+         * Module
+         * @enum {string}
+         */
+        Module: "EXPENSES" | "MAINTENANCE";
+        /** PagedAuditOut */
+        PagedAuditOut: {
+            /** Previous */
+            previous: string | null;
+            /** Next */
+            next: string | null;
+            /** Results */
+            results: components["schemas"]["AuditOut"][];
+        };
         /** NotificationOut */
         NotificationOut: {
             /** Id */
@@ -2752,6 +3653,15 @@ export interface components {
              */
             created_at: string;
         };
+        /** PagedNotificationOut */
+        PagedNotificationOut: {
+            /** Previous */
+            previous: string | null;
+            /** Next */
+            next: string | null;
+            /** Results */
+            results: components["schemas"]["NotificationOut"][];
+        };
         /** MarkReadOut */
         MarkReadOut: {
             /** Updated */
@@ -2764,6 +3674,152 @@ export interface components {
         MarkReadIn: {
             /** Ids */
             ids?: number[] | null;
+        };
+        /**
+         * Category
+         * @description What a notification is about, for the user's choice of channels (K1 of stage 7).
+         * @enum {string}
+         */
+        Category: "BILLS" | "EXPENSES" | "CLEANING" | "MAINTENANCE" | "ACCOUNT";
+        /**
+         * ChannelsOut
+         * @description Categories each channel carries (only important events leave the app); whether
+         *     Telegram is set up on this server and connected for the user.
+         */
+        ChannelsOut: {
+            /** Email Categories */
+            email_categories: components["schemas"]["Category"][];
+            /** Telegram Categories */
+            telegram_categories: components["schemas"]["Category"][];
+            /** Whatsapp Categories */
+            whatsapp_categories: components["schemas"]["Category"][];
+            /** Telegram Available */
+            telegram_available: boolean;
+            /** Telegram Connected */
+            telegram_connected: boolean;
+            /** Whatsapp Available */
+            whatsapp_available: boolean;
+            /** Whatsapp Connected */
+            whatsapp_connected: boolean;
+            /** Whatsapp Hint */
+            whatsapp_hint: string;
+        };
+        /** ChannelsPatch */
+        ChannelsPatch: {
+            /** Email Categories */
+            email_categories?: components["schemas"]["Category"][] | null;
+            /** Telegram Categories */
+            telegram_categories?: components["schemas"]["Category"][] | null;
+            /** Whatsapp Categories */
+            whatsapp_categories?: components["schemas"]["Category"][] | null;
+        };
+        /** LinkOut */
+        LinkOut: {
+            /** Url */
+            url: string;
+        };
+        /**
+         * WhatsAppIn
+         * @description The number (international format) and the user's own CallMeBot key.
+         */
+        WhatsAppIn: {
+            /** Phone */
+            phone: string;
+            /** Apikey */
+            apikey: string;
+        };
+        /** EventIn */
+        EventIn: {
+            kind: components["schemas"]["EventKind"];
+            /** Name */
+            name: string;
+            /**
+             * Route
+             * @default
+             */
+            route?: string;
+        };
+        /**
+         * EventKind
+         * @enum {string}
+         */
+        EventKind: "VIEW" | "CLICK";
+        /**
+         * EventsIn
+         * @description A batch from the browser (sent every few seconds and when the tab is hidden).
+         */
+        EventsIn: {
+            /** Events */
+            events: components["schemas"]["EventIn"][];
+        };
+        /** CountOut */
+        CountOut: {
+            /** Name */
+            name: string;
+            /** Count */
+            count: number;
+        };
+        /** DayOut */
+        DayOut: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Events */
+            events: number;
+            /** Users */
+            users: number;
+        };
+        /** PersonStatOut */
+        PersonStatOut: {
+            /** Id */
+            id: number;
+            /** Display Name */
+            display_name: string;
+            /** Email */
+            email: string | null;
+            /** Events */
+            events: number;
+            /** Views */
+            views: number;
+            /** Clicks */
+            clicks: number;
+            /**
+             * Last Seen
+             * Format: date-time
+             */
+            last_seen: string;
+            /** Top Page */
+            top_page: string;
+        };
+        /**
+         * StatsOut
+         * @description ``active_*``: people with any event in the last 1 / 7 / 30 days; the rest over ``days``.
+         */
+        StatsOut: {
+            /** Days */
+            days: number;
+            /** Users Total */
+            users_total: number;
+            /** Active 1 */
+            active_1: number;
+            /** Active 7 */
+            active_7: number;
+            /** Active 30 */
+            active_30: number;
+            /** Views */
+            views: number;
+            /** Clicks */
+            clicks: number;
+            /** Per Day */
+            per_day: components["schemas"]["DayOut"][];
+            /** Pages */
+            pages: components["schemas"]["CountOut"][];
+            /** Actions */
+            actions: components["schemas"]["CountOut"][];
+            /** People */
+            people: components["schemas"]["PersonStatOut"][];
         };
     };
     responses: never;
@@ -2946,6 +4002,133 @@ export interface operations {
         responses: {
             /** @description No Content */
             204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    apps_accounts_api_deletion_state: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeletionOut"];
+                };
+            };
+        };
+    };
+    apps_accounts_api_delete_request: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    apps_accounts_api_delete_account: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TokenIn"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    apps_reports_api_overview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApartmentCardOut"][];
+                };
+            };
+        };
+    };
+    apps_reports_api_apartment_dashboard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                apartment_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DashboardOut"];
+                };
+            };
+        };
+    };
+    apps_reports_api_report: {
+        parameters: {
+            query: {
+                year: number;
+                month?: number | null;
+                scope?: "all" | "utilities" | "expenses";
+                lang?: components["schemas"]["Language"] | null;
+            };
+            header?: never;
+            path: {
+                apartment_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -3388,6 +4571,127 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TenancyOut"];
+                };
+            };
+        };
+    };
+    apps_apartments_api_remove_person: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                apartment_id: number;
+                tenancy_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RemoveIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TenancyOut"];
+                };
+            };
+        };
+    };
+    apps_apartments_api_offer_transfer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                apartment_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TransferIn"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TransferOut"];
+                };
+            };
+        };
+    };
+    apps_apartments_api_list_transfers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TransferOut"][];
+                };
+            };
+        };
+    };
+    apps_apartments_api_respond_transfer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                transfer_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RespondIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TransferOut"];
+                };
+            };
+        };
+    };
+    apps_apartments_api_cancel_transfer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                transfer_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TransferOut"];
                 };
             };
         };
@@ -4751,9 +6055,58 @@ export interface operations {
             };
         };
     };
-    apps_cleaning_api_list_swaps: {
+    apps_cleaning_api_book: {
         parameters: {
             query?: never;
+            header?: never;
+            path: {
+                apartment_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BookingIn"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssignmentOut"];
+                };
+            };
+        };
+    };
+    apps_cleaning_api_unbook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                assignment_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    apps_cleaning_api_list_swaps: {
+        parameters: {
+            query?: {
+                apartment_id?: number | null;
+                status?: ("PENDING" | "ACCEPTED" | "REJECTED" | "CANCELLED") | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -4966,10 +6319,40 @@ export interface operations {
             };
         };
     };
+    apps_audit_api_list_entries: {
+        parameters: {
+            query?: {
+                module?: components["schemas"]["Module"] | null;
+                object_id?: number | null;
+                action?: components["schemas"]["Action"] | null;
+                page_size?: number | null;
+                cursor?: string | null;
+            };
+            header?: never;
+            path: {
+                apartment_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PagedAuditOut"];
+                };
+            };
+        };
+    };
     apps_notifications_api_list_notifications: {
         parameters: {
             query?: {
                 unread_only?: boolean;
+                page_size?: number | null;
+                cursor?: string | null;
             };
             header?: never;
             path?: never;
@@ -4983,7 +6366,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["NotificationOut"][];
+                    "application/json": components["schemas"]["PagedNotificationOut"];
                 };
             };
         };
@@ -5008,6 +6391,216 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MarkReadOut"];
+                };
+            };
+        };
+    };
+    apps_notifications_api_get_channels: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChannelsOut"];
+                };
+            };
+        };
+    };
+    apps_notifications_api_update_channels: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChannelsPatch"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChannelsOut"];
+                };
+            };
+        };
+    };
+    apps_notifications_api_telegram_link: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LinkOut"];
+                };
+            };
+        };
+    };
+    apps_notifications_api_telegram_check: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChannelsOut"];
+                };
+            };
+        };
+    };
+    apps_notifications_api_telegram_disconnect: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChannelsOut"];
+                };
+            };
+        };
+    };
+    apps_notifications_api_whatsapp_save: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WhatsAppIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChannelsOut"];
+                };
+            };
+        };
+    };
+    apps_notifications_api_whatsapp_disconnect: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChannelsOut"];
+                };
+            };
+        };
+    };
+    apps_notifications_api_whatsapp_test: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    apps_usage_api_record_events: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EventsIn"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    apps_usage_api_usage_stats: {
+        parameters: {
+            query?: {
+                days?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StatsOut"];
                 };
             };
         };

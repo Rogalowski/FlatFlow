@@ -36,11 +36,13 @@ django_settings_module = "config.settings"
 [tool.pytest.ini_options]
 DJANGO_SETTINGS_MODULE = "config.settings"
 python_files = ["test_*.py"]
-# Browser tests only on request: pytest -m e2e (after pnpm build); screenshots: pytest -m screens
-addopts = "--strict-markers -m 'not e2e and not screens'"
+# Browser tests only on request: pytest -m e2e (after pnpm build); screenshots: pytest -m screens,
+# the public page's pictures: pytest -m landing
+addopts = "--strict-markers -m 'not e2e and not screens and not landing'"
 markers = [
     "e2e: browser test (Playwright) against the frontend build on a live server",
     "screens: screenshots of every view for a UI review (Playwright, not a test)",
+    "landing: the dashboard pictures of the public home page from seed_demo (Playwright)",
 ]
 filterwarnings = [
     # WhiteNoise: STATIC_ROOT (backend/staticfiles) exists only after collectstatic, on the server

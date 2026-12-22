@@ -10,6 +10,9 @@ import { reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { api, call, type Schemas } from '@/api/client'
+import AuditPanel from '@/components/AuditPanel.vue'
+import EmptyState from '@/components/EmptyState.vue'
+import PageHeader from '@/components/PageHeader.vue'
 import StatusTag from '@/components/StatusTag.vue'
 import { errorMessage, useFeedback } from '@/lib/feedback'
 import { day, today } from '@/lib/format'
@@ -27,6 +30,9 @@ const items = useLoad(() =>
   call(api.GET('/api/apartments/{apartment_id}/maintenance/', { params: { path: { apartment_id: session.apartmentId! } } })),
 )
 watch(() => session.apartmentId, items.reload, { immediate: true })
+/** The history panels read again after every change of the list. */
+const reloads = ref(0)
+watch(() => items.data.value, () => (reloads.value += 1))
 
 /** How much of the interval has passed (0..1); overdue items are full. */
 function elapsed(item: Item): number {
@@ -36,19 +42,31 @@ function elapsed(item: Item): number {
 
 const BAR: Record<string, string> = { OVERDUE: 'bg-alert', DUE_SOON: 'bg-warn', OK: 'bg-sage' }
 
-async function done(item: Item) {
-  try {
-    await call(
-      api.POST('/api/apartments/{apartment_id}/maintenance/{item_id}/mark-done/', {
-        params: { path: { apartment_id: session.apartmentId!, item_id: item.id } },
-        body: {}, // the server's today (Europe/Warsaw), not the browser's
-      }),
-    )
-    feedback.done(t('maintenance.marked', { name: item.name }))
-    await items.reload()
-  } catch (error) {
-    feedback.fail(error)
-  }
+/** "Done today" asks first (G2 of stage 6); one request at a time. */
+const marking = ref<number | null>(null)
+
+function done(item: Item) {
+  confirm.require({
+    message: t('maintenance.doneConfirm', { name: item.name, date: day(today()) }),
+    accept: async () => {
+      if (marking.value !== null) return
+      marking.value = item.id
+      try {
+        await call(
+          api.POST('/api/apartments/{apartment_id}/maintenance/{item_id}/mark-done/', {
+            params: { path: { apartment_id: session.apartmentId!, item_id: item.id } },
+            body: {}, // the server's today (Europe/Warsaw), not the browser's
+          }),
+        )
+        feedback.done(t('maintenance.marked', { name: item.name }))
+        await items.reload()
+      } catch (error) {
+        feedback.fail(error)
+      } finally {
+        marking.value = null
+      }
+    },
+  })
 }
 
 const editing = ref(false)
@@ -112,23 +130,22 @@ function remove(i: Item) {
 
 <template>
   <section class="flex flex-col gap-4">
-    <div class="flex items-center justify-between gap-2">
-      <h1 class="text-lg font-semibold text-forest">
-        {{ t('maintenance.title') }}
-      </h1>
-      <UiButton v-if="session.isOwner" size="sm" @click="edit(null)">
-        <Plus class="size-4" />
-        {{ t('maintenance.add') }}
-      </UiButton>
-    </div>
+    <PageHeader :title="t('maintenance.title')" :description="t('pages.maintenance')">
+      <template v-if="session.isOwner" #default>
+        <UiButton size="sm" @click="edit(null)">
+          <Plus class="size-4" />
+          {{ t('maintenance.add') }}
+        </UiButton>
+      </template>
+    </PageHeader>
 
     <UiSkeleton v-if="items.loading.value && !items.data.value" height="10rem" />
     <p v-else-if="items.error.value" class="text-sm text-alert">
       {{ errorMessage(items.error.value) }}
     </p>
-    <p v-else-if="!items.data.value?.length" class="card p-6 text-center text-sm text-muted">
-      {{ t('maintenance.empty') }}
-    </p>
+    <div v-else-if="!items.data.value?.length" class="card">
+      <EmptyState :title="t('maintenance.empty')" />
+    </div>
 
     <div class="grid gap-4 md:grid-cols-2">
       <article v-for="i in items.data.value ?? []" :key="i.id" class="card flex flex-col gap-3 p-5">
@@ -160,7 +177,7 @@ function remove(i: Item) {
           {{ t('maintenance.buy') }}
         </a>
         <div class="mt-auto flex flex-wrap items-center gap-2 pt-1">
-          <UiButton size="sm" @click="done(i)">
+          <UiButton size="sm" :loading="marking === i.id" :disabled="marking !== null" @click="done(i)">
             {{ t('maintenance.doneToday') }}
           </UiButton>
           <template v-if="session.isOwner">
@@ -172,8 +189,11 @@ function remove(i: Item) {
             </UiButton>
           </template>
         </div>
+        <AuditPanel module="MAINTENANCE" :object-id="i.id" action="DONE" :title="t('maintenance.doneHistory')" :version="reloads" plain />
       </article>
     </div>
+
+    <AuditPanel module="MAINTENANCE" :version="reloads" />
 
     <UiDialog v-model:visible="editing" :header="item ? t('maintenance.edit') : t('maintenance.add')" width="md">
       <form class="grid gap-4 sm:grid-cols-2" @submit.prevent="save">

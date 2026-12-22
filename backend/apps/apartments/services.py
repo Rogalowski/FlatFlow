@@ -1,33 +1,59 @@
 """Business rules of apartments, rooms and stays: weights, overlaps, handover and revoked access."""
 
+import io
 import logging
+import warnings
 from datetime import date, timedelta
 from decimal import Decimal
 from smtplib import SMTPException
 from typing import Any
 from uuid import uuid4
 
-from django import forms
 from django.conf import settings
-from django.core.exceptions import ValidationError
+from django.core.files.base import ContentFile
 from django.core.files.uploadedfile import UploadedFile
-from django.db import transaction
-from django.db.models import Q, QuerySet
+from django.db import IntegrityError, transaction
+from django.db.models import ProtectedError, Q, QuerySet
 from django.utils import timezone
+from PIL import Image, ImageOps, UnidentifiedImageError
 
 from apps.accounts.colors import ensure_apartment_user_color
 from apps.accounts.models import MagicLoginToken, User
-from apps.accounts.services import end_sessions, get_or_create_user, send_link
-from apps.apartments.access import Membership, is_locked_out
-from apps.apartments.models import Apartment, Room, Tenancy
-from apps.apartments.schemas import ApartmentIn, ReplaceIn, TenancyCreateIn
+from apps.accounts.services import check_rate_limit, end_sessions, get_or_create_user, send_link
+from apps.apartments.access import Membership, is_locked_out, may_create_apartment
+from apps.apartments.models import Apartment, OwnershipTransfer, Room, Tenancy
+from apps.apartments.schemas import (
+    ApartmentIn,
+    RemoveIn,
+    ReplaceIn,
+    TenancyCreateIn,
+    TransferIn,
+)
+from apps.cleaning.models import CleaningTaskAssignment
+from apps.cleaning.services import end_swaps_of
 from apps.core.allocation import allocate
 from apps.core.errors import ApiError
+from apps.notifications.models import Notification
+from apps.notifications.services import notify, notify_members
+
+Event = Notification.Event
 
 logger = logging.getLogger(__name__)
 
 WEIGHT_QUANTUM = Decimal("0.0001")
 COVER_FORMATS = {"JPEG": "jpg", "PNG": "png", "WEBP": "webp"}
+COVER_SAVE: dict[str, dict[str, Any]] = {
+    "JPEG": {"quality": 85, "optimize": True},
+    "PNG": {"optimize": True},
+    "WEBP": {"quality": 85},
+}
+COVER_MAX_SIDE = 2400  # px: a cover never shows larger
+COVER_MAX_PIXELS = 40_000_000  # e.g. 8000 x 5000; Pillow's own bomb limit is about 89 M
+# Words of the ACTIVITY details about stays (G5 of stage 6)
+WORDS = {
+    "pl": {"room": "Pokój", "from": "Od", "until": "Do"},
+    "en": {"room": "Room", "from": "From", "until": "Until"},
+}
 
 
 # --- Apartments --------------------------------------------------------------------------------
@@ -35,7 +61,7 @@ COVER_FORMATS = {"JPEG": "jpg", "PNG": "png", "WEBP": "webp"}
 
 def create_apartment(user: User, data: ApartmentIn) -> Apartment:
     """In private mode only staff and existing owners create apartments, not invited tenants."""
-    if not (user.is_staff or settings.ALLOW_PUBLIC_SIGNUP or user.owned_apartments.exists()):
+    if not may_create_apartment(user):
         raise ApiError(403, "apartment_creation_not_allowed", "Only owners can create apartments")
     return Apartment.objects.create(owner=user, **data.model_dump())
 
@@ -46,27 +72,67 @@ def _lock(apartment_id: int) -> None:
 
 
 def delete_apartment(apartment: Apartment) -> None:
-    """Only an apartment without stays and billing periods can go (history is never deleted)."""
-    if apartment.tenancies.exists() or apartment.billing_periods.exists():
+    """Only an apartment without stays, billing periods and purchases can go (history is never
+    deleted); the cover file goes after the row is gone for good."""
+    if (
+        apartment.tenancies.exists()
+        or apartment.billing_periods.exists()
+        or apartment.shared_expenses.exists()
+    ):
         raise ApiError(409, "apartment_has_tenancies", "The apartment has tenancies or bills")
-    apartment.cover_image.delete(save=False)
-    apartment.delete()
+    cover, storage = apartment.cover_image.name, apartment.cover_image.storage
+    try:
+        with transaction.atomic():
+            apartment.delete()
+            if cover:
+                transaction.on_commit(lambda: storage.delete(cover))
+    except ProtectedError as exc:  # a row added between the check and the delete
+        raise ApiError(
+            409, "apartment_has_tenancies", "The apartment has tenancies or bills"
+        ) from exc
 
 
 def set_cover(apartment: Apartment, upload: UploadedFile[bytes]) -> None:
-    """Replace the cover image with a verified JPEG / PNG / WebP under a random file name."""
+    """Replace the cover image under a random file name; the file is drawn again from its
+    pixels (B4 of stage 9), so nothing of the upload but the picture is kept."""
     if upload.size is None or upload.size > settings.COVER_IMAGE_MAX_BYTES:
         raise ApiError(400, "image_too_large", "The image is larger than 5 MB")
-    try:
-        image = forms.ImageField().clean(upload)
-    except ValidationError as exc:
-        raise ApiError(400, "invalid_image", "The file is not an image") from exc
-    extension = COVER_FORMATS.get(image.image.format)
-    if extension is None:
-        raise ApiError(400, "invalid_image", "Only JPEG, PNG and WebP images are accepted")
-    upload.seek(0)
+    data, extension = _redrawn(upload)
     apartment.cover_image.delete(save=False)
-    apartment.cover_image.save(f"{uuid4().hex}.{extension}", upload, save=True)
+    apartment.cover_image.save(f"{uuid4().hex}.{extension}", ContentFile(data), save=True)
+
+
+def _redrawn(upload: UploadedFile[bytes]) -> tuple[bytes, str]:
+    """A JPEG / PNG / WebP saved anew: turned upright by its EXIF orientation, at most
+    ``COVER_MAX_SIDE`` px on its longer side, without EXIF (place, camera, time). More than
+    ``COVER_MAX_PIXELS`` pixels (or a decompression bomb) = 400 ``image_dimensions``."""
+    upload.seek(0)
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", Image.DecompressionBombWarning)
+            with Image.open(upload, formats=list(COVER_FORMATS)) as original:
+                kind = original.format or ""
+                if kind not in COVER_FORMATS:
+                    raise ApiError(400, "invalid_image", "Only JPEG, PNG and WebP are accepted")
+                if original.width * original.height > COVER_MAX_PIXELS:
+                    raise ApiError(400, "image_dimensions", "The image has too many pixels")
+                if kind == "JPEG":  # decode at a reduced scale: less memory for a big photo
+                    original.draft("RGB", (COVER_MAX_SIDE, COVER_MAX_SIDE))
+                image = ImageOps.exif_transpose(original)
+                image.thumbnail((COVER_MAX_SIDE, COVER_MAX_SIDE))
+                if kind == "JPEG" and image.mode not in ("RGB", "L"):
+                    image = image.convert("RGB")
+                elif kind == "WEBP" and image.mode not in ("RGB", "RGBA"):
+                    image = image.convert("RGBA")
+                image.info.pop("exif", None)
+                image.info.pop("comment", None)  # JPEG save copies a COM comment from info
+                buffer = io.BytesIO()
+                image.save(buffer, kind, **COVER_SAVE[kind])
+    except (Image.DecompressionBombError, Image.DecompressionBombWarning) as exc:
+        raise ApiError(400, "image_dimensions", "The image has too many pixels") from exc
+    except (UnidentifiedImageError, OSError, ValueError, SyntaxError) as exc:
+        raise ApiError(400, "invalid_image", "The file is not an image") from exc
+    return buffer.getvalue(), COVER_FORMATS[kind]
 
 
 # --- Rooms -------------------------------------------------------------------------------------
@@ -227,17 +293,62 @@ def add_tenancy(apartment: Apartment, data: TenancyCreateIn, today: date) -> Ten
         raise ApiError(404, "not_found", "Room not found")
     rent = data.monthly_rent if "monthly_rent" in data.model_fields_set else room.base_rent_monthly
     with transaction.atomic():
-        user = get_or_create_user(data.email, data.display_name, data.preferred_language)
+        user = get_or_create_user(
+            data.email, data.display_name, data.preferred_language, data.last_name, data.phone
+        )
         tenancy = _new_tenancy(room, user, data.start_date, data.end_date, rent, today)
     if data.send_invite and tenancy.role == Tenancy.Role.TENANT:
         _invite_after_commit(user, apartment)
+    _tell(tenancy, "TENANCY_STARTED", tenancy.start_date, today)
     return tenancy
 
 
+def _tell(tenancy: Tenancy, kind: str, day: date, today: date) -> None:
+    """``ACTIVITY`` to the others (G5 of stage 6): someone moves in or out (no rents). A stay
+    starting later is not announced: co-tenants do not see future stays (``visible_tenancies``)."""
+    if kind == "TENANCY_STARTED" and tenancy.start_date > today:
+        return
+    apartment = tenancy.apartment
+
+    def context(language: str) -> dict[str, str]:
+        words = WORDS.get(language, WORDS["pl"])
+        when = words["from"] if kind == "TENANCY_STARTED" else words["until"]
+        details = f"{words['room']}: {tenancy.room.name}\n{when}: {day:%d.%m.%Y}"
+        return {"label": tenancy.user.display_name, "details": details}
+
+    notify_members(
+        apartment,
+        apartment.owner,
+        kind,
+        context,
+        day=today,
+        related=tenancy,
+        action_url=f"/apartments/{apartment.pk}",
+        subject=tenancy.user,
+    )
+
+
 def update_tenancy(tenancy: Tenancy, changes: dict[str, Any], today: date) -> Tenancy:
+    """Dates and rent; the owner may also fill an empty last name or phone of the person (K9 of
+    stage 7), never overwrite one (409 ``profile_field_set``)."""
+    profile = {f: changes.pop(f) for f in ("last_name", "phone") if f in changes}
+    if profile and tenancy.user.removed_at is not None:  # the anonymization stays (K6)
+        raise ApiError(409, "account_removed", "The account was deleted")
+    if any(getattr(tenancy.user, field) for field in profile):
+        raise ApiError(409, "profile_field_set", "Only the person changes a filled field")
+    old_end = tenancy.end_date
     for field, value in changes.items():
         setattr(tenancy, field, value)
-    return save_tenancy(tenancy, today)
+    with transaction.atomic():
+        if profile:
+            for field, value in profile.items():
+                setattr(tenancy.user, field, value)
+            tenancy.user.save(update_fields=list(profile))
+        saved = save_tenancy(tenancy, today)
+        new_end = saved.end_date
+        if new_end is not None and (old_end is None or new_end < old_end):
+            _leave_duties(saved, new_end)  # an earlier end: the later duties go too (H8)
+        return saved
 
 
 def archive_tenancy(tenancy: Tenancy, end_date: date, today: date) -> Tenancy:
@@ -245,7 +356,56 @@ def archive_tenancy(tenancy: Tenancy, end_date: date, today: date) -> Tenancy:
         raise ApiError(409, "tenancy_archived", "The tenancy is already archived")
     tenancy.end_date = end_date
     tenancy.status = Tenancy.Status.ARCHIVED
-    return save_tenancy(tenancy, today)
+    with transaction.atomic():
+        saved = save_tenancy(tenancy, today)
+        _leave_duties(saved, end_date)
+    _tell(saved, "TENANCY_ENDED", end_date, today)
+    return saved
+
+
+def _leave_duties(tenancy: Tenancy, end: date) -> None:
+    """The person leaves the cleaning duties not ticked off after the stay (H8 of stage 10),
+    unless another stay of theirs here covers that day; a duty left without anyone goes. His
+    waiting swaps in the apartment end first (a duty handed to him goes back to the giver)."""
+    user, apartment = tenancy.user, tenancy.apartment
+    end_swaps_of(user, apartment, after=end)
+    others = apartment.tenancies.filter(user=user).exclude(pk=tenancy.pk)
+    later = CleaningTaskAssignment.objects.filter(
+        schedule_slot__apartment=apartment,
+        assigned_users=user,
+        status=CleaningTaskAssignment.Status.PENDING,
+    ).filter(
+        Q(assigned_date__gt=end) | Q(assigned_date__isnull=True, schedule_slot__week_start__gt=end)
+    )
+    for duty in later.select_related("schedule_slot"):
+        day = duty.assigned_date or duty.schedule_slot.week_start
+        living = others.filter(start_date__lte=day).filter(
+            Q(end_date__isnull=True) | Q(end_date__gte=day)
+        )
+        if living.exists():
+            continue
+        duty.assigned_users.remove(user)
+        if not duty.assigned_users.exists():
+            duty.delete()
+
+
+def remove_person(tenancy: Tenancy, data: RemoveIn, today: date) -> Tenancy:
+    """H8 of stage 10, "remove from the apartment": end the stay and cut the access off, in
+    one go. Nothing is deleted: bills and history stay. A stay that has not started is not
+    ended this way (it would count one day): its dates change instead. The cut-off comes only
+    with an end today or earlier (later: end the stay now, cut off once it is over)."""
+    if tenancy.status != Tenancy.Status.ARCHIVED and tenancy.start_date > today:
+        raise ApiError(409, "tenancy_not_started", "Change the dates of a stay not started yet")
+    end = data.end_date or today
+    if data.revoke_access and tenancy.status != Tenancy.Status.ARCHIVED and end > today:
+        raise ApiError(400, "removal_in_future", "The access can be cut off from today at most")
+    with transaction.atomic():
+        if tenancy.status != Tenancy.Status.ARCHIVED:
+            archive_tenancy(tenancy, end, today)
+        owner_stay = tenancy.user_id == tenancy.apartment.owner_id
+        if data.revoke_access and not owner_stay and not tenancy.access_revoked:
+            set_access_revoked(tenancy, True)
+    return tenancy
 
 
 def replace_tenancy(tenancy: Tenancy, data: ReplaceIn, today: date) -> tuple[Tenancy, Tenancy]:
@@ -255,10 +415,13 @@ def replace_tenancy(tenancy: Tenancy, data: ReplaceIn, today: date) -> tuple[Ten
     rent = data.monthly_rent if "monthly_rent" in data.model_fields_set else room.base_rent_monthly
     with transaction.atomic():
         archive_tenancy(tenancy, data.end_date, today)
-        user = get_or_create_user(data.email, data.display_name, data.preferred_language)
+        user = get_or_create_user(
+            data.email, data.display_name, data.preferred_language, data.last_name, data.phone
+        )
         new = _new_tenancy(room, user, start, None, rent, today)
     if data.send_invite and new.role == Tenancy.Role.TENANT:
         _invite_after_commit(user, room.apartment)
+    _tell(new, "TENANCY_STARTED", start, today)
     return tenancy, new
 
 
@@ -275,7 +438,7 @@ def invite(tenancy: Tenancy) -> None:
     """Mail the invitation link again (at most MAGIC_LINK_RATE_PER_EMAIL per window)."""
     if tenancy.status == Tenancy.Status.ARCHIVED:
         raise ApiError(409, "tenancy_archived", "The tenancy is archived")
-    if tenancy.role == Tenancy.Role.OWNER_RESIDENT:
+    if tenancy.user_id == tenancy.apartment.owner_id:
         raise ApiError(400, "owner_tenancy", "The owner needs no invitation")
     since = timezone.now() - timedelta(minutes=settings.MAGIC_LINK_RATE_WINDOW_MINUTES)
     recent = tenancy.user.magic_tokens.filter(
@@ -292,7 +455,7 @@ def set_access_revoked(tenancy: Tenancy, revoked: bool) -> Tenancy:
     Without any other access left the person can no longer get a Magic Link and every session
     of theirs ends at once.
     """
-    if tenancy.role == Tenancy.Role.OWNER_RESIDENT:
+    if tenancy.user_id == tenancy.apartment.owner_id:  # by person, not the stay's old role
         raise ApiError(400, "owner_tenancy", "The owner's own access cannot be revoked")
     if tenancy.status != Tenancy.Status.ARCHIVED:
         raise ApiError(409, "tenancy_not_archived", "Only an archived tenancy can be cut off")
@@ -300,6 +463,177 @@ def set_access_revoked(tenancy: Tenancy, revoked: bool) -> Tenancy:
     tenancy.access_revoked_at = timezone.now() if revoked else None
     with transaction.atomic():
         tenancy.save(update_fields=["access_revoked", "access_revoked_at"])
+        if revoked:
+            # Waiting cleaning swaps of the person there end, as with a deleted account: the
+            # other side must not accept a swap with someone who no longer sees the apartment
+            end_swaps_of(tenancy.user, tenancy.apartment)
         if revoked and is_locked_out(tenancy.user):
             end_sessions(tenancy.user)
+    logger.info(
+        "Security: access of user %s to apartment %s %s",
+        tenancy.user_id,
+        tenancy.apartment_id,
+        "revoked" if revoked else "restored",
+    )
     return tenancy
+
+
+# --- Ownership transfer (K5 of stage 7) --------------------------------------------------------
+
+TRANSFERS_PER_DAY = 5
+
+
+def offer_transfer(
+    apartment: Apartment, owner: User, data: TransferIn, ip: str
+) -> OwnershipTransfer:
+    """Offer the apartment to the account with ``data.email`` (a new one is made with the
+    person's data); it moves when that person accepts. One waiting offer per apartment."""
+    if data.email == owner.email:
+        raise ApiError(400, "transfer_to_self", "The apartment is already yours")
+    # Before anything about the address: a waiting offer or the limits must not tell whether
+    # an account exists; every attempt counts (3 per 10 minutes, 5 offers a day)
+    if apartment.transfers.filter(status=OwnershipTransfer.Status.PENDING).exists():
+        raise ApiError(409, "transfer_pending", "An offer is already waiting")
+    since = timezone.now() - timedelta(days=1)
+    if OwnershipTransfer.objects.filter(from_user=owner, created_at__gte=since).count() >= (
+        TRANSFERS_PER_DAY
+    ):
+        raise ApiError(429, "rate_limited", "Too many transfer offers today")
+    check_rate_limit(f"transfer:{owner.pk}", ip)
+    recipient = User.objects.filter(email=data.email).first()
+    if recipient is None and not (data.display_name and data.last_name and data.phone):
+        raise ApiError(400, "transfer_needs_person", "A new account needs name, last name, phone")
+    if recipient is not None and not recipient.is_active:
+        raise ApiError(400, "transfer_inactive_user", "The account cannot take the apartment")
+    try:
+        with transaction.atomic():
+            recipient = recipient or get_or_create_user(
+                data.email,
+                data.display_name or "",
+                data.preferred_language,
+                data.last_name or "",
+                data.phone or "",
+            )
+            transfer = OwnershipTransfer.objects.create(
+                apartment=apartment, from_user=owner, to_user=recipient
+            )
+    except IntegrityError as exc:  # one PENDING per apartment (constraint)
+        raise ApiError(409, "transfer_pending", "An offer is already waiting") from exc
+    notify(
+        recipient,
+        Event.OWNERSHIP_OFFERED,
+        {"owner": owner.display_name, "apartment_name": apartment.name},
+        apartment=apartment,
+        related=transfer,
+        action_url="/notifications",
+        email=True,
+    )
+    return transfer
+
+
+def transfers_of(user: User) -> QuerySet[OwnershipTransfer]:
+    """Waiting offers the user made or got."""
+    return (
+        OwnershipTransfer.objects.filter(status=OwnershipTransfer.Status.PENDING)
+        .filter(Q(from_user=user) | Q(to_user=user))
+        .select_related("apartment", "from_user", "to_user")
+    )
+
+
+def _pending(user: User, transfer_id: int, *, to: bool) -> OwnershipTransfer:
+    side = {"to_user": user} if to else {"from_user": user}
+    transfer = transfers_of(user).filter(pk=transfer_id, **side).first()
+    if transfer is None:
+        raise ApiError(404, "not_found", "Not found")
+    return transfer
+
+
+def _close(transfer: OwnershipTransfer, status: str) -> None:
+    """Close a waiting offer exactly once: a withdrawal, a deleted account or another answer in
+    between makes it 404 (a conditional update, under the apartment lock)."""
+    now = timezone.now()
+    closed = OwnershipTransfer.objects.filter(
+        pk=transfer.pk, status=OwnershipTransfer.Status.PENDING
+    ).update(status=status, responded_at=now)
+    if not closed:
+        raise ApiError(404, "not_found", "Not found")
+    transfer.status, transfer.responded_at = status, now
+
+
+def cancel_transfer(user: User, transfer_id: int) -> OwnershipTransfer:
+    transfer = _pending(user, transfer_id, to=False)
+    with transaction.atomic():
+        _lock(transfer.apartment_id)
+        _close(transfer, OwnershipTransfer.Status.CANCELLED)
+    return transfer
+
+
+def respond_transfer(user: User, transfer_id: int, accept: bool, today: date) -> OwnershipTransfer:
+    """Accepted: the recipient owns the apartment; the payment details are cleared (they were
+    the old owner's); stays get the owner role right; bills and payments stay as they are."""
+    transfer = _pending(user, transfer_id, to=True)
+    apartment = transfer.apartment
+    with transaction.atomic():
+        _lock(apartment.pk)
+        # The recipient's row too: deleting his account in the meantime waits for this
+        User.objects.select_for_update().filter(pk=user.pk).first()
+        apartment.refresh_from_db()
+        if accept and apartment.owner_id != transfer.from_user_id:  # moved in the meantime
+            raise ApiError(409, "transfer_stale", "The apartment has another owner now")
+        _close(
+            transfer,
+            OwnershipTransfer.Status.ACCEPTED if accept else OwnershipTransfer.Status.REJECTED,
+        )
+        if accept:
+            _hand_over(apartment, transfer.from_user, user, today)
+    if accept:
+        logger.info(
+            "Security: apartment %s handed over from user %s to user %s",
+            apartment.pk,
+            transfer.from_user_id,
+            user.pk,
+        )
+    notify(
+        transfer.from_user,
+        Event.OWNERSHIP_DECIDED,
+        {"recipient_name": user.display_name, "apartment_name": apartment.name, "accepted": accept},
+        apartment=apartment,
+        related=transfer,
+        action_url=f"/apartments/{apartment.pk}" if not accept else "/",
+        email=True,
+    )
+    if accept:
+        notify_members(
+            apartment,
+            user,
+            "OWNERSHIP_CHANGED",
+            lambda language: {"label": user.display_name, "details": ""},
+            day=today,
+            related=apartment,
+            action_url=f"/apartments/{apartment.pk}",
+            subject=transfer.from_user,
+        )
+    return transfer
+
+
+def _hand_over(apartment: Apartment, old: User, new: User, today: date) -> None:
+    apartment.owner = new
+    apartment.bank_account_iban = ""
+    apartment.bank_recipient_name = ""
+    apartment.blik_phone = ""
+    apartment.transfer_title_template = ""
+    apartment.save(
+        update_fields=[
+            "owner",
+            "bank_account_iban",
+            "bank_recipient_name",
+            "blik_phone",
+            "transfer_title_template",
+        ]
+    )
+    # The role follows who owns the apartment, for every stay (also the archived ones: the
+    # old owner can then be cut off). The new owner pays no rent to himself
+    apartment.tenancies.filter(user=old).update(role=Tenancy.Role.TENANT)
+    apartment.tenancies.filter(user=new).update(role=Tenancy.Role.OWNER_RESIDENT)
+    _not_ended(apartment.tenancies.filter(user=new), today).update(monthly_rent=None)
+    ensure_apartment_user_color(new, apartment)

@@ -5,6 +5,8 @@ import { computed, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { api, call, type Schemas } from '@/api/client'
+import ChannelsPanel from '@/components/ChannelsPanel.vue'
+import DeleteAccountPanel from '@/components/DeleteAccountPanel.vue'
 import PersonBadge from '@/components/PersonBadge.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiDialog from '@/components/ui/UiDialog.vue'
@@ -29,6 +31,8 @@ const saving = ref(false)
 
 const form = reactive({
   display_name: '',
+  last_name: '',
+  phone: '',
   preferred_language: 'pl' as Locale,
   color_hex: '#1B4332',
   theme_from_color: false,
@@ -58,6 +62,8 @@ watch(visible, (open) => {
   if (!session.me) return
   Object.assign(form, {
     display_name: session.me.display_name,
+    last_name: session.me.last_name,
+    phone: session.me.phone,
     preferred_language: (session.me.preferred_language === 'en' ? 'en' : 'pl') as Locale,
     color_hex: session.me.color_hex,
     theme_from_color: session.me.theme_from_color,
@@ -77,6 +83,9 @@ async function save() {
   try {
     await session.updateProfile({
       display_name: form.display_name.trim(),
+      // only sent when typed in: an empty field stays as it is (older accounts, K9)
+      ...(form.last_name.trim() ? { last_name: form.last_name.trim() } : {}),
+      ...(form.phone.trim() ? { phone: form.phone.trim() } : {}),
       preferred_language: form.preferred_language,
       color_hex: form.color_hex,
       theme_from_color: form.theme_from_color,
@@ -104,6 +113,19 @@ async function save() {
         {{ t('account.displayName') }}
         <input v-model="form.display_name" required maxlength="100" class="field">
       </label>
+      <div class="grid gap-4 sm:grid-cols-2">
+        <label class="flex flex-col gap-1.5 text-sm font-medium">
+          {{ t('auth.lastName') }}
+          <input v-model="form.last_name" maxlength="100" autocomplete="family-name" class="field">
+        </label>
+        <label class="flex flex-col gap-1.5 text-sm font-medium">
+          {{ t('auth.phone') }}
+          <input v-model="form.phone" type="tel" maxlength="30" autocomplete="tel" :placeholder="t('auth.phoneHint')" class="field">
+        </label>
+        <p class="-mt-2 text-xs text-muted sm:col-span-2">
+          {{ t('account.privateHint') }}
+        </p>
+      </div>
 
       <div class="flex flex-col gap-1.5">
         <span class="text-sm font-medium">{{ t('account.language') }}</span>
@@ -173,5 +195,11 @@ async function save() {
         </UiButton>
       </div>
     </form>
+    <div class="mt-5 border-t border-line pt-4">
+      <ChannelsPanel />
+    </div>
+    <div class="mt-5 border-t border-line pt-4">
+      <DeleteAccountPanel />
+    </div>
   </UiDialog>
 </template>

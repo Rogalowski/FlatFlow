@@ -2,11 +2,16 @@
 /**
  * A panel that opens under (or, with `up`, above) its trigger and closes on a click outside,
  * Esc or `close()`. Closing gives the focus back to the trigger. Slots: `trigger`
- * ({ toggle, open }) and the panel content ({ close }).
+ * ({ toggle, open }) and the panel content ({ close }). `sheet`: on a phone (< sm) the panel
+ * spans the screen under the top bar instead of hanging off the trigger (it could not fit).
  */
 import { nextTick, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue'
 
-withDefaults(defineProps<{ align?: 'left' | 'right'; up?: boolean }>(), { align: 'right', up: false })
+withDefaults(defineProps<{ align?: 'left' | 'right'; up?: boolean; sheet?: boolean }>(), {
+  align: 'right',
+  up: false,
+  sheet: false,
+})
 const emit = defineEmits<{ open: [] }>()
 
 const open = ref(false)
@@ -52,7 +57,11 @@ defineExpose({ close })
     <div
       v-if="open"
       class="absolute z-30 min-w-48 rounded-xl border border-line bg-surface p-1 shadow-lg"
-      :class="[align === 'right' ? 'right-0' : 'left-0', up ? 'bottom-full mb-2' : 'top-full mt-2']"
+      :class="[
+        align === 'right' ? 'right-0' : 'left-0',
+        up ? 'bottom-full mb-2' : 'top-full mt-2',
+        sheet ? 'max-sm:fixed max-sm:inset-x-3 max-sm:top-14 max-sm:mt-0' : '',
+      ]"
     >
       <slot :close="close" />
     </div>

@@ -13,12 +13,15 @@ from django.views.static import serve
 @require_safe
 @ensure_csrf_cookie
 def spa(request: HttpRequest) -> HttpResponse:
-    """``index.html`` with the Vite entry; also sets the CSRF cookie the app sends back.
+    """``index.html`` with the Vite entry; also sets the CSRF cookie the app sends back. Not for
+    search engines (``noindex``, also in the page): the public pages are in ``config/public.py``.
 
     ``lang``: the logged-in user's language, else Polish (the app switches it after loading)."""
     user = request.user
     language = getattr(user, "preferred_language", None) or settings.LANGUAGE_CODE
-    return render(request, "index.html", {"app_name": settings.APP_NAME, "language": language})
+    response = render(request, "index.html", {"app_name": settings.APP_NAME, "language": language})
+    response["X-Robots-Tag"] = "noindex"
+    return response
 
 
 @require_safe

@@ -7,17 +7,19 @@ from django.http import HttpRequest
 from django.utils import timezone
 from ninja import File, Router, Status, UploadedFile
 
-from apps.accounts.services import current_user
+from apps.accounts.services import client_ip, current_user
 from apps.apartments import services
 from apps.apartments.access import get_membership, member_apartments, require_owner
-from apps.apartments.models import Apartment, Room, Tenancy
+from apps.apartments.models import Apartment, OwnershipTransfer, Room, Tenancy
 from apps.apartments.schemas import (
     ApartmentIn,
     ApartmentOut,
     ApartmentPatch,
     ArchiveIn,
+    RemoveIn,
     ReplaceIn,
     ReplaceOut,
+    RespondIn,
     RevokeIn,
     RoomIn,
     RoomOut,
@@ -25,6 +27,8 @@ from apps.apartments.schemas import (
     TenancyCreateIn,
     TenancyOut,
     TenancyPatch,
+    TransferIn,
+    TransferOut,
 )
 from apps.core.errors import ApiError
 
@@ -179,3 +183,51 @@ def revoke_access(
     apartment = require_owner(current_user(request), apartment_id)
     tenancy = services.get_tenancy(apartment, tenancy_id)
     return services.set_access_revoked(tenancy, payload.revoked)
+
+
+@router.post("/{apartment_id}/tenancies/{tenancy_id}/remove/", response=TenancyOut)
+def remove_person(
+    request: HttpRequest, apartment_id: int, tenancy_id: int, payload: RemoveIn
+) -> Tenancy:
+    """Remove the person from the apartment: the stay ends and the access is cut off."""
+    apartment = require_owner(current_user(request), apartment_id)
+    tenancy = services.get_tenancy(apartment, tenancy_id)
+    return services.remove_person(tenancy, payload, timezone.localdate())
+
+
+# --- Ownership transfer (K5 of stage 7) ------------------------------------------------------
+
+
+@router.post("/{apartment_id}/transfer/", response={201: TransferOut})
+def offer_transfer(
+    request: HttpRequest, apartment_id: int, payload: TransferIn
+) -> Status[OwnershipTransfer]:
+    """The owner offers the apartment to another account; it moves when that person accepts."""
+    owner = current_user(request)
+    apartment = require_owner(owner, apartment_id)
+    return Status(201, services.offer_transfer(apartment, owner, payload, client_ip(request)))
+
+
+transfers_router = Router(tags=["apartments"])
+
+
+@transfers_router.get("/", response=list[TransferOut])
+def list_transfers(request: HttpRequest) -> QuerySet[OwnershipTransfer]:
+    """Waiting offers the user made or got (each side sees only its own)."""
+    return services.transfers_of(current_user(request))
+
+
+@transfers_router.post("/{transfer_id}/respond/", response=TransferOut)
+def respond_transfer(
+    request: HttpRequest, transfer_id: int, payload: RespondIn
+) -> OwnershipTransfer:
+    """Only the recipient decides."""
+    return services.respond_transfer(
+        current_user(request), transfer_id, payload.accept, timezone.localdate()
+    )
+
+
+@transfers_router.post("/{transfer_id}/cancel/", response=TransferOut)
+def cancel_transfer(request: HttpRequest, transfer_id: int) -> OwnershipTransfer:
+    """Only the owner who offered withdraws."""
+    return services.cancel_transfer(current_user(request), transfer_id)

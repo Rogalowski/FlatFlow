@@ -1,4 +1,0 @@
-{% autoescape off %}{% if by_owner %}{{ requester }} prosi Cię o przejęcie dyżuru: {{ duty }}{% else %}{{ requester }} przekazuje Ci dyżur: {{ duty }}{% endif %}
-{{ duty }} ({{ when }}) jest już w grafiku przypisany do Ciebie{% if by_owner %} zamiast: {{ giver }}{% endif %}.{% if offer %} W zamian {{ requester }} bierze: {{ offer }}.{% endif %}{% if message %}
-{% if by_owner %}Uwaga{% else %}Wiadomość{% endif %}: {{ message }}{% endif %}
-Potwierdź albo odrzuć w aplikacji: odrzucenie przywraca poprzedni grafik.{% endautoescape %}

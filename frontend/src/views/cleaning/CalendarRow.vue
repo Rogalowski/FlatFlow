@@ -54,6 +54,14 @@ function pillColor(a: Assignment): string {
           <Plus class="size-3.5" />{{ t('cleaning.addWeekDuty') }}
         </button>
       </template>
+      <button
+        v-else-if="!week?.is_skipped"
+        type="button"
+        class="ml-auto flex items-center gap-0.5 text-xs font-medium text-sage hover:underline"
+        @click="emit('add', monday, null)"
+      >
+        <Plus class="size-3.5" />{{ t('cleaning.bookWeek') }}
+      </button>
     </div>
     <div v-if="whole.length" class="flex flex-wrap gap-1.5 px-3 pb-2">
       <button
@@ -96,10 +104,10 @@ function pillColor(a: Assignment): string {
         <span class="flex items-center justify-between text-[11px] text-muted">
           <span :class="date === today ? 'font-bold text-forest' : ''">{{ large ? `${dayNames[i]} ${date.slice(8)}` : date.slice(8) }}</span>
           <button
-            v-if="session.isOwner && large && !week?.is_skipped"
+            v-if="large && !week?.is_skipped"
             type="button"
             class="text-sage"
-            :aria-label="t('cleaning.addDayDuty')"
+            :aria-label="session.isOwner ? t('cleaning.addDayDuty') : t('cleaning.bookDay')"
             @click="emit('add', monday, date)"
           >
             <Plus class="size-3.5" />

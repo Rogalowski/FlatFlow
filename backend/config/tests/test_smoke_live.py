@@ -45,7 +45,14 @@ def build(settings: Settings, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -
     (dist / "assets" / "main-abc123.js").write_text("console.log('flatflow')\n")
     (dist / ".vite").mkdir()
     entry = {"file": "assets/main-abc123.js", "src": "src/main.ts", "isEntry": True}
-    (dist / ".vite" / "manifest.json").write_text(json.dumps({"src/main.ts": entry}))
+    public = {
+        "file": "assets/public-def456.js",
+        "src": "src/public.ts",
+        "isEntry": True,
+        "css": ["assets/public-def456.css"],
+    }
+    manifest = {"src/main.ts": entry, "src/public.ts": public}
+    (dist / ".vite" / "manifest.json").write_text(json.dumps(manifest))
     settings.STATICFILES_DIRS = [dist]
     settings.WHITENOISE_USE_FINDERS = True
     settings.DJANGO_VITE = {
@@ -75,6 +82,7 @@ def test_a_healthy_service_passes_every_check(
         "ok   database",
         "ok   page",
         "ok   script",
+        "ok   home",
         "ok   api",
         "ok   admin static",
         "ok   https redirect",
@@ -82,6 +90,7 @@ def test_a_healthy_service_passes_every_check(
         "ok   public https",
     ]
     assert "ok   page (/static/assets/main-abc123.js)" in lines
+    assert "ok   home (/static/assets/public-def456.css)" in lines
 
 
 def test_a_missing_script_fails_its_check_and_the_command(

@@ -6,6 +6,7 @@ Every apartment endpoint starts with ``get_membership`` or ``require_owner``.
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
+from django.conf import settings
 from django.db.models import Q, QuerySet
 
 from apps.apartments.models import Apartment
@@ -56,6 +57,12 @@ def member_apartments(user: User) -> QuerySet[Apartment]:
         .distinct()
         .order_by("name", "id")
     )
+
+
+def may_create_apartment(user: User) -> bool:
+    """Staff and existing owners create apartments; with public signup anyone (an invited
+    tenant does not in private mode). ``MeOut.can_create_apartment`` tells the SPA."""
+    return bool(user.is_staff or settings.ALLOW_PUBLIC_SIGNUP or user.owned_apartments.exists())
 
 
 def is_locked_out(user: User) -> bool:

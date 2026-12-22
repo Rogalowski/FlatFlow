@@ -3,7 +3,7 @@ from django.core.management import call_command
 from django.core.management.base import SystemCheckError
 from django.test import override_settings
 
-from config.checks import check_server_settings
+from config.checks import check_server_settings, database_without_tls
 
 SERVER = {
     "DEBUG": False,
@@ -36,6 +36,7 @@ def test_server_settings_pass() -> None:
         "SECRET_KEY": "CHANGE_ME",
         "DEFAULT_FROM_EMAIL": "FlatFlow <noreply@localhost>",
         "ALLOW_PUBLIC_SIGNUP": True,
+        "FIELD_ENCRYPTION_KEYS": ["CHANGE_ME"],
     }
 )
 def test_each_misconfiguration_is_reported() -> None:
@@ -47,6 +48,7 @@ def test_each_misconfiguration_is_reported() -> None:
         "flatflow.E005",
         "flatflow.E006",
         "flatflow.E007",
+        "flatflow.E008",
         "flatflow.W001",
     }
 
@@ -76,3 +78,25 @@ def test_check_deploy_runs_the_checks() -> None:
     # the pytest profile is not a server configuration: SITE_URL is http://testserver
     with pytest.raises(SystemCheckError, match=r"flatflow\.E002"):
         call_command("check", deploy=True)
+
+
+def test_a_remote_database_needs_tls() -> None:
+    """W002 (stage 9): psycopg's default sslmode=prefer may talk to a remote server in clear."""
+    postgres = "django.db.backends.postgresql"
+    remote = {"ENGINE": postgres, "HOST": "mws03.mikr.us", "OPTIONS": {}}
+    assert database_without_tls(remote)
+    assert not database_without_tls(remote | {"OPTIONS": {"sslmode": "require"}})
+    assert not database_without_tls(remote | {"OPTIONS": {"sslmode": "verify-full"}})
+    assert database_without_tls(remote | {"OPTIONS": {"sslmode": "prefer"}})
+    for host in ("localhost", "127.0.0.1", "", "/var/run/postgresql"):
+        assert not database_without_tls({"ENGINE": postgres, "HOST": host})
+    assert not database_without_tls({"ENGINE": "django.db.backends.sqlite3", "HOST": "x"})
+
+
+def test_the_session_cookie_takes_the_host_prefix_on_the_server() -> None:
+    """H3 of stage 10: only on https with the Secure flag (the prefix needs both)."""
+    from config.settings import session_cookie_name
+
+    assert session_cookie_name(True, "https://flatflow.mikrus.dev") == "__Host-sessionid"
+    assert session_cookie_name(False, "https://flatflow.mikrus.dev") == "sessionid"
+    assert session_cookie_name(True, "http://localhost:40088") == "sessionid"

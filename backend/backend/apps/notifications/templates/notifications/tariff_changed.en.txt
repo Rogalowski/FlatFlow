@@ -1,2 +1,0 @@
-{% autoescape off %}New tariff: {{ tariff_name }}
-{{ service_name }}: new rates apply from {{ valid_from|date:"d.m.Y" }}.{% endautoescape %}

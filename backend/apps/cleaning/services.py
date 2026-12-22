@@ -9,7 +9,8 @@ from django.db.models import Q, QuerySet
 from django.utils import timezone
 
 from apps.accounts.models import User
-from apps.apartments.access import get_membership
+from apps.accounts.naming import person_name
+from apps.apartments.access import get_membership, member_apartments
 from apps.apartments.models import Apartment
 from apps.cleaning.models import (
     CleaningDutyType,
@@ -19,14 +20,25 @@ from apps.cleaning.models import (
 )
 from apps.core.errors import ApiError
 from apps.notifications.models import Notification
-from apps.notifications.services import REMINDER_HOUR, Reminders, last_notified, notify
+from apps.notifications.services import (
+    REMINDER_HOUR,
+    Reminders,
+    last_notified,
+    notify,
+    notify_members,
+)
 
 if TYPE_CHECKING:
-    from apps.cleaning.schemas import AssignmentIn, RotationIn, SlotIn, SwapIn
+    from apps.cleaning.schemas import AssignmentIn, BookingIn, RotationIn, SlotIn, SwapIn
 
 Assignment = CleaningTaskAssignment
 Swap = CleaningSwapRequest
 Event = Notification.Event
+# Words of the ACTIVITY details (G5 of stage 6)
+WORDS = {
+    "pl": {"who": "Kto", "when": "Kiedy", "weeks": "Tygodnie"},
+    "en": {"who": "Who", "when": "When", "weeks": "Weeks"},
+}
 
 
 def _not_found() -> ApiError:
@@ -163,6 +175,7 @@ def add_assignment(slot: CleaningScheduleSlot, data: AssignmentIn) -> Assignment
     with transaction.atomic():
         assignment.save()
         assignment.assigned_users.set(users)
+    _tell(apartment.owner, "CLEANING_ASSIGNMENT", assignment)
     return assignment
 
 
@@ -178,18 +191,54 @@ def get_assignment(apartment: Apartment, assignment_id: int) -> Assignment:
 
 
 def update_assignment(assignment: Assignment, changes: dict[str, Any]) -> Assignment:
+    """Change a duty; the others are told only when something changed. New people (the
+    owner's override, H5 of stage 10) end the waiting swaps of the duty as they are."""
     apartment = assignment.schedule_slot.apartment
     user_ids = changes.pop("user_ids", None)
+    before = _state(assignment)
     if "duty_type_id" in changes:
         assignment.duty_type = get_duty(apartment, changes.pop("duty_type_id"))
     for field, value in changes.items():
         setattr(assignment, field, value)
     _check_assignment(assignment)
     with transaction.atomic():
+        _lock(apartment)
         assignment.save()
         if user_ids is not None:
             assignment.assigned_users.set(_people(apartment, assignment.schedule_slot, user_ids))
+            if _state(assignment)[3] != before[3]:
+                Swap.objects.filter(status=Swap.Status.PENDING).filter(
+                    Q(source_assignment=assignment) | Q(target_assignment=assignment)
+                ).update(status=Swap.Status.CANCELLED, responded_at=timezone.now())
+    if _state(assignment) != before:
+        _tell(apartment.owner, "CLEANING_ASSIGNMENT", assignment)
     return assignment
+
+
+def delete_assignment(assignment: Assignment) -> None:
+    """The owner removes a duty; a waiting swap with it first gives the other duty back."""
+    with transaction.atomic():
+        _lock(assignment.schedule_slot.apartment)
+        _end_swaps(Q(source_assignment=assignment) | Q(target_assignment=assignment))
+        assignment.delete()
+
+
+def delete_slot(slot: CleaningScheduleSlot) -> None:
+    with transaction.atomic():
+        _lock(slot.apartment)
+        duties = list(slot.assignments.all())
+        _end_swaps(Q(source_assignment__in=duties) | Q(target_assignment__in=duties))
+        slot.delete()
+
+
+def _lock(apartment: Apartment) -> None:
+    """One lock order for every change of the calendar: the apartment row first."""
+    Apartment.objects.select_for_update().filter(pk=apartment.pk).first()
+
+
+def _state(assignment: Assignment) -> tuple[Any, ...]:
+    people = sorted(assignment.assigned_users.values_list("pk", flat=True))
+    return (assignment.duty_type_id, assignment.assigned_date, assignment.note, people)
 
 
 def generate_rotation(apartment: Apartment, data: RotationIn) -> list[CleaningScheduleSlot]:
@@ -214,7 +263,7 @@ def generate_rotation(apartment: Apartment, data: RotationIn) -> list[CleaningSc
             raise ApiError(400, "not_a_resident", f"Not living here in these weeks: {missing}")
         pool = [living_then[i] for i in dict.fromkeys(data.user_ids)]
     with transaction.atomic():
-        slots, pointer = [], 0
+        slots, pointer, created = [], 0, 0
         for k in range(data.weeks):
             slot = _slot(apartment, start + timedelta(weeks=k))
             slots.append(slot)
@@ -236,6 +285,24 @@ def generate_rotation(apartment: Apartment, data: RotationIn) -> list[CleaningSc
                 )
             assignment = Assignment.objects.create(schedule_slot=slot, duty_type=duty)
             assignment.assigned_users.set(turn)
+            created += 1
+
+    def context(language: str) -> dict[str, str]:
+        words = WORDS.get(language, WORDS["pl"])
+        return {
+            "label": duty.name,
+            "details": f"{words['weeks']}: {start:%d.%m.%Y} - {end:%d.%m.%Y}",
+        }
+
+    if created:  # every week taken or 'nobody': nothing new to tell
+        notify_members(
+            apartment,
+            apartment.owner,
+            "CLEANING_ROTATION",
+            context,
+            day=max(timezone.localdate(), start),
+            action_url=f"/apartments/{apartment.pk}/cleaning",
+        )
     return slots
 
 
@@ -256,48 +323,162 @@ def member_assignment(user: User, assignment_id: int) -> tuple[Assignment, bool]
 
 
 def set_status(user: User, assignment_id: int, status: str) -> Assignment:
-    """The assigned people (or the owner) tick a duty off."""
+    """The assigned people (or the owner) tick a duty off; the others are told In-App."""
     assignment, is_owner = member_assignment(user, assignment_id)
-    if not is_owner and not assignment.assigned_users.filter(pk=user.pk).exists():
-        raise ApiError(403, "not_assigned", "Only the assigned people can change this duty")
-    assignment.status = status
-    done = status == Assignment.Status.DONE
-    assignment.completed_by = user if done else None
-    assignment.completed_at = timezone.now() if done else None
-    assignment.save()
+    with transaction.atomic():
+        _lock(assignment.schedule_slot.apartment)
+        if not is_owner and not assignment.assigned_users.filter(pk=user.pk).exists():
+            raise ApiError(403, "not_assigned", "Only the assigned people can change this duty")
+        changed = assignment.status != status
+        assignment.status = status
+        done = status == Assignment.Status.DONE
+        assignment.completed_by = user if done else None
+        assignment.completed_at = timezone.now() if done else None
+        assignment.save()
+    if changed:
+        kinds: dict[str, str] = {
+            Assignment.Status.DONE: "CLEANING_DONE",
+            Assignment.Status.SKIPPED: "CLEANING_SKIPPED",
+        }
+        _tell(user, kinds.get(status, "CLEANING_UNDONE"), assignment)
     return assignment
+
+
+def _tell(actor: User, kind: str, assignment: Assignment, subject: User | None = None) -> None:
+    """``ACTIVITY`` about one duty of the calendar (G5 of stage 6), to the people living here
+    in its week (a newcomer hears about his first duty) or today, whichever is later; not to
+    ``subject``, who has a notice of his own."""
+    slot = assignment.schedule_slot
+    apartment = slot.apartment
+    people = list(assignment.assigned_users.all())
+
+    def context(language: str) -> dict[str, str]:
+        words = WORDS.get(language, WORDS["pl"])
+        details = f"{words['when']}: {when(assignment)}"
+        names = ", ".join(person_name(u, language) for u in people)
+        return {
+            "label": assignment.duty_type.name,
+            "details": f"{details}\n{words['who']}: {names}",
+        }
+
+    notify_members(
+        apartment,
+        actor,
+        kind,
+        context,
+        day=max(timezone.localdate(), slot.week_start),
+        related=assignment,
+        action_url=f"/apartments/{apartment.pk}/cleaning",
+        subject=subject,
+    )
 
 
 # --- Swaps -------------------------------------------------------------------------------------
 
 
 def swaps_of(user: User) -> QuerySet[Swap]:
-    return Swap.objects.filter(Q(requester=user) | Q(target_user=user)).select_related(
-        "requester", "target_user"
+    """The user's swaps (asked, asked about, his duty handed over) and every swap of the
+    apartments he owns, in the apartments he still has access to (not after a cut-off)."""
+    return (
+        Swap.objects.filter(
+            Q(requester=user) | Q(target_user=user) | Q(from_user=user) | Q(apartment__owner=user)
+        )
+        .filter(apartment__in=member_apartments(user))
+        .select_related(
+            "requester",
+            "from_user",
+            "target_user",
+            "source_assignment__duty_type",
+            "source_assignment__schedule_slot",
+        )
     )
 
 
-def request_swap(user: User, data: SwapIn) -> Swap:
-    """Ask a co-resident to take over a duty (optionally for one of his); he decides."""
-    source, _ = member_assignment(user, data.source_assignment_id)
-    apartment = source.schedule_slot.apartment
-    if not source.assigned_users.filter(pk=user.pk).exists():
-        raise ApiError(403, "not_assigned", "You can swap only your own duty")
-    if (
-        data.target_user_id == user.pk
-        or source.assigned_users.filter(pk=data.target_user_id).exists()
-    ):
-        raise ApiError(400, "invalid_target", "The person already has this duty")
-    target = _people(apartment, source.schedule_slot, [data.target_user_id])[0]
-    offer = None
-    if data.target_assignment_id is not None:
-        offer = get_assignment(apartment, data.target_assignment_id)
-        _people(apartment, offer.schedule_slot, [user.pk])  # he must live here that week too
-        if not _swappable(source, user, target) or not _swappable(offer, target, user):
-            raise ApiError(400, "invalid_target", "The offered duty is not the target's alone")
+# --- Bookings (H6 of stage 10) -----------------------------------------------------------------
+
+
+def book(user: User, apartment_id: int, data: BookingIn) -> Assignment:
+    """A resident takes a duty for himself; the calendar has it at once, the others are told.
+    Not a duty out of use, not a week that is over."""
+    apartment = get_membership(user, apartment_id).apartment
+    monday = _monday(data.week_start)
+    duty = get_duty(apartment, data.duty_type_id)
+    if not duty.is_active:
+        raise ApiError(400, "duty_inactive", "The duty is not in use")
+    if monday + timedelta(days=6) < timezone.localdate():
+        raise ApiError(400, "invalid_dates", "The week is over")
     with transaction.atomic():
-        Apartment.objects.select_for_update().filter(pk=apartment.pk).first()
+        _lock(apartment)
+        slot = _slot(apartment, monday)
+        assignment = Assignment(
+            schedule_slot=slot,
+            duty_type=duty,
+            assigned_date=data.assigned_date,
+            note=data.note,
+            booked_by=user,
+        )
+        _check_assignment(assignment)
+        people = _people(apartment, slot, [user.pk])
+        assignment.save()
+        assignment.assigned_users.set(people)
+    _tell(user, "CLEANING_BOOKED", assignment)
+    return assignment
+
+
+def unbook(user: User, assignment_id: int) -> None:
+    """The author calls his booking off while it is not ticked off and only his."""
+    assignment, _ = member_assignment(user, assignment_id)
+    with transaction.atomic():
+        _lock(assignment.schedule_slot.apartment)
+        if assignment.booked_by_id != user.pk:
+            raise ApiError(403, "not_booker", "Only the person who booked can call it off")
+        people = list(assignment.assigned_users.values_list("pk", flat=True))
+        if assignment.status != Assignment.Status.PENDING or people != [user.pk]:
+            raise ApiError(409, "booking_locked", "The duty is done or shared: ask the owner")
+        _tell(user, "CLEANING_UNBOOKED", assignment)  # before the duty goes: its details
+        _end_swaps(Q(source_assignment=assignment) | Q(target_assignment=assignment))
+        assignment.delete()
+
+
+# --- Swaps (H4, H5 of stage 10) ----------------------------------------------------------------
+
+
+def request_swap(user: User, data: SwapIn) -> Swap:
+    """Hand a duty to a co-resident (optionally for one of his): the calendar takes it at once,
+    he confirms or rejects (the rejection brings the previous people back). The owner may hand
+    over the duty of an assigned person (``from_user_id``) with a note. Only duties not ticked
+    off yet (``duty_closed``); everything is checked under the apartment lock."""
+    source, is_owner = member_assignment(user, data.source_assignment_id)
+    apartment = source.schedule_slot.apartment
+    with transaction.atomic():
+        _lock(apartment)
+        source.refresh_from_db(fields=["status"])
+        giver = user
+        if data.from_user_id is not None and data.from_user_id != user.pk:
+            if not is_owner:
+                raise ApiError(403, "not_assigned", "You can swap only your own duty")
+            if data.target_assignment_id is not None:
+                raise ApiError(400, "invalid_target", "The owner's request has no duty in return")
+            giver = _people(apartment, source.schedule_slot, [data.from_user_id])[0]
+        if not source.assigned_users.filter(pk=giver.pk).exists():
+            if giver == user:
+                raise ApiError(403, "not_assigned", "You can swap only your own duty")
+            raise ApiError(400, "giver_not_assigned", "The person does not have this duty")
+        if (
+            data.target_user_id == giver.pk
+            or source.assigned_users.filter(pk=data.target_user_id).exists()
+        ):
+            raise ApiError(400, "invalid_target", "The person already has this duty")
+        target = _people(apartment, source.schedule_slot, [data.target_user_id])[0]
+        offer = None
+        if data.target_assignment_id is not None:
+            offer = get_assignment(apartment, data.target_assignment_id)
+            _people(apartment, offer.schedule_slot, [giver.pk])  # he must live here then too
+            if not _swappable(source, giver, target) or not _swappable(offer, target, giver):
+                raise ApiError(400, "invalid_target", "The offered duty is not the target's alone")
         duties = [source] + ([offer] if offer else [])
+        if any(d.status != Assignment.Status.PENDING for d in duties):
+            raise ApiError(409, "duty_closed", "Only a duty not ticked off can be handed over")
         pending = Swap.objects.filter(status=Swap.Status.PENDING).filter(
             Q(source_assignment__in=duties) | Q(target_assignment__in=duties)
         )
@@ -306,16 +487,23 @@ def request_swap(user: User, data: SwapIn) -> Swap:
         swap = Swap.objects.create(
             apartment=apartment,
             requester=user,
+            from_user=giver,
             target_user=target,
             source_assignment=source,
             target_assignment=offer,
             message=data.message,
+            applied_at=timezone.now(),
         )
+        _move(source, giver, target)
+        if offer is not None:
+            _move(offer, target, giver)
     notify(
         target,
         Event.SWAP_REQUESTED,
-        {
+        lambda language: {
             "requester": user.display_name,
+            "giver": person_name(giver, language),
+            "by_owner": giver != user,
             "duty": source.duty_type.name,
             "when": when(source),
             "offer": f"{offer.duty_type.name} ({when(offer)})" if offer else "",
@@ -326,7 +514,14 @@ def request_swap(user: User, data: SwapIn) -> Swap:
         action_url=f"/apartments/{apartment.pk}/cleaning",
         email=True,
     )
+    # The others see the new calendar at once; the target has his own notice
+    _tell(user, "SWAP_APPLIED", source, subject=target)
     return swap
+
+
+def _move(assignment: Assignment, giver: User, taker: User) -> None:
+    assignment.assigned_users.remove(giver)
+    assignment.assigned_users.add(taker)
 
 
 def _swappable(assignment: Assignment, giver: User, taker: User) -> bool:
@@ -335,14 +530,71 @@ def _swappable(assignment: Assignment, giver: User, taker: User) -> bool:
     return giver.pk in people and taker.pk not in people
 
 
+def _revert(swap: Swap) -> bool:
+    """The duties back to the people before the swap, if they are still as the swap left them
+    and not ticked off (the owner's later change or a done duty stays)."""
+    giver, target = swap.giver, swap.target_user
+    source, offer = swap.source_assignment, swap.target_assignment
+    source.refresh_from_db(fields=["status"])
+    if offer is not None:
+        offer.refresh_from_db(fields=["status"])
+    untouched = (
+        source.status == Assignment.Status.PENDING
+        and _swappable(source, target, giver)
+        and (
+            offer is None
+            or (offer.status == Assignment.Status.PENDING and _swappable(offer, giver, target))
+        )
+    )
+    if untouched:
+        _move(source, target, giver)
+        if offer is not None:
+            _move(offer, giver, target)
+    return untouched
+
+
+def _end_swaps(which: Q, keep_for: User | None = None) -> None:
+    """Waiting swaps end (``CANCELLED``): those already in the calendar go back first, unless
+    ``keep_for`` is the person who handed the duty over (leaving: the target keeps it)."""
+    now = timezone.now()
+    for swap in Swap.objects.filter(which, status=Swap.Status.PENDING).select_related(
+        "requester", "from_user", "target_user", "source_assignment", "target_assignment"
+    ):
+        if swap.applied_at is not None and (keep_for is None or swap.giver != keep_for):
+            _revert(swap)
+        swap.status, swap.responded_at = Swap.Status.CANCELLED, now
+        swap.save(update_fields=["status", "responded_at"])
+
+
+def end_swaps_of(user: User, apartment: Apartment | None = None, after: date | None = None) -> None:
+    """The person leaves (moves out, is cut off, deletes the account): his waiting swaps end
+    (only of duties after ``after``, when given). A duty handed to him goes back to the giver;
+    one he handed over stays with the target."""
+    which = Q(requester=user) | Q(target_user=user) | Q(from_user=user)
+    if apartment is not None:
+        which &= Q(apartment=apartment)
+    if after is not None:
+        which &= _later("source_assignment", after) | _later("target_assignment", after)
+    _end_swaps(which, keep_for=user)
+
+
+def _later(duty: str, end: date) -> Q:
+    """The duty (``source_assignment`` / ``target_assignment``) lies after ``end``."""
+    return Q(**{f"{duty}__assigned_date__gt": end}) | Q(
+        **{f"{duty}__assigned_date__isnull": True, f"{duty}__schedule_slot__week_start__gt": end}
+    )
+
+
 def _get_swap(user: User, swap_id: int) -> Swap:
     swap = (
         Swap.objects.select_related(
             "apartment__owner",
             "requester",
+            "from_user",
             "target_user",
             "source_assignment__duty_type",
             "source_assignment__schedule_slot",
+            "target_assignment",
         )
         .filter(pk=swap_id)
         .first()
@@ -354,41 +606,69 @@ def _get_swap(user: User, swap_id: int) -> Swap:
 
 
 def cancel(user: User, swap_id: int) -> Swap:
-    """The requester withdraws a waiting swap."""
+    """The requester withdraws a waiting swap; the calendar goes back (``_revert``) and the
+    target, who was told the duty is his, learns it by e-mail too."""
     swap = _get_swap(user, swap_id)
     if user.pk != swap.requester_id:
         raise ApiError(403, "not_requester", "Only the asking person can withdraw the swap")
-    updated = Swap.objects.filter(pk=swap.pk, status=Swap.Status.PENDING).update(
-        status=Swap.Status.CANCELLED, responded_at=timezone.now()
+    reverted = False
+    with transaction.atomic():
+        _lock(swap.apartment)
+        locked = Swap.objects.select_for_update().get(pk=swap.pk)
+        if locked.status != Swap.Status.PENDING:
+            raise ApiError(409, "swap_closed", "The swap has already been decided")
+        if swap.applied_at is not None:
+            reverted = _revert(swap)
+        swap.status = Swap.Status.CANCELLED
+        swap.responded_at = timezone.now()
+        swap.save(update_fields=["status", "responded_at"])
+    source = swap.source_assignment
+    notify(
+        swap.target_user,
+        Event.SWAP_DECIDED,
+        {
+            "withdrawn": True,
+            "requester": user.display_name,
+            "applied": swap.applied_at is not None,
+            "reverted": reverted,
+            "duty": source.duty_type.name,
+            "when": when(source),
+        },
+        apartment=swap.apartment,
+        related=swap,
+        action_url=f"/apartments/{swap.apartment_id}/cleaning",
+        email=True,
     )
-    if not updated:
-        raise ApiError(409, "swap_closed", "The swap has already been decided")
-    swap.refresh_from_db()
+    _tell(user, "SWAP_CANCELLED", source, subject=swap.target_user)
     return swap
 
 
 def respond(user: User, swap_id: int, accept: bool) -> Swap:
-    """Only the target decides; acceptance swaps the people in the assignments. A swap whose
-    duties changed in the meantime (``swap_stale``) is cancelled instead."""
+    """Only the target decides. A swap already in the calendar: acceptance keeps it, rejection
+    brings the previous people back. An older request (before stage 10): acceptance swaps the
+    people, unless the duties changed in the meantime (``swap_stale``, cancelled instead)."""
     swap = _get_swap(user, swap_id)
     if user.pk != swap.target_user_id:
         raise ApiError(403, "not_target", "Only the asked person decides")
     source, offer = swap.source_assignment, swap.target_assignment
-    stale = False
+    giver = swap.giver
+    stale = reverted = False
     with transaction.atomic():
+        _lock(swap.apartment)
         locked = Swap.objects.select_for_update().get(pk=swap.pk)
         if locked.status != Swap.Status.PENDING:
             raise ApiError(409, "swap_closed", "The swap has already been decided")
-        stale = accept and not (
-            _swappable(source, swap.requester, swap.target_user)
-            and (offer is None or _swappable(offer, swap.target_user, swap.requester))
-        )
-        if accept and not stale:
-            source.assigned_users.remove(swap.requester)
-            source.assigned_users.add(swap.target_user)
-            if offer is not None:
-                offer.assigned_users.remove(swap.target_user)
-                offer.assigned_users.add(swap.requester)
+        if swap.applied_at is None:
+            stale = accept and not (
+                _swappable(source, giver, swap.target_user)
+                and (offer is None or _swappable(offer, swap.target_user, giver))
+            )
+            if accept and not stale:
+                _move(source, giver, swap.target_user)
+                if offer is not None:
+                    _move(offer, swap.target_user, giver)
+        elif not accept:
+            reverted = _revert(swap)
         if stale:
             swap.status = Swap.Status.CANCELLED
         else:
@@ -400,21 +680,28 @@ def respond(user: User, swap_id: int, accept: bool) -> Swap:
     context = {
         "target": user.display_name,
         "accepted": accept,
+        "applied": swap.applied_at is not None,
+        "reverted": reverted,
         "duty": source.duty_type.name,
         "when": when(source),
     }
     url = f"/apartments/{swap.apartment_id}/cleaning"
-    notify(
-        swap.requester,
-        Event.SWAP_DECIDED,
-        context,
-        apartment=swap.apartment,
-        related=swap,
-        action_url=url,
-        email=True,
-    )
+    told = {swap.target_user_id}
+    # The requester, and the person whose duty it was (the owner's request): by e-mail too
+    for person in (swap.requester, giver):
+        if person.pk not in told:
+            told.add(person.pk)
+            notify(
+                person,
+                Event.SWAP_DECIDED,
+                context,
+                apartment=swap.apartment,
+                related=swap,
+                action_url=url,
+                email=True,
+            )
     owner = swap.apartment.owner
-    if owner.pk not in (swap.requester_id, swap.target_user_id):
+    if owner.pk not in told:
         notify(
             owner,
             Event.SWAP_DECIDED,

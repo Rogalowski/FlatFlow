@@ -1,9 +1,14 @@
 """Weekly cleaning calendar: duties, weeks (Mon-Sun), assignments and swap requests."""
 
+from typing import TYPE_CHECKING
+
 from django.conf import settings
 from django.db import models
 
 from apps.apartments.models import Apartment
+
+if TYPE_CHECKING:
+    from apps.accounts.models import User
 
 
 class CleaningDutyType(models.Model):
@@ -72,6 +77,10 @@ class CleaningTaskAssignment(models.Model):
     )
     completed_at = models.DateTimeField(null=True, blank=True)
     note = models.CharField(max_length=200, blank=True)
+    # A resident booked the duty for himself (H6 of stage 10); he may call the booking off
+    booked_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
 
     class Meta:
         ordering = [
@@ -86,7 +95,12 @@ class CleaningTaskAssignment(models.Model):
 
 
 class CleaningSwapRequest(models.Model):
-    """A swap asked by an assigned person; only the target's acceptance changes the calendar."""
+    """A duty handed to someone else (H4, H5 of stage 10): the calendar takes it at once
+    (``applied_at``), the target confirms or rejects, and a rejection (or the requester's
+    withdrawal) brings the previous people back. ``from_user``: whose duty moves — the
+    requester himself, or one of the assigned people when the owner asks (empty in requests
+    made before stage 10: the requester). An older request without ``applied_at`` changes the
+    calendar only when accepted."""
 
     class Status(models.TextChoices):
         PENDING = "PENDING"
@@ -97,6 +111,9 @@ class CleaningSwapRequest(models.Model):
     apartment = models.ForeignKey(Apartment, on_delete=models.CASCADE, related_name="+")
     requester = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="+"
+    )
+    from_user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.CASCADE, related_name="+"
     )
     target_user = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="+"
@@ -110,6 +127,7 @@ class CleaningSwapRequest(models.Model):
     status = models.CharField(max_length=9, choices=Status.choices, default=Status.PENDING)
     message = models.CharField(max_length=300, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
+    applied_at = models.DateTimeField(null=True, blank=True)
     responded_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
@@ -124,3 +142,8 @@ class CleaningSwapRequest(models.Model):
 
     def __str__(self) -> str:
         return f"{self.requester_id} -> {self.target_user_id} ({self.status})"
+
+    @property
+    def giver(self) -> User:
+        """Whose duty moves to the target (the requester in requests before stage 10)."""
+        return self.from_user or self.requester

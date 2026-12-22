@@ -15,6 +15,9 @@
   --color-alert: #dc2626;
   --color-alert-tint: #fdecec;
   --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  /* Stage 11 (L2): soft, layered elevation of cards and panels */
+  --shadow-soft: 0 1px 2px rgb(17 24 21 / 0.04), 0 4px 16px -6px rgb(27 67 50 / 0.12);
+  --shadow-lift: 0 2px 4px rgb(17 24 21 / 0.05), 0 16px 40px -12px rgb(27 67 50 / 0.22);
 }
 
 @layer base {
@@ -40,7 +43,12 @@
 
 @layer components {
   .card {
-    @apply rounded-xl border border-line bg-surface shadow-sm;
+    @apply rounded-2xl border border-line bg-surface shadow-soft;
+  }
+
+  /* A small label above a heading (stage 11) */
+  .eyebrow {
+    @apply text-xs font-semibold tracking-[0.14em] text-sage uppercase;
   }
 
   /* Text, number, date fields, <select> and <textarea> */

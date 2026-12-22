@@ -94,3 +94,8 @@ export async function call<T>(request: Promise<Answer<T>>): Promise<T> {
   if (response.ok) return data as T
   throw failure(response.status, error)
 }
+
+/** The `cursor` of a page's `next` URL (cursor pages: notifications, the change log). */
+export function nextCursor(next: string | null | undefined): string | null {
+  return next ? new URL(next, window.location.origin).searchParams.get('cursor') : null
+}

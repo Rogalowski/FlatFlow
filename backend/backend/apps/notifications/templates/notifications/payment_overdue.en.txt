@@ -1,3 +1,0 @@
-{% autoescape off %}Reminder: overdue payment for {{ label }}
-{{ remaining|floatformat:2 }} PLN is still to pay, it was due {{ due_date|date:"d.m.Y" }}.
-Transfer title: {{ transfer_title }}{% endautoescape %}

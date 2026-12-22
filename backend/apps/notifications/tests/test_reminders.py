@@ -139,7 +139,7 @@ def test_maintenance_alert_from_a_week_before_at_most_every_two_weeks(
         and overdue.title == "Po terminie: Filtr wody"
         and not overdue.email_sent
     )
-    mark_done(item, date(2026, 10, 13), date(2026, 10, 13))
+    mark_done(item, date(2026, 10, 13), date(2026, 10, 13), kamil)
     assert "maintenance 0" in run("2026-10-14T09:00")
     assert mail.outbox == []
 

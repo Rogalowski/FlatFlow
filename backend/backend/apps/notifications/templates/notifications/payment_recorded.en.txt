@@ -1,2 +1,0 @@
-{% autoescape off %}Payment of {{ payment|floatformat:2 }} PLN recorded
-Bill {{ label }}: {% if paid %}paid in full.{% else %}{{ remaining|floatformat:2 }} PLN left.{% endif %}{% endautoescape %}

@@ -1,2 +1,0 @@
-{% autoescape off %}Dziś sprzątasz: {{ duty }}
-{{ duty }}, {{ day|date:"d.m.Y" }}.{% endautoescape %}

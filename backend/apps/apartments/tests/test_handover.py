@@ -42,7 +42,13 @@ def test_spec5_handover_and_revoked_access(
     owner_client = api(owner)
     kamil_client = api(kamil)
     apartment_url = f"/api/apartments/{apartment.pk}/"
-    handover = {"end_date": "2026-09-30", "email": "przemek@example.com", "display_name": "Przemek"}
+    handover = {
+        "end_date": "2026-09-30",
+        "email": "przemek@example.com",
+        "display_name": "Przemek",
+        "last_name": "Nowak",
+        "phone": "+48600100200",
+    }
 
     response = owner_client.post(f"{tenancy_url(kamil_stay)}replace/", handover, content_type=JSON)
 

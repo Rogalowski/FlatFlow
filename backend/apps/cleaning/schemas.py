@@ -5,6 +5,8 @@ from typing import Annotated, Any, ClassVar
 from ninja import Schema
 from pydantic import AfterValidator, Field, StringConstraints
 
+from apps.accounts.models import User
+from apps.accounts.naming import person_name, viewer_language
 from apps.cleaning.models import (
     CleaningSwapRequest,
     CleaningTaskAssignment,
@@ -77,6 +79,10 @@ class PersonOut(Schema):
     display_name: str
     color_hex: str
 
+    @staticmethod
+    def resolve_display_name(obj: User, context: dict[str, Any]) -> str:
+        return person_name(obj, viewer_language(context))
+
 
 class AssignmentIn(Schema):
     """``assigned_date`` omitted: the whole week."""
@@ -113,6 +119,7 @@ class AssignmentOut(Schema):
     completed_by_id: int | None
     completed_at: datetime | None
     note: str
+    booked_by_id: int | None
 
     @staticmethod
     def resolve_week_start(obj: CleaningTaskAssignment) -> date:
@@ -154,12 +161,25 @@ class RotationIn(Schema):
 
 
 class SwapIn(Schema):
-    """``target_assignment_id``: a duty of the target given in exchange (optional)."""
+    """``target_assignment_id``: a duty of the target given in exchange (optional).
+    ``from_user_id``: only the owner, for one of the assigned people (his request, H5 of stage
+    10, with ``message`` as the note); default: the requester himself."""
 
     source_assignment_id: int
     target_user_id: int
     target_assignment_id: int | None = None
+    from_user_id: int | None = None
     message: Annotated[str, _text(300)] = ""
+
+
+class BookingIn(Schema):
+    """A resident takes a duty for himself (H6 of stage 10): ``assigned_date`` omitted = the
+    whole week starting on ``week_start`` (a Monday)."""
+
+    week_start: date
+    duty_type_id: int
+    assigned_date: date | None = None
+    note: Note = ""
 
 
 class RespondIn(Schema):
@@ -167,15 +187,23 @@ class RespondIn(Schema):
 
 
 class SwapOut(Schema):
+    """``from_user``: whose duty went to the target; ``applied_at`` empty = an older request
+    that only its acceptance applies."""
+
     id: int
     apartment_id: int
     requester: PersonOut
+    from_user: PersonOut
     target_user: PersonOut
     source_assignment_id: int
     target_assignment_id: int | None
+    duty_name: str
+    week_start: date
+    assigned_date: date | None
     status: str
     message: str
     created_at: datetime
+    applied_at: datetime | None
     responded_at: datetime | None
 
     @staticmethod
@@ -183,5 +211,21 @@ class SwapOut(Schema):
         return obj.requester
 
     @staticmethod
+    def resolve_from_user(obj: CleaningSwapRequest) -> Any:
+        return obj.giver
+
+    @staticmethod
     def resolve_target_user(obj: CleaningSwapRequest) -> Any:
         return obj.target_user
+
+    @staticmethod
+    def resolve_duty_name(obj: CleaningSwapRequest) -> str:
+        return obj.source_assignment.duty_type.name
+
+    @staticmethod
+    def resolve_week_start(obj: CleaningSwapRequest) -> date:
+        return obj.source_assignment.schedule_slot.week_start
+
+    @staticmethod
+    def resolve_assigned_date(obj: CleaningSwapRequest) -> date | None:
+        return obj.source_assignment.assigned_date

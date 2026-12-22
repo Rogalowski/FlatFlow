@@ -3,7 +3,7 @@
  * One billing period: header (dates, reading date, rent), the utilities with their readings and
  * soft warnings, the shares. The owner edits a draft, recalculates, publishes and reopens it.
  */
-import { ArrowLeft, Pencil, Plus, RotateCcw, Send, Trash2, TriangleAlert } from '@lucide/vue'
+import { ArrowLeft, FileText, Pencil, Plus, RotateCcw, Send, Trash2, TriangleAlert } from '@lucide/vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiDialog from '@/components/ui/UiDialog.vue'
 import UiSkeleton from '@/components/ui/UiSkeleton.vue'
@@ -60,6 +60,17 @@ function cost(e: Entry): string | null {
   return e.override_cost_gross ?? e.calculated_cost_gross
 }
 
+function warning(w: Schemas['WarningOut']): string {
+  if (w.code === 'reading_gap') return t('billing.gapWarning', { value: quantity(w.expected, lang.value) })
+  if (w.code === 'reading_missing') return t('billing.readingMissing')
+  return t('billing.tariffWarning')
+}
+
+/** Metered utilities still without a reading: publishing asks about them (G7 of stage 6). */
+const unread = computed(() =>
+  (p.value?.entries ?? []).filter((e) => e.warnings.some((w) => w.code === 'reading_missing')).map((e) => e.utility_service_name),
+)
+
 /** Footer of the shares table: exact sums of the decimal strings. */
 const totals = computed(() => {
   const shares = p.value?.shares ?? []
@@ -69,6 +80,11 @@ const totals = computed(() => {
     remaining: sum(shares.map((s) => s.remaining_amount)),
   }
 })
+
+/** A participant may see the others' utilities, and their rents (the owner's choice, R1). */
+const others = computed(() => (owner.value ? [] : (p.value?.other_shares ?? [])))
+const othersRents = computed(() => others.value.some((s) => s.grand_total !== null))
+const rentsShared = computed(() => apartment.current?.residents_see === 'SHARES_AND_RENTS')
 
 function addEntry() {
   entry.value = null
@@ -204,6 +220,14 @@ function remove() {
         <p v-if="p.notes" class="text-sm whitespace-pre-line text-muted">
           {{ p.notes }}
         </p>
+        <RouterLink
+          v-if="!draft"
+          :to="{ name: 'reports', params: { apartmentId: session.apartmentId }, query: { year: p.year, month: p.month } }"
+          class="inline-flex items-center gap-1 self-start text-sm font-medium text-sage hover:text-forest"
+        >
+          <FileText class="size-4" aria-hidden="true" />
+          {{ t('reports.monthReport') }}
+        </RouterLink>
         <div v-if="owner" class="flex flex-wrap gap-2">
           <template v-if="draft">
             <UiButton variant="outline" size="sm" @click="editing = true">
@@ -240,6 +264,10 @@ function remove() {
             {{ t('billing.addEntry') }}
           </UiButton>
         </div>
+        <p v-if="owner && p.missing_utilities.length" class="mb-2 flex items-start gap-1 text-sm text-muted">
+          <TriangleAlert class="size-4 shrink-0 text-warn" />
+          {{ t('billing.missingUtilities', { names: p.missing_utilities.join(', ') }) }}
+        </p>
         <p v-if="!p.entries.length" class="text-sm text-muted">
           {{ t('billing.noEntries') }}
         </p>
@@ -254,7 +282,7 @@ function remove() {
               </p>
               <p v-for="w in e.warnings" :key="`${w.code}-${w.meter_id}`" class="mt-1 flex items-start gap-1 text-xs text-warn">
                 <TriangleAlert class="size-4 shrink-0" />
-                {{ w.code === 'reading_gap' ? t('billing.gapWarning', { value: quantity(w.expected, lang) }) : t('billing.tariffWarning') }}
+                {{ warning(w) }}
               </p>
             </div>
             <div class="num text-right text-sm">
@@ -373,7 +401,72 @@ function remove() {
       </section>
 
       <section v-else-if="p.shares[0]" class="card @container p-5">
+        <p v-if="rentsShared" class="mb-3 rounded-lg bg-leaf px-3 py-2 text-xs text-muted">
+          {{ t('billing.rentsShared') }}
+        </p>
         <SharePanel :share="p.shares[0]" :period="p" :apartment="apartment.current" @changed="period.reload" />
+      </section>
+
+      <section v-if="others.length" class="card p-5">
+        <h2 class="mb-3 font-semibold">
+          {{ t('billing.others') }}
+        </h2>
+        <div class="overflow-x-auto">
+          <table class="num w-full text-sm">
+            <thead class="text-left text-xs text-muted">
+              <tr>
+                <th class="py-2 font-medium">
+                  {{ t('billing.person') }}
+                </th>
+                <th class="hidden py-2 text-right font-medium sm:table-cell">
+                  {{ t('billing.days') }}
+                </th>
+                <th class="hidden py-2 text-right font-medium sm:table-cell">
+                  {{ t('billing.weight') }}
+                </th>
+                <th class="py-2 text-right font-medium">
+                  {{ t('billing.media') }}
+                </th>
+                <template v-if="othersRents">
+                  <th class="py-2 text-right font-medium">
+                    {{ t('billing.total') }}
+                  </th>
+                  <th class="hidden py-2 text-right font-medium sm:table-cell">
+                    {{ t('billing.remaining') }}
+                  </th>
+                  <th class="py-2" />
+                </template>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-line">
+              <tr v-for="s in others" :key="s.tenancy_id">
+                <td class="py-2 font-medium">
+                  <PersonBadge :name="s.display_name" :color="s.color_hex" />
+                </td>
+                <td class="hidden py-2 text-right sm:table-cell">
+                  {{ s.days_present }}
+                </td>
+                <td class="hidden py-2 text-right sm:table-cell">
+                  {{ percent(s.effective_weight_snapshot, lang) }}
+                </td>
+                <td class="py-2 text-right whitespace-nowrap">
+                  {{ money(s.media_total, lang) }}
+                </td>
+                <template v-if="othersRents">
+                  <td class="py-2 text-right font-semibold whitespace-nowrap">
+                    {{ s.grand_total === null ? '—' : money(s.grand_total, lang) }}
+                  </td>
+                  <td class="hidden py-2 text-right whitespace-nowrap sm:table-cell">
+                    {{ s.remaining_amount === null ? '—' : money(s.remaining_amount, lang) }}
+                  </td>
+                  <td class="py-2 pl-3 text-right">
+                    <StatusTag v-if="s.payment_status" :status="s.payment_status" />
+                  </td>
+                </template>
+              </tr>
+            </tbody>
+          </table>
+        </div>
       </section>
 
       <UiDialog
@@ -387,6 +480,10 @@ function remove() {
 
       <UiDialog v-model:visible="publishing" :header="t('billing.publish')" width="sm">
         <form class="flex flex-col gap-4" @submit.prevent="confirmPublish">
+          <p v-if="unread.length" class="flex items-start gap-1 rounded-lg bg-warn-tint p-3 text-sm">
+            <TriangleAlert class="size-4 shrink-0 text-warn" />
+            {{ t('billing.publishUnread', { names: unread.join(', ') }) }}
+          </p>
           <label class="flex flex-col gap-1.5 text-sm font-medium">
             {{ t('billing.dueDate') }}
             <input v-model="publish.due_date" type="date" class="field">

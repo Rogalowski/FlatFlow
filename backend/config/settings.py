@@ -9,6 +9,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 import environ
+from django.utils.csp import CSP
 
 from config.test_profile import TEST_ENV
 
@@ -42,10 +43,15 @@ INSTALLED_APPS = [
     "apps.expenses",
     "apps.cleaning",
     "apps.maintenance",
+    "apps.audit",
+    "apps.usage",
 ]
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    # Content-Security-Policy with a nonce per response (SECURE_CSP below; B2 of stage 9)
+    "django.middleware.csp.ContentSecurityPolicyMiddleware",
+    "config.middleware.PermissionsPolicyMiddleware",
     # Static files (admin, the frontend build) straight from gunicorn, before sessions and the rest
     "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
@@ -67,6 +73,7 @@ TEMPLATES = [
         "OPTIONS": {
             "context_processors": [
                 "django.template.context_processors.request",
+                "django.template.context_processors.csp",
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
             ],
@@ -108,6 +115,28 @@ DJANGO_VITE = {
         "manifest_path": FRONTEND_DIR / "dist" / ".vite" / "manifest.json",
     }
 }
+# Content-Security-Policy (B2 of stage 9): scripts and stylesheets only from the site, inline
+# ones only with the response's nonce (the django-vite tags carry it); Vue's :style bindings and
+# Chart.js write styles through the CSSOM, which the policy allows. With DEBUG the scripts, styles
+# and the HMR socket of the Vite dev server as well (its injected <style> takes the nonce from the
+# csp-nonce meta tag)
+_VITE_DEV = [f"http://localhost:{VITE_DEV_SERVER_PORT}"] if DEBUG else []
+SECURE_CSP = {
+    "default-src": [CSP.SELF],
+    "script-src": [CSP.SELF, CSP.NONCE, *_VITE_DEV],
+    "style-src": [CSP.SELF, CSP.NONCE, *_VITE_DEV],
+    "img-src": [CSP.SELF, "data:"],
+    "font-src": [CSP.SELF],
+    "connect-src": [
+        CSP.SELF,
+        *_VITE_DEV,
+        *([f"ws://localhost:{VITE_DEV_SERVER_PORT}"] if DEBUG else []),
+    ],
+    "frame-ancestors": [CSP.NONE],
+    "base-uri": [CSP.SELF],
+    "form-action": [CSP.SELF],
+    "object-src": [CSP.NONE],
+}
 # On the server collectstatic copies the build next to the admin files and WhiteNoise serves them
 # (with gzip copies), indexed when gunicorn starts. Builds of earlier deploys stay, so a tab still
 # showing an older page keeps loading its scripts
@@ -124,6 +153,16 @@ SESSION_COOKIE_AGE = env.int("SESSION_COOKIE_AGE", default=2592000)
 SESSION_COOKIE_SAMESITE = "Lax"
 SESSION_COOKIE_SECURE = not DEBUG
 CSRF_COOKIE_SECURE = not DEBUG
+
+
+def session_cookie_name(secure: bool, site_url: str) -> str:
+    """On the server (https) the session cookie takes the __Host- prefix: only this host may set
+    it, so a page on another subdomain of the shared domain cannot plant a session (H3 of stage
+    10). The prefix needs the Secure flag, so not without it (development over http)."""
+    return "__Host-sessionid" if secure and site_url.startswith("https://") else "sessionid"
+
+
+SESSION_COOKIE_NAME = session_cookie_name(SESSION_COOKIE_SECURE, SITE_URL)
 
 # DEBUG prints mails (and the Magic Link in them) to the console. Django 6.1 MAILERS format; the
 # .env keys keep their EMAIL_* names
@@ -157,6 +196,9 @@ LOGGING = {
     "loggers": {
         "apps": {"handlers": ["console"], "level": "INFO"},
         "django": {"handlers": ["console"], "level": "INFO" if DEBUG else "ERROR"},
+        # A refused CSRF check ("Forbidden (CSRF ...): <path>"), with session auth and without:
+        # a security event (B17 of stage 9), through the "django" handler
+        "django.security.csrf": {"level": "WARNING"},
         # The gunicorn port is also open straight from the internet (mikr.us forwards it):
         # scanners with a foreign Host header get 400 without an error line each
         "django.security.DisallowedHost": {"handlers": [], "propagate": False},
@@ -180,6 +222,13 @@ MAGIC_LINK_IN_RESPONSE = DEBUG and urlsplit(SITE_URL).hostname in ("localhost", 
 # from the right (0: REMOTE_ADDR)
 NUM_PROXIES = env.int("NUM_PROXIES", default=0)
 COVER_IMAGE_MAX_BYTES = 5 * 1024 * 1024
+
+# Telegram bot of the notifications (K3 of stage 7): both empty = the channel is off
+TELEGRAM_BOT_TOKEN = env("TELEGRAM_BOT_TOKEN", default="")
+TELEGRAM_BOT_NAME = env("TELEGRAM_BOT_NAME", default="").lstrip("@")
+# Fernet keys of the secrets kept in the database (WhatsApp number and key; K4 of stage 7):
+# the first encrypts, all decrypt (rotation). Empty = no WhatsApp; required on the server (E008)
+FIELD_ENCRYPTION_KEYS = env.list("FIELD_ENCRYPTION_KEYS", default=[])
 
 # HTTPS ends at the proxy, which overwrites X-Forwarded-Proto: trusted only behind one
 if NUM_PROXIES:

@@ -1,8 +1,9 @@
 <script setup lang="ts">
 /**
  * The cleaning calendar: [Month] / [Week] / [List]. Whole-week duties by default, day duties for
- * one or more people; DONE, swap requests (the other person decides) and, for the owner, weeks,
- * duties, "nobody" weeks and the rotation generator.
+ * one or more people; DONE, bookings of residents, swaps (in the calendar at once, the other
+ * person confirms) and, for the owner, weeks, duties, "nobody" weeks, requests with a note and
+ * the rotation generator.
  */
 import { ChevronLeft, ChevronRight, Repeat, Settings2 } from '@lucide/vue'
 import UiButton from '@/components/ui/UiButton.vue'
@@ -13,6 +14,7 @@ import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { api, call } from '@/api/client'
+import PageHeader from '@/components/PageHeader.vue'
 import PersonBadge from '@/components/PersonBadge.vue'
 import StatusTag from '@/components/StatusTag.vue'
 import { isLocale } from '@/i18n'
@@ -24,6 +26,7 @@ import { useLoad } from '@/lib/useLoad'
 import { useNotificationsStore, type Swap } from '@/stores/notifications'
 import { useSessionStore } from '@/stores/session'
 import AssignmentDialog from '@/views/cleaning/AssignmentDialog.vue'
+import BookingDialog from '@/views/cleaning/BookingDialog.vue'
 import CalendarRow from '@/views/cleaning/CalendarRow.vue'
 import type { Assignment } from '@/views/cleaning/cleaning'
 import DutiesDialog from '@/views/cleaning/DutiesDialog.vue'
@@ -69,9 +72,9 @@ const data = useLoad(async () => {
     call(api.GET('/api/apartments/{apartment_id}/cleaning-slots/', { params: { path, query: range } })),
     call(api.GET('/api/apartments/{apartment_id}/cleaning-duties/', { params: { path } })),
     call(api.GET('/api/apartments/{apartment_id}/tenancies/', { params: { path } })),
-    call(api.GET('/api/cleaning-swaps/')),
+    call(api.GET('/api/cleaning-swaps/', { params: { query: { apartment_id: session.apartmentId! } } })),
   ])
-  return { slots, duties, tenancies, swaps: swaps.filter((s) => s.apartment_id === session.apartmentId) }
+  return { slots, duties, tenancies, swaps }
 })
 watch([() => session.apartmentId, mondays, () => session.profileVersion], data.reload, { immediate: true })
 
@@ -94,6 +97,8 @@ const editDate = ref<string | null>(null)
 const editAssignment = ref<Assignment | null>(null)
 const swapping = ref(false)
 const swapFor = ref<Assignment | null>(null)
+const swapAsOwner = ref(false)
+const booking = ref(false)
 const rotation = ref(false)
 const duties = ref(false)
 
@@ -101,7 +106,8 @@ function add(monday: string, date: string | null) {
   editMonday.value = monday
   editDate.value = date
   editAssignment.value = null
-  editing.value = true
+  if (session.isOwner) editing.value = true
+  else booking.value = true
 }
 
 function edit() {
@@ -113,10 +119,17 @@ function edit() {
   editing.value = true
 }
 
-function proposeSwap() {
+function proposeSwap(asOwner = false) {
   swapFor.value = selected.value
+  swapAsOwner.value = asOwner
   selected.value = null
   swapping.value = true
+}
+
+function unbook() {
+  const a = selected.value!
+  selected.value = null
+  void act(() => call(api.DELETE('/api/cleaning-bookings/{assignment_id}/', { params: { path: { assignment_id: a.id } } })))
 }
 
 async function act(request: () => Promise<unknown>) {
@@ -168,18 +181,15 @@ async function withdraw(swap: Swap) {
   await act(() => call(api.POST('/api/cleaning-swaps/{swap_id}/cancel/', { params: { path: { swap_id: swap.id } } })))
 }
 
-function dutyOf(id: number): string {
-  return listed.value.find((a) => a.id === id)?.duty_name ?? t('cleaning.duty')
+function swapWhen(swap: Swap): string {
+  return swap.assigned_date ? day(swap.assigned_date) : t('cleaning.week', { from: day(swap.week_start), to: day(addDays(swap.week_start, 6)) })
 }
 </script>
 
 <template>
   <section class="flex flex-col gap-4">
-    <div class="flex flex-wrap items-center gap-2">
-      <h1 class="mr-auto text-lg font-semibold text-forest">
-        {{ t('cleaning.title') }}
-      </h1>
-      <template v-if="session.isOwner">
+    <PageHeader :title="t('cleaning.title')" :description="t('pages.cleaning')">
+      <template v-if="session.isOwner" #default>
         <UiButton variant="outline" size="sm" @click="rotation = true">
           <Repeat class="size-4" />
           {{ t('cleaning.rotation') }}
@@ -189,7 +199,7 @@ function dutyOf(id: number): string {
           {{ t('cleaning.duties') }}
         </UiButton>
       </template>
-    </div>
+    </PageHeader>
 
     <section v-if="pending.length" class="card flex flex-col gap-2 p-4">
       <h2 class="text-sm font-semibold text-warn">
@@ -197,7 +207,8 @@ function dutyOf(id: number): string {
       </h2>
       <div v-for="swap in pending" :key="swap.id" class="flex flex-wrap items-center gap-2 text-sm">
         <span>
-          {{ t('cleaning.swapLine', { from: swap.requester.display_name, to: swap.target_user.display_name, duty: dutyOf(swap.source_assignment_id) }) }}
+          {{ t('cleaning.swapLine', { from: swap.from_user.display_name, to: swap.target_user.display_name, duty: swap.duty_name }) }}
+          <span class="text-muted">({{ swapWhen(swap) }})</span>
           <span v-if="swap.message" class="text-muted">{{ t('cleaning.quoted', { text: swap.message }) }}</span>
         </span>
         <span class="ml-auto flex gap-2">
@@ -276,7 +287,16 @@ function dutyOf(id: number): string {
     </ul>
 
     <template v-if="data.data.value">
-      <AssignmentDialog :assignment="selected" @close="selected = null" @status="setStatus" @swap="proposeSwap" @edit="edit" @remove="remove" />
+      <AssignmentDialog
+        :assignment="selected"
+        @close="selected = null"
+        @status="setStatus"
+        @swap="proposeSwap()"
+        @ask="proposeSwap(true)"
+        @unbook="unbook"
+        @edit="edit"
+        @remove="remove"
+      />
       <EditAssignmentDialog
         v-model:visible="editing"
         :monday="editMonday"
@@ -287,7 +307,8 @@ function dutyOf(id: number): string {
         :tenancies="data.data.value.tenancies"
         @saved="data.reload"
       />
-      <SwapDialog v-model:visible="swapping" :assignment="swapFor" :slots="slots" :tenancies="data.data.value.tenancies" @sent="data.reload" />
+      <SwapDialog v-model:visible="swapping" :assignment="swapFor" :slots="slots" :tenancies="data.data.value.tenancies" :owner="swapAsOwner" @sent="data.reload" />
+      <BookingDialog v-model:visible="booking" :monday="editMonday" :date="editDate" :duties="data.data.value.duties" @saved="data.reload" />
       <RotationDialog v-model:visible="rotation" :duties="data.data.value.duties.filter((d) => d.is_active)" :tenancies="data.data.value.tenancies" @saved="data.reload" />
       <DutiesDialog v-model:visible="duties" :duties="data.data.value.duties" @changed="data.reload" />
     </template>

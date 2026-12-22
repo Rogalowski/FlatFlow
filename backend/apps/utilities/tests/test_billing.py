@@ -274,6 +274,49 @@ def test_period_defaults_entries_and_tariff_pick(
     assert new_period(owner_client, apartment, month=2)["id"] != period["id"]
 
 
+def test_a_period_with_every_utility_at_once(
+    apartment: Apartment,
+    rooms: list[Room],
+    owner: User,
+    make_tenancy: Callable[..., Tenancy],
+    owner_client: Client,
+    media: SimpleNamespace,
+) -> None:
+    """G7 of stage 6: entries of the active utilities (tariff by date), the owner types readings."""
+    make_tenancy(owner, rooms[0])
+    UtilityService.objects.create(apartment=apartment, code="CUSTOM", name="Sprzątaczka")
+    UtilityService.objects.create(
+        apartment=apartment, code="WATER", name="Stara woda", is_active=False
+    )
+    june = new_period(owner_client, apartment, with_entries=True)
+    entries = {e["utility_service_name"]: e for e in june["entries"]}
+    assert list(entries) == ["Gaz", "Śmieci", "Internet"]
+    assert june["missing_utilities"] == ["Sprzątaczka"]  # no tariff; the inactive one is not
+    assert entries["Gaz"]["warnings"] == [{"code": "reading_missing"} | NO_DETAILS]
+    assert entries["Śmieci"]["warnings"] == entries["Internet"]["warnings"] == []
+    assert entries["Gaz"]["tariff_version_id"] == media.gas.tariffs.get().pk
+
+    url = f"{periods_url(apartment)}{june['id']}/entries/{entries['Gaz']['id']}/"
+    body = {"readings": [{"meter_id": media.meter.pk, "value_before": "100", "value_after": "110"}]}
+    assert owner_client.patch(url, body, content_type=JSON).json()["warnings"] == []
+    detail = owner_client.get(f"{periods_url(apartment)}{june['id']}/").json()
+    assert detail["missing_utilities"] == ["Sprzątaczka"]
+    published = publish(owner_client, apartment, june).json()
+    assert published["missing_utilities"] == []  # only drafts say what is missing
+    assert published["total_gross"] == "110.80"  # gas 10 + 30, trash 10.80, Internet 60
+
+    plain = new_period(owner_client, apartment, month=7)  # as before: without entries
+    assert plain["entries"] == [] and plain["missing_utilities"] == [
+        "Gaz",
+        "Sprzątaczka",
+        "Śmieci",
+        "Internet",
+    ]  # by sort order, then as added
+
+
+NO_DETAILS = {"meter_id": None, "expected": None, "actual": None, "tariff_version_id": None}
+
+
 def test_readings_are_validated_suggested_and_gaps_only_warn(
     apartment: Apartment,
     rooms: list[Room],

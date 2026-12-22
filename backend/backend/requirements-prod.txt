@@ -1,3 +1,0 @@
-# Zależności wyłącznie produkcyjne (gunicorn nie działa na Windows, ale trafia do wspólnego
-# requirements-lock.txt, który instaluje serwer).
-gunicorn~=27.0

@@ -26,7 +26,10 @@ export async function mountApp<C extends Component>(
     history: createMemoryHistory(),
     routes: [
       { path: '/apartments/:apartmentId/billing/:periodId', name: 'period', component: blank },
-      ...['billing', 'charts', 'tariffs', 'expenses', 'cleaning', 'maintenance', 'settings', 'dashboard'].map((name) => ({
+      { path: '/notifications', name: 'notifications', component: blank },
+      { path: '/user-stats', name: 'usage', component: blank },
+      { path: '/home', name: 'home', component: blank },
+      ...['billing', 'charts', 'tariffs', 'expenses', 'cleaning', 'maintenance', 'reports', 'settings', 'dashboard'].map((name) => ({
         path: `/apartments/:apartmentId/${name}`,
         name,
         component: blank,

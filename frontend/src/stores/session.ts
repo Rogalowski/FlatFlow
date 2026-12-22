@@ -20,10 +20,8 @@ export const useSessionStore = defineStore('session', () => {
     () => me.value?.apartments.find((a) => a.id === apartmentId.value) ?? null,
   )
   const isOwner = computed(() => membership.value?.is_owner ?? false)
-  /** D12/D13 of stage 1: staff and existing owners may create apartments. */
-  const canCreateApartment = computed(
-    () => !!me.value && (me.value.is_staff || me.value.apartments.some((a) => a.is_owner)),
-  )
+  /** The backend decides (staff, existing owners, anyone with public signup: G1 of stage 6). */
+  const canCreateApartment = computed(() => me.value?.can_create_apartment ?? false)
 
   async function refreshMe(): Promise<void> {
     try {

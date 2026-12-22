@@ -1,6 +1,7 @@
 """Cleaning calendar: duties, weeks, assignments, status and swaps (full paths, root router)."""
 
 from datetime import date
+from typing import Literal
 
 from django.db.models import QuerySet
 from django.http import HttpRequest
@@ -19,6 +20,7 @@ from apps.cleaning.schemas import (
     AssignmentIn,
     AssignmentOut,
     AssignmentPatch,
+    BookingIn,
     DutyIn,
     DutyOut,
     DutyPatch,
@@ -116,7 +118,7 @@ def update_slot(
 @router.delete(APARTMENT + "/cleaning-slots/{slot_id}/", response={204: None})
 def delete_slot(request: HttpRequest, apartment_id: int, slot_id: int) -> Status[None]:
     apartment = require_owner(current_user(request), apartment_id)
-    services.get_slot(apartment, slot_id).delete()
+    services.delete_slot(services.get_slot(apartment, slot_id))
     return Status(204, None)
 
 
@@ -142,7 +144,7 @@ def update_assignment(
 @router.delete(APARTMENT + "/cleaning-assignments/{assignment_id}/", response={204: None})
 def delete_assignment(request: HttpRequest, apartment_id: int, assignment_id: int) -> Status[None]:
     apartment = require_owner(current_user(request), apartment_id)
-    services.get_assignment(apartment, assignment_id).delete()
+    services.delete_assignment(services.get_assignment(apartment, assignment_id))
     return Status(204, None)
 
 
@@ -154,13 +156,41 @@ def set_status(
     return services.set_status(current_user(request), assignment_id, payload.status)
 
 
+# --- Bookings (H6 of stage 10) -----------------------------------------------------------------
+
+
+@router.post(APARTMENT + "/cleaning-bookings/", response={201: AssignmentOut})
+def book(
+    request: HttpRequest, apartment_id: int, payload: BookingIn
+) -> Status[CleaningTaskAssignment]:
+    """A resident takes a duty for himself (a day or the whole week)."""
+    return Status(201, services.book(current_user(request), apartment_id, payload))
+
+
+@router.delete("/cleaning-bookings/{assignment_id}/", response={204: None})
+def unbook(request: HttpRequest, assignment_id: int) -> Status[None]:
+    """The author calls his booking off."""
+    services.unbook(current_user(request), assignment_id)
+    return Status(204, None)
+
+
 # --- Swaps -------------------------------------------------------------------------------------
 
 
 @router.get("/cleaning-swaps/", response=list[SwapOut])
-def list_swaps(request: HttpRequest) -> QuerySet[CleaningSwapRequest]:
-    """Swaps the user asked for or was asked about."""
-    return services.swaps_of(current_user(request))
+def list_swaps(
+    request: HttpRequest,
+    apartment_id: int | None = None,
+    status: Literal["PENDING", "ACCEPTED", "REJECTED", "CANCELLED"] | None = None,
+) -> QuerySet[CleaningSwapRequest]:
+    """Swaps the user asked for, was asked about or owns the apartment of; optionally of one
+    apartment and in one status (the calendar asks for its own)."""
+    swaps = services.swaps_of(current_user(request))
+    if apartment_id is not None:
+        swaps = swaps.filter(apartment_id=apartment_id)
+    if status is not None:
+        swaps = swaps.filter(status=status)
+    return swaps
 
 
 @router.post("/cleaning-swaps/", response={201: SwapOut})

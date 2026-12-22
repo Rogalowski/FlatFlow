@@ -11,17 +11,18 @@ description: "FlatFlow Vue 3 frontend (frontend/src) - layout, API client and ty
 | Ścieżka | Zawartość |
 |---|---|
 | `main.ts`, `App.vue`, `session-end.ts` | pluginy (Pinia, i18n, router), `OverlayHost` (komunikaty, pytanie „na pewno?”), reakcja na utratę sesji; koniec sesji = przeładowanie strony logowania z powodem |
-| `api/client.ts` | `api` (openapi-fetch), `call()` → dane albo `ApiFailure {status, code}`; CSRF z ciasteczka `csrftoken`; 401 / 403 `access_revoked` → `handleSignedOut` |
+| `public.ts` | drugie wejście Vite: tylko CSS stron publicznych (`styles/public.css`: tokeny + `@source` szablonów `backend/config/templates/public/`); strony renderuje Django, bez JS aplikacji |
+| `api/client.ts` | `api` (openapi-fetch), `call()` → dane albo `ApiFailure {status, code}`; CSRF z ciasteczka `csrftoken`; 401 / 403 `access_revoked` → `handleSignedOut`; `nextCursor(next)` (parametr `cursor` stron kursorowych) |
 | `api/openapi.json`, `api/schema.d.ts` | schemat z `manage.py export_openapi` i typy z `pnpm api:types` — **nie edytuj ręcznie** |
-| `router.ts`, `navigation.ts` | trasy (zgodne z `action_url` powiadomień), sekcje paska bocznego / dolnego |
+| `router.ts`, `navigation.ts` | trasy (zgodne z `action_url` powiadomień; `meta.title` = klucz i18n tytułu karty, `setTitle` po każdej nawigacji i zmianie języka), sekcje paska bocznego / dolnego |
 | `stores/` | `session` (config, `me`, bieżące mieszkanie, rola), `apartment` (dane mieszkania), `notifications` (dzwonek, zamiany), `overlays` (komunikaty i pytanie „na pewno?”) |
-| `layouts/AppShell.vue` | pasek górny (mieszkania, PL/EN, dzwonek), nawigacja desktop (≥ lg) / telefon (dolny pasek + „Więcej”) |
-| `views/` | widoki §8: `LoginView`, `MagicView`, `SignupView`, `DashboardView`, `billing/`, `ExpensesView`, `cleaning/`, `MaintenanceView`, `settings/` |
+| `layouts/AppShell.vue` | pasek górny (mieszkania, PL/EN, dzwonek), nawigacja desktop (≥ lg: pasek boczny Forest, aktywna pozycja na Leaf Tint, pas lasu na dole) / telefon (dolny pasek + „Więcej”) |
+| `views/` | widoki §8: `LoginView`, `MagicView`, `SignupView`, `DashboardView`, `billing/`, `ExpensesView`, `cleaning/`, `MaintenanceView`, `settings/` (też `TransferPanel` — przekazanie mieszkania), `NotificationsView` (`/notifications`, wszystkie powiadomienia), `DeleteAccountView` (`/auth/delete`, link z maila potwierdzający usunięcie konta), `ReportsView` (`/apartments/:id/reports`, raport PDF; `?year=&month=` z linku w powiadomieniu), `UsageView` (`/user-stats`, statystyki użytkowania, `meta.superuser`) |
 | `components/ui/` | własne komponenty na natywnych elementach (bez biblioteki UI, F12): `UiButton` (`variant` primary / outline / ghost / danger, `size`, `icon`, `loading`), `UiDialog` (`<dialog>`, `side` = panel boczny), `UiDropdown`, `UiMenu`, `UiSelect` (`<select>`, opcje `{ value, label }`), `UiSegmented`, `UiCheckList`, `UiNumber`, `UiAlert`, `UiSkeleton` |
-| `components/` | wspólne: `DecimalInput`, `CopyField`, `StatusTag`, `CoverArt`, `NotificationBell`, `OverlayHost`… |
-| `lib/` | `format.ts` (kwoty, daty), `decimal.ts` (porównania i sumy stringów), `dates.ts` (tygodnie pon–nd), `feedback.ts` (`useFeedback`: komunikaty, tłumaczenie błędów), `confirm.ts` (`useConfirm().require({ message, accept })`), `useLoad.ts` |
+| `components/` | wspólne: `PageHeader` (nagłówek widoku listy: `title`, `description`, akcje w slocie, krajobraz w tle), `EmptyState` (pusta lista: ilustracja, `title`, `hint`, akcja w slocie), `PublicCard` (ekrany bez sesji: od `lg` panel gór z zaletami obok karty), `BrandMark` (`inverse` na ciemnym tle), `DecimalInput`, `CopyField`, `StatusTag`, `CoverArt`, `NotificationBell` + `NotificationItem`, `OverlayHost`, `AuditPanel` (rozwijana historia zmian modułu / pozycji), `LoadMore` (koniec listy stron: `IntersectionObserver` + przycisk), `ChannelsPanel` (kanały powiadomień: e-mail, Telegram, WhatsApp), `DeleteAccountPanel`, `ApartmentSwitcher` (przełącznik mieszkań w pasku górnym: karty z `/api/apartments/overview/`, ładowane przy otwarciu)… |
+| `lib/` | `format.ts` (kwoty, daty, `ago()` — czas względny), `decimal.ts` (porównania i sumy stringów), `dates.ts` (tygodnie pon–nd), `feedback.ts` (`useFeedback`: komunikaty, tłumaczenie błędów), `confirm.ts` (`useConfirm().require({ message, accept })`), `useLoad.ts`, `usePages.ts` (strony kursorowe: `more()`, `reset()`), `usage.ts` (statystyki: odsłony tras i kliknięcia nazwane kluczem i18n etykiety albo `link:<trasa>`, partie co 15 s; wyłączone w testach), `art.ts` (`art(scene)`: adres ilustracji z `BASE_URL`; nie wpisuj `/static/…` ani `/illustrations/…` wprost w `src`, bo Vite i vitest próbują je rozwiązać jako moduły) |
 | `i18n/pl.json`, `i18n/en.json`, `i18n/calendar.ts` | teksty UI i kody błędów API; nazwy miesięcy i dni (tydzień od poniedziałku) |
-| `styles/main.css` | tokeny Tailwind (`bg-canvas`, `text-forest`, `border-line`, `warn-tint`…) i klasy `.card`, `.field` (pola i `<select>`), `.check` |
+| `styles/main.css` | tokeny Tailwind (`bg-canvas`, `text-forest`, `border-line`, `warn-tint`…, cienie `shadow-soft`, `shadow-lift`) i klasy `.card`, `.eyebrow` (nadtytuł), `.field` (pola i `<select>`), `.check` |
 
 ## Zasady
 
@@ -37,6 +38,11 @@ description: "FlatFlow Vue 3 frontend (frontend/src) - layout, API client and ty
 - Bez bibliotek komponentów: pola to natywne `<input class="field">` / `<textarea class="field">`, reszta z `components/ui/`. Nowy element UI najpierw z natywnego HTML.
 - Kolory tylko z tokenów (`styles/main.css`); tylko Light Mode; liczby w tabelach
   `tabular-nums` (klasa `num` albo `<table>`).
+- CSP (Etap 9, `SECURE_CSP`): skrypty i style tylko z własnej domeny albo z nonce odpowiedzi.
+  Bez atrybutów `style="…"`, inline `<script>` / `<style>`, `on…=` i `v-html` w szablonach (CSP je
+  blokuje); dynamiczne style przez `:style` albo klasy (Vue i Chart.js piszą przez CSSOM, co CSP
+  przepuszcza). Bez zasobów z obcych domen (`img-src 'self' data:`, `connect-src 'self'`).
+  Pilnuje tego `backend/e2e/test_csp.py`.
 - Uprawnienia w UI to tylko wygoda: decyduje backend (403 / 404). Owner: `session.isOwner`. Nie
   pokazuj akcji, które backend zawsze odrzuci dla danego stanu (status pobytu, rola, szkic okresu).
 - PATCH: pomijaj pola, których nie zmieniasz; `null` tylko dla pól z `NULLABLE` w schemacie backendu.
@@ -63,6 +69,8 @@ description: "FlatFlow Vue 3 frontend (frontend/src) - layout, API client and ty
 ## Testy (`pnpm check` = vue-tsc + eslint + vitest + `api:check`)
 
 - `*.spec.ts` obok kodu; `src/test/setup.ts` podmienia `fetch` (mapa `answers`, lista `requests`,
-  `Reply(status, body)`), `src/test/mount.ts` montuje z pluginami (`mountApp`, `freshPinia`, `settle`).
+  `Reply(status, body)`), `src/test/mount.ts` montuje z pluginami (`mountApp`, `freshPinia`, `settle`),
+  `src/test/fixtures.ts` (`ME`, `signIn(pinia, owner)`). jsdom nie ma `IntersectionObserver`: spec
+  podstawia go `vi.stubGlobal`.
 - Testuj logikę (formatowanie, decimal, daty, klient API) i kluczowe zachowania komponentów; pełne
   przepływy E2E w Etapie 5.

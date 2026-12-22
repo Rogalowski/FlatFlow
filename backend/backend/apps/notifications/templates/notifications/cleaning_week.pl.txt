@@ -1,2 +1,0 @@
-{% autoescape off %}Sprzątanie {{ week_start|date:"d.m" }}–{{ week_end|date:"d.m.Y" }}
-Twoje obowiązki w tym tygodniu: {{ duties }}.{% endautoescape %}

@@ -13,7 +13,9 @@ import { computed, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { api, call, type Schemas } from '@/api/client'
+import AuditPanel from '@/components/AuditPanel.vue'
 import DecimalInput from '@/components/DecimalInput.vue'
+import PageHeader from '@/components/PageHeader.vue'
 import PersonBadge from '@/components/PersonBadge.vue'
 import { isLocale } from '@/i18n'
 import { compare, progress } from '@/lib/decimal'
@@ -42,6 +44,9 @@ const data = useLoad(async () => {
   return { summary, expenses }
 })
 watch([() => session.apartmentId, year, () => session.profileVersion], data.reload, { immediate: true })
+/** The history panel reads again after every change of the list (new, edited, deleted). */
+const reloads = ref(0)
+watch(() => data.data.value, () => (reloads.value += 1))
 
 const residents = computed(() => data.data.value?.summary.residents ?? [])
 /** The backend closes a year from 1 December of that year on (design N7 of stage 3). */
@@ -115,10 +120,18 @@ async function save() {
   }
 }
 
+const removing = ref<number | null>(null)
+
 function remove(e: Expense) {
   confirm.require({
-    message: t('common.confirmDelete'),
+    message: t('expenses.deleteConfirm', {
+      what: e.description || t(`expenses.type.${e.entry_type}`),
+      amount: money(e.amount, lang.value),
+      date: day(e.expense_date),
+    }),
     accept: async () => {
+      if (removing.value !== null) return
+      removing.value = e.id
       try {
         await call(
           api.DELETE('/api/apartments/{apartment_id}/expenses/{expense_id}/', {
@@ -128,6 +141,8 @@ function remove(e: Expense) {
         await data.reload()
       } catch (error) {
         feedback.fail(error)
+      } finally {
+        removing.value = null
       }
     },
   })
@@ -156,16 +171,13 @@ function rollover() {
 
 <template>
   <section class="flex flex-col gap-4">
-    <div class="flex flex-wrap items-center gap-2">
-      <h1 class="mr-auto text-lg font-semibold text-forest">
-        {{ t('expenses.title') }}
-      </h1>
+    <PageHeader :title="t('expenses.title')" :description="t('pages.expenses')">
       <UiSelect v-model="year" class="w-auto" :options="years" :aria-label="t('expenses.year')" />
       <UiButton size="sm" @click="edit(null)">
         <Plus class="size-4" />
         {{ t('expenses.add') }}
       </UiButton>
-    </div>
+    </PageHeader>
 
     <UiSkeleton v-if="data.loading.value && !data.data.value" height="10rem" />
     <p v-else-if="data.error.value" class="text-sm text-alert">
@@ -228,7 +240,7 @@ function rollover() {
                 <UiButton variant="ghost" size="sm" icon :aria-label="t('common.edit')" @click="edit(e)">
                   <Pencil class="size-4" />
                 </UiButton>
-                <UiButton variant="danger" size="sm" icon :aria-label="t('common.delete')" @click="remove(e)">
+                <UiButton variant="danger" size="sm" icon :aria-label="t('common.delete')" :loading="removing === e.id" @click="remove(e)">
                   <Trash2 class="size-4" />
                 </UiButton>
               </div>
@@ -272,7 +284,7 @@ function rollover() {
                     <UiButton variant="ghost" size="sm" icon :aria-label="t('common.edit')" @click="edit(e)">
                       <Pencil class="size-4" />
                     </UiButton>
-                    <UiButton variant="danger" size="sm" icon :aria-label="t('common.delete')" @click="remove(e)">
+                    <UiButton variant="danger" size="sm" icon :aria-label="t('common.delete')" :loading="removing === e.id" @click="remove(e)">
                       <Trash2 class="size-4" />
                     </UiButton>
                   </template>
@@ -318,5 +330,7 @@ function rollover() {
         </div>
       </form>
     </UiDialog>
+
+    <AuditPanel module="EXPENSES" :version="reloads" />
   </section>
 </template>

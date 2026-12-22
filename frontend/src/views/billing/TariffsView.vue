@@ -3,7 +3,7 @@
  * Utilities with their meters and tariff versions. The owner adds, edits, deactivates and clones;
  * a participant sees the rates (full transparency, spec section 3).
  */
-import { Copy, Pencil, Plus, Trash2 } from '@lucide/vue'
+import { CalendarPlus, Copy, Pencil, Plus, Trash2 } from '@lucide/vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiDialog from '@/components/ui/UiDialog.vue'
 import UiSkeleton from '@/components/ui/UiSkeleton.vue'
@@ -12,6 +12,8 @@ import { computed, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { api, call, type Schemas } from '@/api/client'
+import EmptyState from '@/components/EmptyState.vue'
+import PageHeader from '@/components/PageHeader.vue'
 import { isLocale } from '@/i18n'
 import { sameDecimal, shift } from '@/lib/decimal'
 import { errorMessage, useFeedback } from '@/lib/feedback'
@@ -67,6 +69,7 @@ const meterDialog = ref(false)
 const meter = ref<Meter | null>(null)
 const tariffDialog = ref(false)
 const tariff = ref<Tariff | null>(null)
+const source = ref<Tariff | null>(null)
 const forUtility = ref(0)
 const cloning = ref<Tariff | null>(null)
 const clone = reactive({ valid_from: today(), name: '' })
@@ -83,6 +86,14 @@ function editMeter(utilityId: number, m: Meter | null) {
 function editTariff(utilityId: number, v: Tariff | null) {
   forUtility.value = utilityId
   tariff.value = v
+  source.value = null
+  tariffDialog.value = true
+}
+/** A new version from a date with everything of ``v``: change only what changed (G6). */
+function newVersion(utilityId: number, v: Tariff) {
+  forUtility.value = utilityId
+  tariff.value = null
+  source.value = v
   tariffDialog.value = true
 }
 function startClone(v: Tariff) {
@@ -141,23 +152,22 @@ function price(c: Schemas['ComponentOut'], u: Utility): string {
 
 <template>
   <section class="flex flex-col gap-4">
-    <div class="flex items-center justify-between gap-2">
-      <h1 class="text-lg font-semibold text-forest">
-        {{ t('tariffs.title') }}
-      </h1>
-      <UiButton v-if="owner" size="sm" @click="editUtility(null)">
-        <Plus class="size-4" />
-        {{ t('tariffs.addUtility') }}
-      </UiButton>
-    </div>
+    <PageHeader :title="t('tariffs.title')" :description="t('pages.tariffs')">
+      <template v-if="owner" #default>
+        <UiButton size="sm" @click="editUtility(null)">
+          <Plus class="size-4" />
+          {{ t('tariffs.addUtility') }}
+        </UiButton>
+      </template>
+    </PageHeader>
 
     <UiSkeleton v-if="catalog.loading.value && !catalog.data.value" height="12rem" />
     <p v-else-if="catalog.error.value" class="text-sm text-alert">
       {{ errorMessage(catalog.error.value) }}
     </p>
-    <p v-else-if="!groups.length" class="card p-6 text-center text-sm text-muted">
-      {{ t('tariffs.empty') }}
-    </p>
+    <div v-else-if="!groups.length" class="card">
+      <EmptyState :title="t('tariffs.empty')" />
+    </div>
 
     <article v-for="g in groups" :key="g.utility.id" class="card p-5" :class="g.utility.is_active ? '' : 'opacity-60'">
       <header class="mb-3 flex flex-wrap items-center gap-2">
@@ -234,6 +244,9 @@ function price(c: Schemas['ComponentOut'], u: Utility): string {
             <template v-if="v.is_template">· {{ t('tariffs.template') }}</template>
           </span>
           <div v-if="owner" class="ml-auto flex">
+            <UiButton v-if="!v.is_template && !v.valid_to" variant="ghost" size="sm" icon :aria-label="t('tariffs.newVersion')" :title="t('tariffs.newVersion')" @click="newVersion(g.utility.id, v)">
+              <CalendarPlus class="size-4" />
+            </UiButton>
             <UiButton variant="ghost" size="sm" icon :aria-label="t('tariffs.clone')" @click="startClone(v)">
               <Copy class="size-4" />
             </UiButton>
@@ -256,7 +269,7 @@ function price(c: Schemas['ComponentOut'], u: Utility): string {
 
     <UtilityDialog v-model:visible="utilityDialog" :utility="utility" @saved="catalog.reload" />
     <MeterDialog v-model:visible="meterDialog" :utility-id="forUtility" :meter="meter" @saved="catalog.reload" />
-    <TariffDialog v-model:visible="tariffDialog" :utility-id="forUtility" :tariff="tariff" @saved="catalog.reload" />
+    <TariffDialog v-model:visible="tariffDialog" :utility-id="forUtility" :tariff="tariff" :from="source" @saved="catalog.reload" />
     <UiDialog :visible="cloning !== null" :header="t('tariffs.clone')" width="sm" @update:visible="(open) => { if (!open) cloning = null }">
       <form class="flex flex-col gap-4" @submit.prevent="saveClone">
         <p class="text-sm text-muted">

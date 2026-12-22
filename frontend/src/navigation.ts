@@ -1,9 +1,9 @@
 /** The sections of an apartment in the side bar (desktop) and the bottom bar (phone). */
-import { CalendarDays, House, Settings, ShoppingCart, Wrench, Zap, type LucideIcon } from '@lucide/vue'
+import { CalendarDays, FileText, House, Settings, ShoppingCart, Wrench, Zap, type LucideIcon } from '@lucide/vue'
 
 export interface Section {
   /** Route name, also the i18n key `nav.<name>`. */
-  name: 'dashboard' | 'billing' | 'expenses' | 'cleaning' | 'maintenance' | 'settings'
+  name: 'dashboard' | 'billing' | 'expenses' | 'cleaning' | 'maintenance' | 'reports' | 'settings'
   icon: LucideIcon
   /** Only for the owner of the apartment. */
   owner?: boolean
@@ -19,5 +19,6 @@ export const SECTIONS: readonly Section[] = [
   { name: 'expenses', icon: ShoppingCart },
   { name: 'cleaning', icon: CalendarDays },
   { name: 'maintenance', icon: Wrench, more: true },
+  { name: 'reports', icon: FileText, more: true },
   { name: 'settings', icon: Settings, owner: true, more: true },
 ]

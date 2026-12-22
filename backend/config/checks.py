@@ -14,6 +14,8 @@ from django.conf import settings
 from django.core.checks import CheckMessage, Error, Tags, Warning, register
 from django.http.request import validate_host
 
+from apps.core import crypto
+
 PLACEHOLDER = "CHANGE_ME"  # backend/scripts/init_dev_env.py --example
 
 
@@ -84,8 +86,18 @@ def check_server_settings(**kwargs: Any) -> list[CheckMessage]:
                 "NUM_PROXIES is 0: behind the hosting proxy every client has the proxy's IP (one "
                 "login rate limit for everybody) and https is not recognised (redirect loop with "
                 "SECURE_SSL_REDIRECT, refused POSTs).",
-                hint="NUM_PROXIES=1",
+                hint="NUM_PROXIES=1, or 2 behind Cloudflare and the mikr.us proxy: compare the IP "
+                "saved in LinkRequest with your own (README, server, step 3)",
                 id="flatflow.E007",
+            )
+        )
+    if not crypto.available():
+        messages.append(
+            Error(
+                "FIELD_ENCRYPTION_KEYS is missing or not a Fernet key: users could not save their "
+                "WhatsApp data, and saved data could not be sent.",
+                hint="FIELD_ENCRYPTION_KEYS=<key from backend/scripts/init_dev_env.py comment>",
+                id="flatflow.E008",
             )
         )
     if settings.ALLOW_PUBLIC_SIGNUP:
@@ -96,4 +108,28 @@ def check_server_settings(**kwargs: Any) -> list[CheckMessage]:
                 id="flatflow.W001",
             )
         )
+    if database_without_tls(settings.DATABASES["default"]):
+        messages.append(
+            Warning(
+                "The database is reached over the network without sslmode=require: psycopg "
+                "falls back to plain text when TLS is not offered (password and data in clear).",
+                hint="DATABASE_URL=postgres://...?sslmode=require (verify-full with the CA)",
+                id="flatflow.W002",
+            )
+        )
     return messages
+
+
+LOCAL_HOSTS = ("", "localhost", "127.0.0.1", "::1")
+
+
+def database_without_tls(database: dict[str, Any]) -> bool:
+    """A PostgreSQL server on another machine whose connection may run without TLS (psycopg's
+    default ``sslmode=prefer`` silently accepts a plain one)."""
+    host = str(database.get("HOST") or "")
+    if "postgresql" not in str(database.get("ENGINE", "")) or host in LOCAL_HOSTS:
+        return False
+    if host.startswith("/"):  # a Unix socket
+        return False
+    options = database.get("OPTIONS") or {}
+    return options.get("sslmode") not in ("require", "verify-ca", "verify-full")

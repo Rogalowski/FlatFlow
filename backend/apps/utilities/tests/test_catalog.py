@@ -270,3 +270,47 @@ def test_a_template_clones_into_a_dated_tariff_and_a_frozen_one_can_be_closed(
     assert (
         owner_client.patch(url, {"valid_from": "2026-02-01"}, content_type=JSON).status_code == 409
     )
+
+
+def test_a_new_version_moves_the_draft_entries_it_covers(
+    apartment: Apartment, water: UtilityService, owner_client: Client
+) -> None:
+    """G6 of stage 6: no ``tariff_not_valid`` left behind in drafts; published ones stay."""
+    v1 = tariff(owner_client, apartment, water).json()
+
+    def period(month: int, status: str) -> BillingPeriod:
+        made = BillingPeriod.objects.create(
+            apartment=apartment,
+            year=2026,
+            month=month,
+            date_from=f"2026-{month:02}-01",
+            date_to=f"2026-{month:02}-28",
+            days_in_month=28,
+            label=f"{month:02}/2026",
+            status=status,
+        )
+        made.entries.create(
+            utility_service=water,
+            tariff_version_id=v1["id"],
+            date_from=f"2026-{month:02}-01",
+            date_to=f"2026-{month:02}-28",
+            days_count=28,
+        )
+        return made
+
+    published = period(8, BillingPeriod.Status.PUBLISHED)
+    draft_before, draft_after = period(9, "DRAFT"), period(10, "DRAFT")
+    draft_after.entries.update(calculated_cost_gross="50.00")
+    template = tariff(owner_client, apartment, water, name="Szablon", is_template=True).json()
+    pinned_template = period(11, "DRAFT")
+    pinned_template.entries.update(tariff_version_id=template["id"])
+    reopened = period(12, "DRAFT")  # published before: a correction keeps its rates
+    BillingPeriod.objects.filter(pk=reopened.pk).update(published_at="2026-12-31T10:00:00Z")
+
+    v2 = tariff(owner_client, apartment, water, name="Woda v2", valid_from="2026-10-01").json()
+    pinned = {p.month: p.entries.get().tariff_version_id for p in BillingPeriod.objects.all()}
+    assert pinned == {8: v1["id"], 9: v1["id"], 10: v2["id"], 11: template["id"], 12: v1["id"]}
+    assert draft_after.entries.get().calculated_cost_gross is None  # stale until recalculated
+    detail = owner_client.get(f"{base(apartment)}/billing-periods/{draft_after.pk}/").json()
+    assert [w["code"] for w in detail["entries"][0]["warnings"]] == ["reading_missing"]
+    assert published.status == "PUBLISHED" and draft_before.status == "DRAFT"

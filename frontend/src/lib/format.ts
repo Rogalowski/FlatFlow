@@ -75,6 +75,16 @@ export function today(): string {
   return isoDate(new Date())
 }
 
+/** How long ago, in words of the language: `2 godz. temu`, `wczoraj`, `3 days ago`. */
+export function ago(iso: string, locale: Locale, now = Date.now()): string {
+  const minutes = Math.round((new Date(iso).getTime() - now) / 60000)
+  const words = new Intl.RelativeTimeFormat(TAGS[locale], { numeric: 'auto', style: 'short' })
+  if (Math.abs(minutes) < 60) return words.format(minutes, 'minute')
+  const hours = Math.round(minutes / 60)
+  if (Math.abs(hours) < 24) return words.format(hours, 'hour')
+  return words.format(Math.round(hours / 24), 'day')
+}
+
 export function isoDate(at: Date): string {
   const two = (n: number) => String(n).padStart(2, '0')
   return `${at.getFullYear()}-${two(at.getMonth() + 1)}-${two(at.getDate())}`

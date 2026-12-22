@@ -40,6 +40,7 @@ const form = reactive({
   include_rent: false,
   label: '',
   notes: '',
+  with_entries: true,
 })
 const busy = ref(false)
 
@@ -56,6 +57,7 @@ watch(visible, (open) => {
     include_rent: p?.include_rent ?? false,
     label: p?.label ?? '',
     notes: p?.notes ?? '',
+    with_entries: true,
   })
 })
 
@@ -83,7 +85,7 @@ async function save() {
       : await call(
           api.POST('/api/apartments/{apartment_id}/billing-periods/', {
             params: { path: { apartment_id: id } },
-            body: { ...fields, year: form.year, month: form.monthNo },
+            body: { ...fields, year: form.year, month: form.monthNo, with_entries: form.with_entries },
           }),
         )
     visible.value = false
@@ -135,6 +137,10 @@ async function save() {
       <label class="flex items-center gap-2 text-sm font-medium sm:col-span-2">
         <input v-model="form.include_rent" type="checkbox" class="check">
         {{ t('billing.includeRent') }}
+      </label>
+      <label v-if="!period" class="flex items-center gap-2 text-sm font-medium sm:col-span-2">
+        <input v-model="form.with_entries" type="checkbox" class="check">
+        {{ t('billing.withEntries') }}
       </label>
       <label class="flex flex-col gap-1.5 text-sm font-medium sm:col-span-2">
         {{ t('billing.notes') }}

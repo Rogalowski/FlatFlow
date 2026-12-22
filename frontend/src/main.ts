@@ -8,6 +8,7 @@ import App from '@/App.vue'
 import { i18n } from '@/i18n'
 import { router } from '@/router'
 import { leaveToLogin } from '@/session-end'
+import { installUsage } from '@/lib/usage'
 import { useSessionStore } from '@/stores/session'
 
 document.documentElement.lang = i18n.global.locale.value
@@ -30,4 +31,5 @@ handleSignedOut(async (problem) => {
   }
 })
 
+installUsage(router)
 app.mount('#app')

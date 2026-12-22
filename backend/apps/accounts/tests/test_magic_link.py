@@ -1,3 +1,4 @@
+import io
 import re
 from collections.abc import Callable
 from datetime import timedelta
@@ -6,6 +7,7 @@ from typing import Any
 import pytest
 from django.core import mail
 from django.core.mail import EmailMessage
+from django.core.management import call_command
 from django.test import Client
 from django.utils import timezone
 from pytest_django import Settings
@@ -14,6 +16,7 @@ from apps.accounts.models import LinkRequest, MagicLoginToken, User
 from apps.accounts.services import sha256
 
 JSON = "application/json"
+PERSON = {"last_name": "Nowak", "phone": "+48 600 100 200"}
 
 
 def request_link(client: Client, email: str, **extra: Any) -> Any:
@@ -149,7 +152,12 @@ def test_client_ip_behind_a_proxy(db: None, client: Client, settings: Settings) 
 
 def test_public_endpoints_require_csrf(owner: User) -> None:
     client = Client(enforce_csrf_checks=True)
-    signup = {"email": "new@example.com", "display_name": "New"}
+    signup = {
+        "email": "new@example.com",
+        "display_name": "New",
+        "last_name": "Nowak",
+        "phone": "+48600100200",
+    }
     for path, body in (
         ("/api/auth/request-link/", {"email": owner.email}),
         ("/api/auth/verify-token/", {"token": "x"}),
@@ -164,16 +172,18 @@ def test_public_endpoints_require_csrf(owner: User) -> None:
     assert request_link(client, owner.email, HTTP_X_CSRFTOKEN=token).status_code == 204
 
 
-def test_session_endpoints_require_csrf(owner: User) -> None:
+def test_session_endpoints_require_csrf(owner: User, caplog: pytest.LogCaptureFixture) -> None:
     client = Client(enforce_csrf_checks=True)
     client.force_login(owner)
     response = client.patch("/api/auth/me/", {"preferred_language": "en"}, content_type=JSON)
     assert response.status_code == 403
     assert response.json()["code"] == "csrf_failed"
+    # A security event in the log also without DEBUG (stage 9 review)
+    assert "Forbidden (CSRF" in caplog.text
 
 
 def test_signup_is_disabled_by_default(db: None, client: Client) -> None:
-    payload = {"email": "new@example.com", "display_name": "New"}
+    payload = {"email": "new@example.com", "display_name": "New"} | PERSON
     response = client.post("/api/auth/signup/", payload, content_type=JSON)
     assert response.status_code == 403
     assert response.json()["code"] == "signup_disabled"
@@ -182,7 +192,13 @@ def test_signup_is_disabled_by_default(db: None, client: Client) -> None:
 
 def test_signup_when_enabled(db: None, client: Client, settings: Settings) -> None:
     settings.ALLOW_PUBLIC_SIGNUP = True
-    payload = {"email": "New@Example.com", "display_name": "New", "preferred_language": "en"}
+    payload = {
+        "email": "New@Example.com",
+        "display_name": "New",
+        "preferred_language": "en",
+        "last_name": " Nowak ",
+        "phone": "+48 600-100-200",
+    }
 
     assert client.post("/api/auth/signup/", payload, content_type=JSON).status_code == 204
     user = User.objects.get()
@@ -191,6 +207,7 @@ def test_signup_when_enabled(db: None, client: Client, settings: Settings) -> No
         "New",
         "en",
     )
+    assert (user.last_name, user.phone) == ("Nowak", "+48600100200")
     assert not user.has_usable_password()
     assert mail.outbox[0].subject == "FlatFlow: your login link"
 
@@ -199,6 +216,20 @@ def test_signup_when_enabled(db: None, client: Client, settings: Settings) -> No
     assert client.post("/api/auth/signup/", payload, content_type=JSON).status_code == 204
     assert User.objects.get().display_name == "New"
     assert len(mail.outbox) == 2
+
+
+def test_signup_never_fills_an_existing_account(
+    make_user: Callable[..., User], client: Client, settings: Settings
+) -> None:
+    """Whoever types an address does not prove it is his: an empty last name or phone of the
+    account stays empty (only its owner or the apartment owner fills it)."""
+    settings.ALLOW_PUBLIC_SIGNUP = True
+    kamil = make_user("kamil@example.com", "Kamil")
+    payload = {"email": "kamil@example.com", "display_name": "X"} | PERSON
+    assert client.post("/api/auth/signup/", payload, content_type=JSON).status_code == 204
+    kamil.refresh_from_db()
+    assert (kamil.display_name, kamil.last_name, kamil.phone) == ("Kamil", "", "")
+    assert len(mail.outbox) == 1  # the login link goes to the real owner of the address
 
 
 def test_me_and_language_change(owner: User, api: Callable[[User], Client]) -> None:
@@ -213,6 +244,30 @@ def test_me_and_language_change(owner: User, api: Callable[[User], Client]) -> N
 
     for bad in ({"preferred_language": "de"}, {"display_name": None}, {"display_name": " "}):
         assert client.patch("/api/auth/me/", bad, content_type=JSON).status_code == 422
+
+
+def test_last_name_and_phone_are_required_for_a_new_owner_and_private(
+    db: None, client: Client, settings: Settings
+) -> None:
+    """K7 of stage 7: the signup asks for them; the phone in the international format."""
+    settings.ALLOW_PUBLIC_SIGNUP = True
+    base = {"email": "a@example.com", "display_name": "A"}
+    for body in (base, base | {"last_name": "X"}, base | PERSON | {"phone": "600100200"}):
+        assert client.post("/api/auth/signup/", body, content_type=JSON).status_code == 422
+    assert client.post("/api/auth/signup/", base | PERSON, content_type=JSON).status_code == 204
+    assert User.objects.get().phone == "+48600100200"
+
+
+def test_the_own_profile_has_the_last_name_and_phone(
+    owner: User, api: Callable[[User], Client]
+) -> None:
+    client = api(owner)
+    assert (client.get("/api/auth/me/").json()["last_name"], owner.phone) == ("", "")
+    changed = client.patch(
+        "/api/auth/me/", {"last_name": "Kowalski", "phone": "0048 501 234 567"}, content_type=JSON
+    ).json()
+    assert (changed["last_name"], changed["phone"]) == ("Kowalski", "+48501234567")
+    assert client.patch("/api/auth/me/", {"phone": "+0"}, content_type=JSON).status_code == 422
 
 
 def test_logout_ends_the_session(owner: User, api: Callable[[User], Client]) -> None:
@@ -235,3 +290,21 @@ def test_public_config(db: None, client: Client) -> None:
         "allow_public_signup": False,
         "languages": ["pl", "en"],
     }
+
+
+def test_prune_auth_forgets_old_requests_and_tokens(owner: User, client: Client) -> None:
+    """Stage 9 (privacy policy): link requests live for the rate-limit window, tokens a day
+    after they expired or were used."""
+    request_link(client, owner.email)
+    old = timezone.now() - timedelta(days=2)
+    LinkRequest.objects.update(created_at=old)
+    MagicLoginToken.objects.update(expires_at=old)
+    fresh = MagicLoginToken.objects.create(
+        token_hash=sha256("fresh"),
+        user=owner,
+        purpose=MagicLoginToken.Purpose.LOGIN,
+        expires_at=timezone.now() + timedelta(minutes=15),
+    )
+    call_command("prune_auth", stdout=io.StringIO())
+    assert not LinkRequest.objects.exists()
+    assert list(MagicLoginToken.objects.all()) == [fresh]

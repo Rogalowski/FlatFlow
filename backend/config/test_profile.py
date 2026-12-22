@@ -28,4 +28,8 @@ TEST_ENV = {
     "EMAIL_HOST_PASSWORD": "",
     "EMAIL_USE_TLS": "False",
     "EMAIL_TIMEOUT": "20",
+    "TELEGRAM_BOT_TOKEN": "",
+    "TELEGRAM_BOT_NAME": "",
+    # base64 of 32 ASCII "0" characters: a valid Fernet key, never a real one
+    "FIELD_ENCRYPTION_KEYS": "MDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDA=",
 }

@@ -16,3 +16,5 @@ reportlab~=5.1
 django-vite~=3.2
 # Serwowanie statyki (admin i build frontendu) przez gunicorna, bez Nginx (W1 Etapu 5)
 whitenoise~=6.12
+# Szyfrowanie numeru i klucza CallMeBot (WhatsApp) w bazie: Fernet / MultiFernet (K4 Etapu 7)
+cryptography~=51.0

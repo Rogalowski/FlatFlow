@@ -1,13 +1,18 @@
-{% load django_vite %}<!doctype html>
+{% load static django_vite %}<!doctype html>
 <html lang="{{ language }}">
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#1B4332">
-    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231B4332'/%3E%3Cpath d='M8 23V14l8-6 8 6v9h-5v-6h-6v6z' fill='%23E8F3EE'/%3E%3C/svg%3E">
+    <meta name="robots" content="noindex">
+    <link rel="icon" href="{% static 'favicon.svg' %}" type="image/svg+xml">
+    <link rel="icon" href="{% static 'favicon.ico' %}" sizes="32x32">
+    <link rel="apple-touch-icon" href="{% static 'apple-touch-icon.png' %}">
+    <link rel="manifest" href="{% static 'site.webmanifest' %}">
     <title>{{ app_name }}</title>
-    {% vite_hmr_client %}
-    {% vite_asset 'src/main.ts' %}
+    <meta property="csp-nonce" nonce="{{ csp_nonce }}">
+    {% vite_hmr_client nonce=csp_nonce %}
+    {% vite_asset 'src/main.ts' nonce=csp_nonce %}
   </head>
   <body>
     <div id="app"></div>

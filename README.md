@@ -4,8 +4,9 @@ Dwujęzyczna (PL/EN) aplikacja do rozliczania mediów i najmu, wspólnych zakup�
 w mieszkaniach. Specyfikacja: `FlatFlow_Specyfikacja_Final.docx` (kopia: `docs/FlatFlow_Specyfikacja.md`),
 plan etapów i decyzje: `.kiro/specs/`.
 
-Stan: backend (API + panel admina) i frontend Vue 3 (Etap 4). Etap 5 (testy E2E i deploy na VPS)
-w toku: `prod` skonfigurowany (sekcja „Serwer (mikr.us)”), czeka na domenę i pierwszy deploy.
+Stan: backend (API + panel admina), frontend Vue 3 i publiczna strona główna (Etapy 1–11). `prod`
+działa pod https://flatflow.mikrus.dev (sekcja „Serwer (mikr.us)”); na serwerze jest wersja sprzed
+Etapów 6–11, do wdrożenia razem z nowymi kluczami `backend/.env` (sekcja „Serwer”, krok 3).
 
 ## Backend — pierwsze uruchomienie (PowerShell, katalog `backend`)
 
@@ -143,8 +144,26 @@ https, `CHANGE_ME` w sekretach, `NUM_PROXIES=0` i inne braki, zanim cokolwiek zm
 ./deploy.sh prod
 ```
 
-Bramka lokalnie (z testem E2E), wysyłka, venv z locka, `check --deploy`, migracje, build, restart
-gunicorna, timery, smoke test (`smoke_live`: strona, API, statyka, SMTP, `SITE_URL` po HTTPS).
+Bramka lokalnie (z testem E2E), wysyłka, venv z locka, `check --deploy`, kopia bazy (tylko gdy są
+nowe migracje: `backup_db.sh` do `~/backups/flatflow`; nieudana przerywa deploy przed migracją),
+migracje, build, restart gunicorna, timery, smoke test (`smoke_live`: strona, API, statyka, SMTP,
+`SITE_URL` po HTTPS).
+
+Nowe klucze `backend/.env` od pierwszego deployu (Etapy 6–11), dopisz przed `./deploy.sh prod`:
+
+- `FIELD_ENCRYPTION_KEYS=<nowy klucz Fernet>` — wymagany, bez niego `check --deploy` zatrzymuje
+  deploy (`flatflow.E008`); wygenerowanie w kroku 7;
+- `?sslmode=require` w `DATABASE_URL` (na końcu; gdy URL ma już `?`, to `&sslmode=require`). Baza
+  mikr.us jest na innej maszynie; bez tego ostrzeżenie `flatflow.W002`. Najpierw sprawdź na VPS,
+  że baza przyjmuje TLS, na danych z `backend/.env` (hasło nie trafia do historii):
+  `(cd /cytrus/flatflow/backend && eval "$(.venv/bin/python scripts/db_env.py)" && PGSSLMODE=require psql -tAc 'show ssl')`.
+  Odpowiedź `on` = dopisz; `server does not support SSL, but SSL was required` = zostaw
+  `DATABASE_URL` bez zmian i daj znać;
+- opcjonalnie `TELEGRAM_BOT_TOKEN` i `TELEGRAM_BOT_NAME` (krok 7).
+
+Pierwszy deploy z nowym kodem wylogowuje wszystkich raz (ciasteczko sesji `__Host-sessionid`).
+Przed deployem z migracjami uruchom test kopii z kroku 5: sprawdza `pg_dump` (i jego wersję
+względem serwera bazy) oraz połączenie z nowym `DATABASE_URL`, zanim deploy będzie na nich polegał.
 
 Pierwszy deploy z `SECURE_SSL_REDIRECT=False` i `SECURE_HSTS_SECONDS=0`. Gdy smoke test przejdzie
 (`ok public https`), ustaw `SECURE_SSL_REDIRECT=True` i deploy jeszcze raz (smoke sprawdzi
@@ -194,11 +213,64 @@ Bez prawa `CREATEDB` (baza współdzielona mikr.us) `restore_check.sh` sprawdza 
 archiwum. Pełne odtworzenie raz na jakiś czas lokalnie:
 `scp flatflow:backups/flatflow/db-<data>.dump .` i `pg_restore --no-owner -d <pusta baza> db-<data>.dump`.
 
+Powrót na produkcji. Nieudana migracja na PostgreSQL cofa się sama (każda w transakcji), a deploy
+staje przed restartem. Po udanym wdrożeniu powrót do poprzedniej wersji: najpierw nowym kodem cofnij
+migracje (`.venv/bin/python manage.py showmigrations`, potem `manage.py migrate <aplikacja>
+<ostatnia migracja poprzedniej wersji>`, `zero` dla nowej aplikacji), dopiero potem wgraj poprzedni
+kod. Kopia z `~/backups/flatflow` jest na utratę albo zepsucie danych: przy zatrzymanych usługach
+(`systemctl --user stop flatflow-prod flatflow-prod-reminders.timer flatflow-prod-deliver.timer`)
+`pg_restore --clean --if-exists --no-owner --no-acl` z danymi z `scripts/db_env.py` przywraca tabele
+z kopii, ale nie usuwa tabel dodanych po niej.
+
 ### 6. Logi i usługi (`ssh flatflow`)
 
 ```bash
 journalctl --user -u flatflow-prod -n 100            # gunicorn, błędy 500, logi aplikacji
 journalctl --user -u flatflow-prod-reminders -n 50   # przypomnienia (co 15 min)
+journalctl --user -u flatflow-prod-deliver -n 50     # Telegram / WhatsApp (co minutę)
 journalctl --user -u flatflow-prod-backup -n 50      # kopie
 systemctl --user list-timers 'flatflow-*'
 ```
+
+### 7. Powiadomienia Telegram i WhatsApp (opcjonalne)
+
+Kolejka `NotificationDelivery` wysyła ważne powiadomienia z timera `flatflow-prod-deliver.timer`
+(co minutę, ponowienia po 1, 5 i 30 min). Każdy użytkownik włącza kanały sam w „Moje konto”.
+
+**Łączność VPS** (raz, `ssh flatflow`; agent nie używa `curl`, więc sprawdza to user). Obie
+odpowiedzi powinny przyjść po HTTPS (kod HTTP i krótki JSON / tekst, bez błędu połączenia):
+
+```bash
+curl -sS -o /dev/null -w 'telegram %{http_code}\n' https://api.telegram.org/
+curl -sS -o /dev/null -w 'callmebot %{http_code}\n' https://api.callmebot.com/
+curl -6 -sS -o /dev/null -w 'telegram ipv6 %{http_code}\n' https://api.telegram.org/ || true
+```
+
+**Telegram (bot, raz):** w Telegramie napisz do `@BotFather` → `/newbot` → nazwa (np.
+„FlatFlow Na Krzywka”) i nazwa użytkownika kończąca się na `bot` (np. `FlatFlowNaKrzywkaBot`).
+BotFather poda token. W `backend/.env` na serwerze:
+
+```
+TELEGRAM_BOT_TOKEN=<token od BotFather>
+TELEGRAM_BOT_NAME=FlatFlowNaKrzywkaBot
+```
+
+Potem `./deploy.sh prod`. Użytkownik: „Moje konto” → „Połącz z Telegramem” → w Telegramie „Start”
+→ „Sprawdź połączenie”. Webhook nie jest potrzebny (aplikacja czyta wiadomości bota przez
+`getUpdates`); nie ustawiaj go, bo wyłącza `getUpdates`.
+
+**WhatsApp (CallMeBot):** serwer potrzebuje tylko klucza szyfrowania (wymagany przez
+`check --deploy`, E008). Wygeneruj nowy (inny niż lokalny) i wpisz do `backend/.env`:
+
+```bash
+.venv/bin/python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+# backend/.env:  FIELD_ENCRYPTION_KEYS=<klucz>
+```
+
+Utrata klucza = użytkownicy wpisują dane WhatsApp jeszcze raz (zapisane da się tylko odszyfrować
+tym kluczem). Rotacja: nowy klucz na początek listy po przecinku, stary za nim. Stary klucz zostaje
+na liście, dopóki każdy użytkownik nie zapisze danych WhatsApp na nowo (aplikacja sama nie
+przeszyfrowuje zapisanych danych); usunięty za wcześnie = jego dane WhatsApp przestają działać i
+kanał się odłącza. Użytkownik
+aktywuje CallMeBot sam (wiadomość „I allow callmebot to send me messages” do bota z
+callmebot.com), wpisuje numer i swój klucz w „Moje konto” i wysyła test.

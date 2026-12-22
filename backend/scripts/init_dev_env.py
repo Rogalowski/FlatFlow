@@ -12,6 +12,7 @@ r"""Write the backend configuration from one template (``TEMPLATE``, every key e
 """
 
 import argparse
+import base64
 import secrets
 from pathlib import Path
 from urllib.parse import quote
@@ -94,6 +95,22 @@ EMAIL_HOST_PASSWORD=
 EMAIL_USE_TLS=True
 # Seconds to wait for the SMTP server before giving up (the mail is then logged as failed).
 EMAIL_TIMEOUT=20
+
+# --- Telegram (optional notification channel) ---------------------------------------------
+# A bot made with @BotFather in Telegram (/newbot): its token and its user name (without @).
+# Both empty = no Telegram in the app. The token is a secret: never in a commit or a log.
+# Prod: the token from BotFather and e.g. FlatFlowNaKrzywkaBot.
+TELEGRAM_BOT_TOKEN=
+TELEGRAM_BOT_NAME=
+
+# --- Secrets in the database --------------------------------------------------------------
+# Fernet keys (comma separated) that encrypt the WhatsApp number and CallMeBot key of users.
+# The first one encrypts, all of them decrypt: to rotate, put a new key first and keep the old
+# one after it. Losing every key = users enter their WhatsApp data again. Generate one:
+#   backend\\.venv\\Scripts\\python.exe -c "from cryptography.fernet import Fernet as F;
+#     print(F.generate_key().decode())"   (one line)
+# Prod: a new key (different from development), required (check --deploy E008).
+FIELD_ENCRYPTION_KEYS={encryption_key}
 """
 
 
@@ -107,12 +124,18 @@ def main() -> None:
     args = parser.parse_args()
     if args.example:
         output = args.output or BACKEND / ".env.example"
-        text = TEMPLATE.format(secret_key=PLACEHOLDER, database_url=EXAMPLE_DATABASE_URL)
+        text = TEMPLATE.format(
+            secret_key=PLACEHOLDER, database_url=EXAMPLE_DATABASE_URL, encryption_key=PLACEHOLDER
+        )
     else:
         output = args.output or BACKEND / ".env"
         if output.exists():
             raise SystemExit(f"{output} already exists - not overwritten")
-        text = TEMPLATE.format(secret_key=secrets.token_urlsafe(50), database_url=args.database_url)
+        text = TEMPLATE.format(
+            secret_key=secrets.token_urlsafe(50),
+            database_url=args.database_url,
+            encryption_key=base64.urlsafe_b64encode(secrets.token_bytes(32)).decode(),
+        )
     output.write_text(text, encoding="ascii")
     print(f"Created {output}")
 

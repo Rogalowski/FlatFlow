@@ -1,2 +1,2 @@
-{% autoescape off %}Zamiana sprzątania {% if accepted %}przyjęta{% else %}odrzucona{% endif %}
-{{ target }} {% if accepted %}przyjmuje{% else %}odrzuca{% endif %} zamianę: {{ duty }} ({{ when }}).{% endautoescape %}
+{% autoescape off %}Zamiana sprzątania {% if withdrawn %}wycofana{% elif accepted %}przyjęta{% else %}odrzucona{% endif %}
+{% if withdrawn %}{{ requester }} wycofuje zamianę{% else %}{{ target }} {% if accepted %}przyjmuje{% else %}odrzuca{% endif %} zamianę{% endif %}: {{ duty }} ({{ when }}).{% if not accepted and applied %}{% if reverted %} Grafik wrócił do poprzedniego stanu.{% else %} Grafik zmienił się w międzyczasie, więc zostaje bez zmian.{% endif %}{% endif %}{% endautoescape %}

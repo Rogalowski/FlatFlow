@@ -8,6 +8,7 @@ from typing import Any
 
 import pytest
 from django.test import Client
+from django.utils import timezone
 from reportlab.graphics.shapes import Rect
 
 from apps.accounts.models import User
@@ -216,3 +217,14 @@ def test_markup_characters_in_names_are_printed_as_text(
     content = bill_pdf.bill(share, "en", date(2026, 2, 3))
     assert content.info[1] == ("Tenant", "Ola <b> & </para> (Pokój 2)")
     assert bill_pdf.render(content).startswith(b"%PDF-")
+
+
+def test_a_deleted_tenant_is_named_so_in_the_pdf(tenant: User, january: dict[str, Any]) -> None:
+    """K8 of stage 7: the bill stays; the name says the account is gone, in the PDF's language."""
+    User.objects.filter(pk=tenant.pk).update(removed_at=timezone.now())
+    share = UtilityParticipantShare.objects.get(pk=january["id"])
+    assert bill_pdf.bill(share, "pl", date(2026, 2, 3)).info[1] == (
+        "Lokator",
+        "Ola (usunięty użytkownik) (Pokój 2)",
+    )
+    assert bill_pdf.bill(share, "en", date(2026, 2, 3)).info[1][1].startswith("Ola (deleted user)")

@@ -19,7 +19,13 @@ class Command(BaseCommand):
     help = "Mail the active superusers that the database backup failed."
 
     def handle(self, *args: Any, **options: Any) -> None:
-        recipients = list(User.objects.filter(is_superuser=True, is_active=True).exclude(email=""))
+        # Only columns of the first migration: deploy.sh runs this with the new code before
+        # migrate (a failed backup before the migrations), on the old schema
+        recipients = list(
+            User.objects.filter(is_superuser=True, is_active=True)
+            .exclude(email="")
+            .only("email", "display_name", "preferred_language")
+        )
         if not recipients:
             raise CommandError("No active superuser with an e-mail address to alert")
         context = {

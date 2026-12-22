@@ -58,7 +58,8 @@ właścicielem-mieszkańcem (`OWNER_RESIDENT`) mieszkania „Na Krzywka”.
   albo zarządzać lokalem z zewnątrz (bez `Tenancy`, zero kosztów).
 - Lokatorów nigdy się nie usuwa: koniec pobytu = `end_date` + `status=ARCHIVED`.
   `access_revoked=True` (tylko na zarchiwizowanym pobycie) daje 403 do tego mieszkania, a gdy
-  użytkownik nie ma innego dostępu, blokuje Magic Link i kończy jego sesje.
+  użytkownik nie ma innego dostępu, blokuje Magic Link i kończy jego sesje. „Usuń z mieszkania”
+  (Etap 10, H8) to koniec pobytu + odcięcie w jednym kroku; historia i rozliczenia zostają.
 - Pusty pokój nie obciąża właściciela: media dzielą się tylko między aktywne pobyty; wagi
   `BY_ROOM_WEIGHT` aktywnych pokoi normalizuje się do 1,0000 (`effective_weight_snapshot`).
 - Opt-out (`TenancyUtilityExclusion`, np. Internet): wykluczony płaci 0,00 zł, reszta dzieli koszt.
@@ -67,5 +68,8 @@ właścicielem-mieszkańcem (`OWNER_RESIDENT`) mieszkania „Na Krzywka”.
 - `include_rent` domyślnie `False`; publikacja ustawia `due_date = +7 dni`; wpłaty częściowe
   `UNPAID → PARTIAL → PAID`; QR ZBP na `remaining_amount`.
 - Zakupy: `JOIN_EQUALIZATION` przy wprowadzce, `YEAR_ROLLOVER` na nowy rok.
-- Sprzątanie tygodniowe (pon–nd); `assigned_date=None` = cały tydzień; zamiana wymaga zgody
-  drugiej osoby (In-App + Email).
+- Sprzątanie tygodniowe (pon–nd); `assigned_date=None` = cały tydzień. Zamiana (decyzja usera,
+  Etap 10 H4, zamiast „dopiero akceptacja podmienia” ze specyfikacji) ustawia się w grafiku od
+  razu, adresat potwierdza albo odrzuca (In-App + Email); odrzucenie lub wycofanie przywraca
+  poprzedni stan. Mieszkaniec sam rezerwuje dyżur; właściciel nadpisuje bez pytania albo prosi o
+  przejęcie z uwagą.

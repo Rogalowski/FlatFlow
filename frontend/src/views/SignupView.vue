@@ -15,6 +15,8 @@ const session = useSessionStore()
 
 const email = ref('')
 const displayName = ref('')
+const lastName = ref('')
+const phone = ref('')
 const sentTo = ref('')
 const problem = ref('')
 const busy = ref(false)
@@ -26,6 +28,8 @@ async function signUp() {
     const body = {
       email: email.value.trim(),
       display_name: displayName.value.trim(),
+      last_name: lastName.value.trim(),
+      phone: phone.value.trim(),
       preferred_language: isLocale(locale.value) ? locale.value : 'pl',
     }
     await call(api.POST('/api/auth/signup/', { body }))
@@ -52,7 +56,15 @@ async function signUp() {
     <form v-else class="flex flex-col gap-4" @submit.prevent="signUp">
       <label class="flex flex-col gap-1.5 text-sm font-medium">
         {{ t('auth.displayName') }}
-        <input v-model="displayName" class="field" autocomplete="name" required maxlength="80">
+        <input v-model="displayName" class="field" autocomplete="given-name" required maxlength="80">
+      </label>
+      <label class="flex flex-col gap-1.5 text-sm font-medium">
+        {{ t('auth.lastName') }}
+        <input v-model="lastName" class="field" autocomplete="family-name" required maxlength="100">
+      </label>
+      <label class="flex flex-col gap-1.5 text-sm font-medium">
+        {{ t('auth.phone') }}
+        <input v-model="phone" type="tel" class="field" autocomplete="tel" required maxlength="30" :placeholder="t('auth.phoneHint')">
       </label>
       <label class="flex flex-col gap-1.5 text-sm font-medium">
         {{ t('auth.email') }}

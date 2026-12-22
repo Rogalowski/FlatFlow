@@ -1,12 +1,17 @@
-"""Maintenance due dates, their state and the alerts (7 days before, then at most every 14 days)."""
+"""Maintenance items: changes (in the change log), due dates, their state and the alerts (7 days
+before, then at most every 14 days)."""
 
 from datetime import date, datetime, timedelta
 from functools import partial
+from typing import Any
 
+from django.db import transaction
 from django.utils import timezone
 
+from apps.accounts.models import User
 from apps.apartments.models import Apartment
 from apps.apartments.services import residents
+from apps.audit.services import Action, Module, diff, record, snapshot
 from apps.core.errors import ApiError
 from apps.maintenance.models import MaintenanceItem
 from apps.notifications.models import Notification
@@ -14,6 +19,15 @@ from apps.notifications.services import REMINDER_HOUR, Reminders, notify
 
 SOON = timedelta(days=7)
 REPEAT = timedelta(days=14)
+# Fields of an item kept in the change log
+LOGGED = (
+    "name",
+    "last_done_date",
+    "interval_days",
+    "vendor_info",
+    "purchase_url",
+    "notify_email_enabled",
+)
 
 
 def next_due(item: MaintenanceItem) -> date | None:
@@ -39,12 +53,55 @@ def get_item(apartment: Apartment, item_id: int) -> MaintenanceItem:
     return item
 
 
-def mark_done(item: MaintenanceItem, day: date, today: date) -> MaintenanceItem:
+def _log(actor: User, action: str, item: MaintenanceItem, changes: dict[str, list[Any]]) -> None:
+    record(
+        actor,
+        Module.MAINTENANCE,
+        action,
+        item,
+        apartment=item.apartment,
+        label=item.name,
+        changes=changes,
+    )
+
+
+def add_item(apartment: Apartment, actor: User, fields: dict[str, Any]) -> MaintenanceItem:
+    with transaction.atomic():
+        item = MaintenanceItem.objects.create(apartment=apartment, **fields)
+        _log(actor, Action.CREATED, item, diff({}, snapshot(item, LOGGED)))
+    return item
+
+
+def update_item(item: MaintenanceItem, actor: User, changes: dict[str, Any]) -> MaintenanceItem:
+    """A new last date starts the reminders again, as "done" does."""
+    before = snapshot(item, LOGGED)
+    for field, value in changes.items():
+        setattr(item, field, value)
+    fields = list(changes)
+    if "last_done_date" in changes:
+        item.last_notified_at = None
+        fields.append("last_notified_at")
+    with transaction.atomic():
+        item.save(update_fields=fields)
+        _log(actor, Action.UPDATED, item, diff(before, snapshot(item, LOGGED)))
+    return item
+
+
+def delete_item(item: MaintenanceItem, actor: User) -> None:
+    with transaction.atomic():
+        _log(actor, Action.DELETED, item, diff(snapshot(item, LOGGED), {}))
+        item.delete()
+
+
+def mark_done(item: MaintenanceItem, day: date, today: date, actor: User) -> MaintenanceItem:
+    """'Done' by any member; the log keeps every completion with its author."""
     if day > today:
         raise ApiError(400, "invalid_dates", "A task cannot be done in the future")
     item.last_done_date = day
     item.last_notified_at = None
-    item.save(update_fields=["last_done_date", "last_notified_at"])
+    with transaction.atomic():
+        item.save(update_fields=["last_done_date", "last_notified_at"])
+        _log(actor, Action.DONE, item, {"done_on": [None, day.isoformat()]})
     return item
 
 
@@ -87,6 +144,7 @@ def _alert(item: MaintenanceItem, now: datetime) -> int:
             related=item,
             action_url=f"/apartments/{apartment.pk}/maintenance",
             email=item.notify_email_enabled,
+            external=item.notify_email_enabled,
             now=now,
         )
     return len(people)

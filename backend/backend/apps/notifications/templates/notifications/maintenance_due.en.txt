@@ -1,2 +1,0 @@
-{% autoescape off %}{% if overdue %}Overdue{% else %}Due soon{% endif %}: {{ item }}
-Due {{ due|date:"d.m.Y" }}.{% if vendor %} Service: {{ vendor }}.{% endif %}{% if url %} Where to buy: {{ url }}{% endif %}{% endautoescape %}
