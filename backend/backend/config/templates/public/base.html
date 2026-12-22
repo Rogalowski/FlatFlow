@@ -1,0 +1,66 @@
+{% load static django_vite %}<!doctype html>
+<html lang="{{ language }}">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#1B4332">
+    <title>{{ title }} · {{ app_name }}</title>
+    <meta name="description" content="{{ description }}">
+    <link rel="canonical" href="{{ canonical }}">
+    <link rel="alternate" hreflang="pl" href="{{ alternates.pl }}">
+    <link rel="alternate" hreflang="en" href="{{ alternates.en }}">
+    <link rel="alternate" hreflang="x-default" href="{{ alternates.pl }}">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="{{ app_name }}">
+    <meta property="og:title" content="{{ title }}">
+    <meta property="og:description" content="{{ description }}">
+    <meta property="og:url" content="{{ canonical }}">
+    <meta property="og:locale" content="{{ locale }}">
+    <meta property="og:image" content="{{ og_image }}">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta name="twitter:card" content="summary_large_image">
+    <link rel="icon" href="{% static 'favicon.svg' %}" type="image/svg+xml">
+    <link rel="icon" href="{% static 'favicon.ico' %}" sizes="32x32">
+    <link rel="apple-touch-icon" href="{% static 'apple-touch-icon.png' %}">
+    <link rel="manifest" href="{% static 'site.webmanifest' %}">
+    <meta property="csp-nonce" nonce="{{ csp_nonce }}">
+    {% vite_hmr_client nonce=csp_nonce %}
+    {% vite_asset 'src/public.ts' nonce=csp_nonce %}
+  </head>
+  <body class="min-h-dvh bg-canvas text-ink">
+    <header class="sticky top-0 z-20 border-b border-line bg-surface/90 backdrop-blur">
+      <div class="mx-auto flex max-w-6xl items-center gap-3 px-4 py-3 sm:px-6">
+        <a href="{{ home_url }}" class="inline-flex items-center gap-2 text-lg font-semibold tracking-tight text-forest">
+          <svg viewBox="0 0 32 32" class="size-7" aria-hidden="true">
+            <rect width="32" height="32" rx="8" fill="#1B4332" />
+            <path d="M8 23V14l8-6 8 6v9h-5v-6h-6v6z" fill="#E8F3EE" />
+            <path d="M16 8c3 3 3 7 0 10-3-3-3-7 0-10z" fill="#2D6A4F" />
+          </svg>
+          {{ app_name }}
+        </a>
+        <nav class="ml-auto flex items-center gap-2 text-sm">
+          {% block nav_links %}{% endblock %}
+          <a href="{{ other_url }}" class="rounded-lg px-2.5 py-1.5 font-medium text-sage hover:bg-leaf" hreflang="{% if language == 'pl' %}en{% else %}pl{% endif %}" lang="{% if language == 'pl' %}en{% else %}pl{% endif %}">{% if language == 'pl' %}English{% else %}Polski{% endif %}</a>
+          {% if signed_in %}
+          <a href="/" class="rounded-lg bg-forest px-3.5 py-2 font-medium text-white hover:bg-sage">{% block open_app %}{% endblock %}</a>
+          {% else %}
+          <a href="/login" class="rounded-lg bg-forest px-3.5 py-2 font-medium text-white hover:bg-sage">{% block log_in %}{% endblock %}</a>
+          {% endif %}
+        </nav>
+      </div>
+    </header>
+    <main>
+      {% block content %}{% endblock %}
+    </main>
+    {% block footer_art %}<img src="{% static 'illustrations/forest.svg' %}" alt="" aria-hidden="true" loading="lazy" width="1600" height="300" class="-mb-px block h-20 w-full object-cover object-bottom sm:h-28">{% endblock %}
+    <footer class="bg-forest text-white/80">
+      <div class="mx-auto flex max-w-6xl flex-wrap items-center gap-x-5 gap-y-2 px-4 py-6 text-sm sm:px-6">
+        <a href="{{ privacy_url }}" class="hover:text-white">{% block privacy_label %}{% endblock %}</a>
+        <a href="{{ paths.pl }}" lang="pl" hreflang="pl" class="hover:text-white">Polski</a>
+        <a href="{{ paths.en }}" lang="en" hreflang="en" class="hover:text-white">English</a>
+        <span class="ml-auto">© {{ app_name }}</span>
+      </div>
+    </footer>
+  </body>
+</html>

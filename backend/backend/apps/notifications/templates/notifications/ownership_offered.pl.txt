@@ -1,0 +1,2 @@
+{% autoescape off %}{{ owner }} proponuje Ci przejęcie mieszkania {{ apartment_name }}
+Jako właściciel będziesz rozliczać media, zapraszać lokatorów i zarządzać ustawieniami. Zaakceptuj albo odrzuć w powiadomieniach aplikacji. Dane do przelewu (konto, BLIK) trzeba będzie wpisać od nowa.{% endautoescape %}

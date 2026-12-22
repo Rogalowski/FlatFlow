@@ -1,0 +1,10 @@
+{% autoescape off %}{{ app_name }}: your login link
+Hi {{ user.display_name }},
+
+click the link below to log in to {{ app_name }}:
+
+{{ link }}
+
+The link works once and expires in {{ ttl_minutes }} min.
+If you did not ask to log in, ignore this message.
+{% endautoescape %}

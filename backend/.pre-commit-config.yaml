@@ -1,0 +1,27 @@
+# Pre-commit hooks. Ruff zastępuje black: `ruff-format` formatuje,
+# `ruff-check` lintuje (+ autofix). Konfiguracja narzędzia (line-length 100,
+# reguły, wykluczenie migracji) żyje w `backend/pyproject.toml` — ruff odkrywa ją
+# per-plik, więc hooki działają z korzenia repo. Zakres ograniczony do backendu
+# (tam jest cały kod Pythona).
+#
+# Aktywacja (jednorazowo, w aktywnym venv z `pre-commit`):  pre-commit install
+# Mypy zostaje w bramce/CI (zbyt wolny na każdy commit).
+#
+# Ręczne uruchomienie na całym repo:  pre-commit run --all-files
+repos:
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.15.16
+    hooks:
+      - id: ruff-check
+        name: ruff (lint + autofix)
+        args: [--fix]
+        files: ^backend/.*\.py$
+      - id: ruff-format
+        name: ruff (format, zastępuje black)
+        files: ^backend/.*\.py$
+
+  # --- Sekrety ---
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.27.2
+    hooks:
+      - id: gitleaks

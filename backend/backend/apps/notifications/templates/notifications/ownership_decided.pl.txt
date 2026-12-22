@@ -1,0 +1,2 @@
+{% autoescape off %}{% if accepted %}{{ recipient_name }} przejmuje mieszkanie {{ apartment_name }}{% else %}{{ recipient_name }} odrzuca przejęcie mieszkania {{ apartment_name }}{% endif %}
+{% if accepted %}Od teraz to {{ recipient_name }} jest właścicielem. Historia rozliczeń i wpłat zostaje bez zmian.{% else %}Nadal jesteś właścicielem. Możesz zaproponować przekazanie komuś innemu.{% endif %}{% endautoescape %}

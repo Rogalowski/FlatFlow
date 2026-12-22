@@ -1,0 +1,2 @@
+{% autoescape off %}{{ owner }} offers you the apartment {{ apartment_name }}
+As its owner you will bill the utilities, invite tenants and manage the settings. Accept or decline in the app's notifications. The payment details (account, BLIK) will have to be entered again.{% endautoescape %}

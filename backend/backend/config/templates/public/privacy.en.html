@@ -1,0 +1,71 @@
+{% extends "public/base.html" %}
+{% block log_in %}Log in{% endblock %}
+{% block open_app %}Open the app{% endblock %}
+{% block privacy_label %}Privacy policy{% endblock %}
+{% block content %}
+{% comment %}
+  DRAFT to be verified by the service owner (B14 of stage 9): fill in the [brackets], check the
+  recipients and periods on the server; this text is not legal advice. The Polish version rules.
+{% endcomment %}
+<article class="mx-auto max-w-3xl px-4 py-12 sm:px-6 [&_h2]:mt-8 [&_h2]:text-xl [&_h2]:font-semibold [&_h2]:text-forest [&_li]:mt-1 [&_p]:mt-3 [&_ul]:mt-3 [&_ul]:list-disc [&_ul]:pl-5">
+  <h1 class="text-3xl font-semibold tracking-tight text-forest">{{ app_name }} privacy policy</h1>
+  <p class="text-sm text-muted">Version of 22.12.2026. In case of doubt the Polish version applies.</p>
+
+  <h2>1. Who is responsible for the data</h2>
+  <p>{{ app_name }} is run by [name], [address], contact: [e-mail address] (the operator). The
+    owner of an apartment, who invites its residents, decides about their data in that apartment
+    (stays, bills, payments); the operator processes it on the owner's behalf. The operator
+    decides about the account data (login, notification channels).</p>
+
+  <h2>2. What data we process</h2>
+  <ul>
+    <li>Account: e-mail address, first name, last name, phone number, language, colour in the app.</li>
+    <li>Apartment: rooms, stays (dates, rent), the owner's transfer details (account number, recipient, BLIK number).</li>
+    <li>Bills: meter readings, tariffs, shares of the costs, due dates and payments.</li>
+    <li>Shared shopping, the cleaning schedule and swaps, maintenance dates, the change log.</li>
+    <li>In-app notifications and the e-mails sent.</li>
+    <li>Channels you choose: the Telegram chat ID; the WhatsApp number and the CallMeBot key (encrypted).</li>
+    <li>Technical data: the IP address and a hash of the e-mail address when a link is requested (login, account deletion), when an apartment transfer is offered and when the Telegram connection is checked (abuse protection), server logs, the cookies below.</li>
+    <li>Usage statistics: which screens you open and which buttons you click (the name of the screen or button and the time, never what you type), linked to the account.</li>
+  </ul>
+
+  <h2>3. Purposes and legal bases</h2>
+  <ul>
+    <li>Running the account and the apartment's bills: performance of a contract (Art. 6(1)(b) GDPR), and for the residents' data also the owner's legitimate interest in settling the rent and utilities (Art. 6(1)(f)).</li>
+    <li>Security of the service (attempt limits, logs, backups): legitimate interest (Art. 6(1)(f)).</li>
+    <li>Usage statistics (which features are used, what to improve): the operator's legitimate interest in developing the service (Art. 6(1)(f)); only the service administrator sees them.</li>
+    <li>Notifications by Telegram and WhatsApp: your consent (Art. 6(1)(a)), withdrawn by disconnecting the channel in “My account”.</li>
+  </ul>
+
+  <h2>4. Who receives the data</h2>
+  <ul>
+    <li>mikr.us: the server and the database.</li>
+    <li>Cloudflare: passes the traffic to the service's domain (encrypted HTTPS).</li>
+    <li>The e-mail provider [name]: sends the login links and e-mail notifications.</li>
+    <li>Telegram and CallMeBot (WhatsApp): the notification texts, only when you turn the channel on.</li>
+    <li>Other members of the apartment see your first name and what the owner shares (e.g. shopping, the schedule); the last name, phone and e-mail are visible only to the owner.</li>
+  </ul>
+  <p>Cloudflare, Telegram and CallMeBot may process data outside the European Economic Area; [basis of the transfer to be filled in, e.g. an adequacy decision or standard contractual clauses].</p>
+
+  <h2>5. How long</h2>
+  <ul>
+    <li>Account data: until the account is deleted. Deleting it removes the e-mail, last name, phone, channels and your notifications; the apartment's history (bills, shopping, change log) keeps the first name alone, marked “deleted user”, because the other residents cannot be settled without it.</li>
+    <li>Link requests and the other abuse-protection records (IP, hash): up to 30 minutes; the links themselves (only a hash in the database) a day after they expired or were used.</li>
+    <li>Database backups: up to 30 days.</li>
+    <li>Usage statistics: 180 days; after the account is deleted they stay without a link to the person.</li>
+    <li>Server logs: [period to be filled in].</li>
+  </ul>
+
+  <h2>6. Your rights</h2>
+  <p>You have the right to access your data, to rectify it, to have it erased (you delete the account yourself in “My account”), to restrict processing, to data portability (e.g. the PDF report), to object and to withdraw consent. Write to [e-mail address]. You may also complain to the Polish supervisory authority, the President of the Personal Data Protection Office (uodo.gov.pl).</p>
+
+  <h2>7. Cookies</h2>
+  <p>Only necessary cookies: <code>__Host-sessionid</code> (being logged in, up to 30 days) and <code>csrftoken</code> (protection of forms). No advertising or third-party scripts; the usage statistics (section 3) set no cookies of their own (the session cookie links them to the account).</p>
+
+  <h2>8. Security</h2>
+  <p>The connection is encrypted (HTTPS), you log in with a one-time link and no password (the database keeps only a hash), WhatsApp keys are encrypted, and only an apartment's members have access to its data.</p>
+
+  <h2>9. Changes</h2>
+  <p>We will announce changes to this policy in the service; the current version is always on this page.</p>
+</article>
+{% endblock %}

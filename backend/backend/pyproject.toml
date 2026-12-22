@@ -1,0 +1,55 @@
+[tool.ruff]
+line-length = 100
+target-version = "py315"
+extend-exclude = ["*/migrations/*"]
+
+[tool.ruff.lint]
+select = ["E", "W", "F", "I", "B", "UP", "S", "DJ", "DTZ", "SIM", "RUF"]
+# Django's class attributes (Meta.ordering, REQUIRED_FIELDS) are lists by design (django-stubs)
+ignore = ["RUF012"]
+
+[tool.ruff.lint.per-file-ignores]
+"**/tests/**" = ["S101", "S105", "S106"]
+"e2e/**" = ["S101"]
+"conftest.py" = ["S101"]
+
+[tool.mypy]
+strict = true
+python_version = "3.15"
+plugins = ["mypy_django_plugin.main", "pydantic.mypy"]
+exclude = ['(^|/)\.venv/', '/migrations/']
+
+# ModelAdmin / TabularInline are generic only in the stubs: subscripting them at runtime needs
+# django-stubs-ext in production, so admin modules use them bare
+[[tool.mypy.overrides]]
+module = ["apps.*.admin"]
+disallow_any_generics = false
+
+# django-environ ships no type information
+[[tool.mypy.overrides]]
+module = ["environ"]
+ignore_missing_imports = true
+
+[tool.django-stubs]
+django_settings_module = "config.settings"
+
+[tool.pytest.ini_options]
+DJANGO_SETTINGS_MODULE = "config.settings"
+python_files = ["test_*.py"]
+# Browser tests only on request: pytest -m e2e (after pnpm build); screenshots: pytest -m screens,
+# the public page's pictures: pytest -m landing
+addopts = "--strict-markers -m 'not e2e and not screens and not landing'"
+markers = [
+    "e2e: browser test (Playwright) against the frontend build on a live server",
+    "screens: screenshots of every view for a UI review (Playwright, not a test)",
+    "landing: the dashboard pictures of the public home page from seed_demo (Playwright)",
+]
+filterwarnings = [
+    # WhiteNoise: STATIC_ROOT (backend/staticfiles) exists only after collectstatic, on the server
+    "ignore:No directory at:UserWarning",
+    # pytest-playwright 0.10 (its base_url fixture), not our code
+    "ignore:Session-scoped fixtures defined as instance methods:pytest.PytestRemovedIn10Warning",
+]
+
+[tool.bandit]
+exclude_dirs = [".venv", "tests", "e2e"]

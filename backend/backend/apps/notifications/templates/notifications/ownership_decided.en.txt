@@ -1,0 +1,2 @@
+{% autoescape off %}{% if accepted %}{{ recipient_name }} takes over the apartment {{ apartment_name }}{% else %}{{ recipient_name }} declines the apartment {{ apartment_name }}{% endif %}
+{% if accepted %}From now on {{ recipient_name }} is the owner. The history of bills and payments stays as it was.{% else %}You are still the owner. You can offer it to someone else.{% endif %}{% endautoescape %}

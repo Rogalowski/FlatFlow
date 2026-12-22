@@ -1,0 +1,72 @@
+{% extends "public/base.html" %}
+{% block log_in %}Zaloguj się{% endblock %}
+{% block open_app %}Otwórz aplikację{% endblock %}
+{% block privacy_label %}Polityka prywatności{% endblock %}
+{% block content %}
+{% comment %}
+  SZKIC do weryfikacji przez właściciela serwisu (B14 Etapu 9): uzupełnij pola w [nawiasach],
+  sprawdź odbiorców i okresy na serwerze; tekst nie jest poradą prawną.
+{% endcomment %}
+<article class="mx-auto max-w-3xl px-4 py-12 sm:px-6 [&_h2]:mt-8 [&_h2]:text-xl [&_h2]:font-semibold [&_h2]:text-forest [&_li]:mt-1 [&_p]:mt-3 [&_ul]:mt-3 [&_ul]:list-disc [&_ul]:pl-5">
+  <h1 class="text-3xl font-semibold tracking-tight text-forest">Polityka prywatności {{ app_name }}</h1>
+  <p class="text-sm text-muted">Wersja z&nbsp;22.12.2026.</p>
+
+  <h2>1. Kto odpowiada za dane</h2>
+  <p>Serwis {{ app_name }} prowadzi [imię i&nbsp;nazwisko albo nazwa], [adres], kontakt: [adres e-mail]
+    (dalej: operator). O&nbsp;danych mieszkańców w&nbsp;danym mieszkaniu (pobyty, rozliczenia,
+    wpłaty) decyduje właściciel tego mieszkania, który zaprasza ich do serwisu; operator
+    przetwarza je w&nbsp;jego imieniu. O&nbsp;danych konta (logowanie, kanały powiadomień) decyduje
+    operator.</p>
+
+  <h2>2. Jakie dane przetwarzamy</h2>
+  <ul>
+    <li>Konto: adres e-mail, imię, nazwisko, numer telefonu, język, kolor w&nbsp;aplikacji.</li>
+    <li>Mieszkanie: pokoje, pobyty (daty, czynsz), dane do przelewu właściciela (numer konta, odbiorca, numer BLIK).</li>
+    <li>Rozliczenia: odczyty liczników, taryfy, udziały w&nbsp;kosztach, terminy i&nbsp;wpłaty.</li>
+    <li>Wspólne zakupy, grafik sprzątania i&nbsp;zamiany, terminy serwisowe, dziennik zmian.</li>
+    <li>Powiadomienia w&nbsp;aplikacji i&nbsp;wysłane e-maile.</li>
+    <li>Kanały wybrane przez Ciebie: identyfikator czatu Telegram; numer WhatsApp i&nbsp;klucz CallMeBot (zaszyfrowane).</li>
+    <li>Dane techniczne: adres IP i&nbsp;skrót adresu e-mail przy prośbie o&nbsp;link (logowanie, usunięcie konta), przy propozycji przekazania mieszkania i&nbsp;przy sprawdzaniu połączenia z&nbsp;Telegramem (ochrona przed nadużyciami), dzienniki serwera, ciasteczka opisane niżej.</li>
+    <li>Statystyki użytkowania: które ekrany otwierasz i&nbsp;które przyciski klikasz (nazwa ekranu albo przycisku i&nbsp;czas, bez treści, które wpisujesz), powiązane z&nbsp;kontem.</li>
+  </ul>
+
+  <h2>3. Cele i&nbsp;podstawy prawne</h2>
+  <ul>
+    <li>Prowadzenie konta i&nbsp;rozliczeń mieszkania: wykonanie umowy (art.&nbsp;6 ust.&nbsp;1 lit.&nbsp;b RODO), a&nbsp;wobec danych mieszkańców także prawnie uzasadniony interes właściciela w&nbsp;rozliczeniu najmu i&nbsp;mediów (lit.&nbsp;f).</li>
+    <li>Bezpieczeństwo serwisu (limity prób, dzienniki, kopie zapasowe): prawnie uzasadniony interes (lit.&nbsp;f).</li>
+    <li>Statystyki użytkowania (które funkcje są używane, co poprawić): prawnie uzasadniony interes operatora w&nbsp;rozwoju serwisu (lit.&nbsp;f); widzi je tylko administrator serwisu.</li>
+    <li>Powiadomienia przez Telegram i&nbsp;WhatsApp: Twoja zgoda (lit.&nbsp;a), którą cofasz, odłączając kanał w&nbsp;„Moje konto”.</li>
+  </ul>
+
+  <h2>4. Komu przekazujemy dane</h2>
+  <ul>
+    <li>mikr.us: serwer i&nbsp;baza danych serwisu.</li>
+    <li>Cloudflare: pośredniczy w&nbsp;ruchu do domeny serwisu (szyfrowane połączenie HTTPS).</li>
+    <li>Dostawca poczty [nazwa]: wysyłka linków logowania i&nbsp;powiadomień e-mail.</li>
+    <li>Telegram i&nbsp;CallMeBot (WhatsApp): treść powiadomień, tylko gdy włączysz ten kanał.</li>
+    <li>Inni członkowie mieszkania widzą Twoje imię i&nbsp;to, co właściciel udostępnił (np. zakupy, grafik); nazwisko, telefon i&nbsp;e-mail widzi tylko właściciel.</li>
+  </ul>
+  <p>Cloudflare, Telegram i&nbsp;CallMeBot mogą przetwarzać dane poza Europejskim Obszarem Gospodarczym; [podstawa przekazania do uzupełnienia, np. decyzja Komisji Europejskiej albo standardowe klauzule umowne].</p>
+
+  <h2>5. Jak długo</h2>
+  <ul>
+    <li>Dane konta: do usunięcia konta. Po usunięciu znikają e-mail, nazwisko, telefon, kanały i&nbsp;Twoje powiadomienia; w&nbsp;historii mieszkania (rozliczenia, zakupy, dziennik) zostaje samo imię z&nbsp;dopiskiem „usunięty użytkownik”, bo bez niej nie da się rozliczyć pozostałych osób.</li>
+    <li>Prośby o&nbsp;link i&nbsp;inne zapisy ochrony przed nadużyciami (IP, skrót): do 30 minut; same linki (w&nbsp;bazie tylko skrót) dobę po wygaśnięciu albo użyciu.</li>
+    <li>Kopie zapasowe bazy: do 30 dni.</li>
+    <li>Statystyki użytkowania: 180 dni; po usunięciu konta zostają bez powiązania z&nbsp;osobą.</li>
+    <li>Dzienniki serwera: [okres do uzupełnienia].</li>
+  </ul>
+
+  <h2>6. Twoje prawa</h2>
+  <p>Masz prawo do dostępu do danych, ich sprostowania, usunięcia (sam usuwasz konto w&nbsp;„Moje konto”), ograniczenia przetwarzania, przeniesienia (np. raport PDF), sprzeciwu i&nbsp;cofnięcia zgody. Napisz na [adres e-mail]. Możesz też złożyć skargę do Prezesa Urzędu Ochrony Danych Osobowych (uodo.gov.pl).</p>
+
+  <h2>7. Ciasteczka</h2>
+  <p>Używamy tylko niezbędnych ciasteczek: <code>__Host-sessionid</code> (zalogowanie, do 30 dni) i&nbsp;<code>csrftoken</code> (ochrona formularzy). Nie ma reklam ani skryptów zewnętrznych; statystyki użytkowania (punkt 3) nie zapisują własnych ciasteczek (przypisuje je do konta ciasteczko sesji).</p>
+
+  <h2>8. Bezpieczeństwo</h2>
+  <p>Połączenie jest szyfrowane (HTTPS), logowanie odbywa się jednorazowym linkiem bez hasła (w&nbsp;bazie tylko skrót), klucze WhatsApp są zaszyfrowane, a&nbsp;dostęp do danych mieszkania mają tylko jego członkowie.</p>
+
+  <h2>9. Zmiany</h2>
+  <p>O&nbsp;zmianie tej polityki poinformujemy w&nbsp;serwisie; aktualna wersja jest zawsze na tej stronie.</p>
+</article>
+{% endblock %}

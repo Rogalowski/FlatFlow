@@ -1,0 +1,4 @@
+{% autoescape off %}{% if by_owner %}{{ requester }} asks you to take over a duty: {{ duty }}{% else %}{{ requester }} hands a cleaning duty to you: {{ duty }}{% endif %}
+{{ duty }} ({{ when }}) is already yours in the schedule{% if by_owner %} instead of {{ giver }}{% endif %}.{% if offer %} In exchange {{ requester }} takes: {{ offer }}.{% endif %}{% if message %}
+{% if by_owner %}Note{% else %}Message{% endif %}: {{ message }}{% endif %}
+Accept or reject it in the app: rejecting brings the previous schedule back.{% endautoescape %}

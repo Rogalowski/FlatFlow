@@ -1,0 +1,101 @@
+"""The public pages (B1, B6-B8 of stage 9): home and privacy policy in both languages, rendered
+without the app; robots.txt, sitemap.xml and the favicon in the root."""
+
+from collections.abc import Callable
+from pathlib import Path
+
+from django.test import Client
+from pytest_django import Settings
+
+from apps.accounts.models import User
+
+SITE = "http://testserver"
+
+
+def test_a_guest_gets_the_polish_home_page_with_its_seo_tags(
+    db: None, client: Client, vite_build: Path
+) -> None:
+    response = client.get("/")
+    assert response.status_code == 200
+    page = response.content.decode()
+    assert '<html lang="pl">' in page
+    assert "<title>Rachunki, zakupy i sprzątanie we wspólnym mieszkaniu · FlatFlow</title>" in page
+    assert f'<link rel="canonical" href="{SITE}/">' in page
+    assert f'<link rel="alternate" hreflang="en" href="{SITE}/en/">' in page
+    assert f'<link rel="alternate" hreflang="x-default" href="{SITE}/">' in page
+    assert f'<meta property="og:image" content="{SITE}/static/og-image.png">' in page
+    assert '<meta property="og:locale" content="pl_PL">' in page
+    assert 'href="/static/assets/public-def456.css"' in page  # its stylesheet, not the app
+    assert "main-abc123.js" not in page
+    assert '<div id="app">' not in page
+    assert 'href="/login"' in page
+    assert "Do FlatFlow dołącza się z&nbsp;zaproszenia" in page
+    assert 'href="/signup"' not in page  # private mode
+    assert 'href="/prywatnosc"' in page
+    assert "noindex" not in page
+    # The closing landscape meets the footer itself: no band of firs over it (footer_art)
+    assert "illustrations/dawn.svg" in page
+    assert "illustrations/forest.svg" not in page
+
+
+def test_signup_and_the_english_pages(
+    db: None,
+    client: Client,
+    vite_build: Path,
+    settings: Settings,
+    make_user: Callable[..., User],
+) -> None:
+    settings.ALLOW_PUBLIC_SIGNUP = True
+    home = client.get("/").content.decode()
+    assert 'href="/signup"' in home
+    assert "zaproszenia" not in home
+    english = client.get("/en/").content.decode()
+    assert '<html lang="en">' in english
+    assert "Flat-sharing without the arguments over bills, shopping and cleaning" in english
+    assert "Create an account" in english
+    assert 'href="#faq"' in english  # the sections of the page
+    # A logged-in user: the app at "/", the button "Open the app" on the English page
+    client.force_login(make_user("ola@example.com", "Ola"))
+    english = client.get("/en/").content.decode()
+    assert "Open the app" in english
+    assert ">Log in</a>" not in english
+
+
+def test_the_privacy_policy_in_both_languages(db: None, client: Client, vite_build: Path) -> None:
+    polish = client.get("/prywatnosc")
+    assert polish.status_code == 200
+    text = polish.content.decode()
+    assert "Polityka prywatności FlatFlow" in text
+    assert "Prezesa Urzędu Ochrony Danych Osobowych" in text
+    assert "illustrations/forest.svg" in text  # the band of firs over the footer
+    assert f'<link rel="alternate" hreflang="en" href="{SITE}/en/privacy">' in text
+    english = client.get("/en/privacy").content.decode()
+    assert "FlatFlow privacy policy" in english
+    assert f'<link rel="canonical" href="{SITE}/en/privacy">' in english
+    assert 'href="/prywatnosc" lang="pl"' in english  # the footer: the same page in Polish
+    assert client.post("/prywatnosc").status_code == 405
+    # /en/ is not the app's: /en gets its slash, an unknown English page is a 404
+    assert client.get("/en")["Location"] == "/en/"
+    assert client.get("/en/nothing").status_code == 404
+
+
+def test_robots_sitemap_and_favicon(db: None, client: Client) -> None:
+    robots = client.get("/robots.txt")
+    assert robots["Content-Type"] == "text/plain; charset=utf-8"
+    lines = robots.content.decode().splitlines()
+    for path in ("/apartments", "/api/", "/admin/", "/auth/", "/notifications"):
+        assert f"Disallow: {path}" in lines
+    # Linked from the home page: open, so a crawler reads their noindex
+    assert "Disallow: /login" not in lines
+    assert "Disallow: /signup" not in lines
+    assert f"Sitemap: {SITE}/sitemap.xml" in lines
+
+    sitemap = client.get("/sitemap.xml")
+    assert sitemap["Content-Type"] == "application/xml; charset=utf-8"
+    body = sitemap.content.decode()
+    for path in ("/", "/en/", "/prywatnosc", "/en/privacy"):
+        assert f"<loc>{SITE}{path}</loc>" in body
+    assert f'hreflang="en" href="{SITE}/en/privacy"' in body
+
+    favicon = client.get("/favicon.ico")
+    assert (favicon.status_code, favicon["Location"]) == (301, "/static/favicon.ico")

@@ -1,0 +1,71 @@
+import { describe, expect, it } from 'vitest'
+
+import type { Schemas } from '@/api/client'
+import { signIn } from '@/test/fixtures'
+import { freshPinia, mountApp, settle } from '@/test/mount'
+import { answers, requests } from '@/test/setup'
+
+const stay = (id: number, name: string, fields: Partial<Schemas['TenancyOut']> = {}): Schemas['TenancyOut'] => ({
+  id,
+  room_id: 2,
+  room_name: 'Pokój 2',
+  user_id: 10 + id,
+  display_name: name,
+  color_hex: '#2D6A4F',
+  email: `${name.toLowerCase()}@example.com`,
+  last_name: 'Lis',
+  phone: '+48600100200',
+  role: 'TENANT',
+  start_date: '2026-01-01',
+  end_date: null,
+  monthly_rent: null,
+  status: 'ACTIVE',
+  access_revoked: false,
+  access_revoked_at: null,
+  account_removed: false,
+  ...fields,
+})
+
+describe('the residents panel (H7 of stage 10)', () => {
+  it('shows the current people and the history, newest end first, with the contact data', async () => {
+    const pinia = freshPinia()
+    signIn(pinia, true)
+    answers.set('GET /api/apartments/1/tenancies/', [
+      stay(1, 'Ola'),
+      stay(2, 'Kamil', { status: 'ARCHIVED', start_date: '2026-01-01', end_date: '2026-03-31', access_revoked: true }),
+      stay(3, 'Mikołaj', { status: 'ARCHIVED', end_date: '2026-10-31', account_removed: true, email: null, last_name: null, phone: null, display_name: 'Mikołaj (usunięty użytkownik)' }),
+    ])
+    answers.set('GET /api/apartments/1/rooms/', [])
+    const { default: TenanciesPanel } = await import('@/views/settings/TenanciesPanel.vue')
+    const wrapper = await mountApp(TenanciesPanel, {}, pinia)
+    await settle()
+    const groups = wrapper.findAll('h3').map((h) => h.text())
+    expect(groups).toEqual(['Obecni', 'Historia: zakończone pobyty'])
+    const rows = wrapper.findAll('li').map((li) => li.text())
+    expect(rows[0]).toContain('Ola Lis')
+    expect(rows[1]).toContain('Mikołaj (usunięty użytkownik)')
+    expect(rows[1]).toContain('konto usunięte')
+    expect(rows[1]).not.toContain('@')
+    expect(rows[2]).toContain('Kamil Lis')
+    expect(rows[2]).toContain('3 mies.')
+    expect(rows[2]).toContain('dostęp odcięty')
+    expect(wrapper.find('a[href="tel:+48600100200"]').exists()).toBe(true)
+    expect(wrapper.find('a[href="mailto:kamil@example.com"]').exists()).toBe(true)
+  })
+
+  it('removes a person in one step: the end of the stay and the cut-off', async () => {
+    const pinia = freshPinia()
+    signIn(pinia, true)
+    answers.set('POST /api/apartments/1/tenancies/1/remove/', stay(1, 'Ola', { status: 'ARCHIVED' }))
+    const { default: TenancyDialog } = await import('@/views/settings/TenancyDialog.vue')
+    const wrapper = await mountApp(TenancyDialog, { props: { mode: 'remove', tenancy: stay(1, 'Ola'), rooms: [], visible: false } }, pinia)
+    await wrapper.setProps({ visible: true })
+    await settle()
+    expect(wrapper.text()).toContain('z późniejszych dyżurów sprzątania osoba wypada')
+    await wrapper.find('input[type="date"]').setValue('2026-12-20')
+    await wrapper.find('form').trigger('submit')
+    await settle()
+    const sent = requests.find((r) => r.path === '/api/apartments/1/tenancies/1/remove/')
+    expect(sent?.body).toEqual({ end_date: '2026-12-20', revoke_access: true })
+  })
+})

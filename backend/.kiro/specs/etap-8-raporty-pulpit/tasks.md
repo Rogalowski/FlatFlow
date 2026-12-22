@@ -1,0 +1,10 @@
+# Etap 8 — zadania
+
+- [x] 22. Spec etapu (`requirements.md`, `design.md` R1–R13 z makietą pulpitu, `tasks.md`); makieta oceniona przez sub-agenta (7/10, 21 uwag przyjętych)
+- [x] 23. Widoczność (R1–R3): migracja `residents_see`, `ApartmentIn` / `Patch` / `Out`, wybór w `ApartmentForm`, `OtherShareOut` i `PeriodOut.other_shares`, `TenancyOut.monthly_rent`, „Pozostali mieszkańcy” w `PeriodView` + testy (macierz: właściciel, mieszkaniec przy każdej opcji, były mieszkaniec; dokładne klucze `OtherShareOut`) (migracja `apartments` 0003, `test_visibility.py`; pytest 233, vitest 52)
+- [x] 24. Raport PDF — backend (R4–R8): `apps/core/pdf.py`, `apps/reports` (`services.py`, `report_pdf.py`, `api.py`) + testy (sumy co do grosza, tylko opublikowane, widoczność, PL/EN, znaki specjalne, obcy 404, 422) (czcionki w `apps/core/fonts/`, router `reports` przed `apartments`)
+- [x] 25. Raporty — frontend (R9, R13): trasa `/apartments/:id/reports`, nawigacja, formularz, link do PDF; link do raportu w `bill_published` / `bill_corrected` + vitest (`ReportsView`, link „Raport miesiąca” w `PeriodView`; pytest 238, vitest 54)
+- [x] 26. Pulpit — backend (R10): `GET /api/apartments/{id}/dashboard/` + testy (właściciel vs mieszkaniec, brak cudzych kwot, liczba zapytań, obcy 404) (`apps/reports/dashboard.py`, `schemas.py`; razem z `GET /api/apartments/overview/` z zadania 28; testy: właściciel-mieszkaniec, były mieszkaniec, styczeń, stała liczba zapytań)
+- [x] 27. Pulpit — frontend według makiety: jedno zapytanie, Chart.js, kafle, stany + vitest, zrzuty `pytest -m screens e2e` (`DashboardView.spec.ts`, `ago()` w `lib/format.ts`; zrzuty desktop / telefon, właściciel i lokator obejrzane; vitest 57, E2E 1)
+- [x] 28. Lista mieszkań (R11, R12): `GET /api/apartments/overview/`, `ApartmentSwitcher` w `AppShell` + testy (tylko moje mieszkania, liczba zapytań) i vitest (przełączanie, klawiatura) (zrzut `02-switcher` w `test_screens.py`; vitest 60)
+- [x] 29. Koniec etapu: pełna bramka, review, podsumowanie (review 8/10 bez blokerów, R14–R15; pełna bramka: pytest 245, vitest 61, E2E 1)

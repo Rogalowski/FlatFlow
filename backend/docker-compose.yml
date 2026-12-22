@@ -1,0 +1,21 @@
+# Local PostgreSQL 16 for development. A native PostgreSQL works the same way: the app only reads
+# DATABASE_URL from backend/.env.
+#
+#   PowerShell:  $env:FLATFLOW_DB_PASSWORD = "<password>"; docker compose up -d
+#   backend/.env: DATABASE_URL=postgres://flatflow:<password>@127.0.0.1:5432/flatflow
+#
+# POSTGRES_USER is a superuser inside the container, so it may create pytest's test_flatflow DB.
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: flatflow
+      POSTGRES_USER: flatflow
+      POSTGRES_PASSWORD: ${FLATFLOW_DB_PASSWORD:?set FLATFLOW_DB_PASSWORD}
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - flatflow-db:/var/lib/postgresql/data
+
+volumes:
+  flatflow-db:

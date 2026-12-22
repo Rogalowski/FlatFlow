@@ -1,0 +1,28 @@
+{
+  "name": "flatflow-review",
+  "description": "FlatFlow Code Review agent - read-only review of changes for correctness, security (tenant isolation, auth), money precision and simplicity",
+  "prompt": "file://../prompts/flatflow-review.md",
+  "tools": [
+    "code",
+    "glob",
+    "grep",
+    "read",
+    "shell"
+  ],
+  "welcomeMessage": "Code Review FlatFlow - napisz 'review', aby sprawdzić zmiany",
+  "permissions": {
+    "rules": [
+      {
+        "capability": "fs_read",
+        "effect": "allow"
+      },
+      {
+        "capability": "skill",
+        "effect": "allow"
+      }
+    ],
+    "policies": [
+      "read-only-shell"
+    ]
+  }
+}

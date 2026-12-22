@@ -1,0 +1,10 @@
+{% autoescape off %}{{ app_name }}: confirm deleting your account
+Hi {{ user.display_name }},
+
+someone (most likely you) asked to delete your {{ app_name }} account. To delete it, open the link in the browser where you are logged in and confirm:
+
+{{ link }}
+
+The link works once, for {{ ttl_minutes }} minutes. After the deletion you can no longer log in to this account; the history of bills, shopping and cleaning stays with your co-tenants under your first name marked "deleted user". Your last name, phone and e-mail address are removed.
+
+If it was not you, ignore this message: the account stays as it is.{% endautoescape %}

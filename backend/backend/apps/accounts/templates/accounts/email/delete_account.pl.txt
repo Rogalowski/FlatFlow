@@ -1,0 +1,10 @@
+{% autoescape off %}{{ app_name }}: potwierdź usunięcie konta
+Cześć {{ user.display_name }},
+
+ktoś (zapewne Ty) poprosił o usunięcie Twojego konta w {{ app_name }}. Aby je usunąć, otwórz link w przeglądarce, w której jesteś zalogowany(-a), i potwierdź:
+
+{{ link }}
+
+Link jest jednorazowy i ważny {{ ttl_minutes }} minut. Po usunięciu nie zalogujesz się już na to konto; historia rozliczeń, zakupów i sprzątania zostaje u współlokatorów pod Twoim imieniem z dopiskiem „usunięty użytkownik”. Nazwisko, telefon i adres e-mail zostaną usunięte.
+
+Jeśli to nie Ty, zignoruj tę wiadomość: konto zostaje bez zmian.{% endautoescape %}

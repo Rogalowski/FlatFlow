@@ -1,0 +1,4 @@
+{% autoescape off %}Korekta rozliczenia {{ label }}: {{ amount|floatformat:2 }} zł
+Mieszkanie {{ apartment_name }}: rozliczenie zostało poprawione. Do zapłaty {{ amount|floatformat:2 }} zł (pozostało {{ remaining|floatformat:2 }} zł), termin {{ due_date|date:"d.m.Y" }}.
+Tytuł przelewu: {{ transfer_title }}{% if report_url %}
+Raport miesiąca (PDF): {{ report_url }}{% endif %}{% endautoescape %}

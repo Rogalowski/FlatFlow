@@ -1,0 +1,4 @@
+/* The public pages: the app's tokens and components (main.css) plus the classes of the Django
+   templates, which Tailwind does not find on its own (they live outside frontend/) */
+@import './main.css';
+@source '../../../backend/config/templates/public';
