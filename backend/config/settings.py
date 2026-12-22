@@ -141,6 +141,8 @@ SECURE_CSP = {
 # (with gzip copies), indexed when gunicorn starts. Builds of earlier deploys stay, so a tab still
 # showing an older page keeps loading its scripts
 STATICFILES_DIRS = [FRONTEND_DIR / "dist"]
+if DEBUG:  # icons and illustrations without a build, or while `pnpm build` replaces dist
+    STATICFILES_DIRS.append(FRONTEND_DIR / "public")
 STORAGES = {
     "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
     "staticfiles": {"BACKEND": "whitenoise.storage.CompressedStaticFilesStorage"},

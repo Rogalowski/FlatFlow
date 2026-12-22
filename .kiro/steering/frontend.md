@@ -11,7 +11,7 @@ description: "FlatFlow Vue 3 frontend (frontend/src) - layout, API client and ty
 | Ścieżka | Zawartość |
 |---|---|
 | `main.ts`, `App.vue`, `session-end.ts` | pluginy (Pinia, i18n, router), `OverlayHost` (komunikaty, pytanie „na pewno?”), reakcja na utratę sesji; koniec sesji = przeładowanie strony logowania z powodem |
-| `public.ts` | drugie wejście Vite: tylko CSS stron publicznych (`styles/public.css`: tokeny + `@source` szablonów `backend/config/templates/public/`); strony renderuje Django, bez JS aplikacji |
+| `styles/public.css` | drugie wejście Vite: CSS stron publicznych, zwykły `<link>` także w dev (bez mrugnięcia bez stylów) (tokeny + `@source` szablonów `backend/config/templates/public/`); strony renderuje Django, bez JS aplikacji |
 | `api/client.ts` | `api` (openapi-fetch), `call()` → dane albo `ApiFailure {status, code}`; CSRF z ciasteczka `csrftoken`; 401 / 403 `access_revoked` → `handleSignedOut`; `nextCursor(next)` (parametr `cursor` stron kursorowych) |
 | `api/openapi.json`, `api/schema.d.ts` | schemat z `manage.py export_openapi` i typy z `pnpm api:types` — **nie edytuj ręcznie** |
 | `router.ts`, `navigation.ts` | trasy (zgodne z `action_url` powiadomień; `meta.title` = klucz i18n tytułu karty, `setTitle` po każdej nawigacji i zmianie języka), sekcje paska bocznego / dolnego |

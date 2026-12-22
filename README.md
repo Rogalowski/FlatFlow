@@ -8,6 +8,17 @@ Stan: backend (API + panel admina), frontend Vue 3 i publiczna strona główna (
 działa pod https://flatflow.mikrus.dev (sekcja „Serwer (mikr.us)”); na serwerze jest wersja sprzed
 Etapów 6–11, do wdrożenia razem z nowymi kluczami `backend/.env` (sekcja „Serwer”, krok 3).
 
+## Wymagane wersje
+
+| Narzędzie | Używamy (22.12.2026) | Gdzie jest zapisana |
+|---|---|---|
+| Python | 3.15.3 | linia 3.15: `backend/pyproject.toml`; `backend/.venv` |
+| Node | 26.15.1 | minimum 26: `frontend/package.json` → `engines` |
+| pnpm | 12.30.1 | dokładnie ta wersja: `frontend/package.json` → `packageManager` |
+
+Sprawdzenie: `python --version`, `node -v`, `pnpm -v`. Nowsze poprawki zgłasza
+`bash scripts/setup_dev.sh`. Frontend obsługuje wyłącznie pnpm (nie npm ani yarn).
+
 ## Backend — pierwsze uruchomienie (PowerShell, katalog `backend`)
 
 1. Konfiguracja: `.venv\Scripts\python.exe scripts\init_dev_env.py` tworzy `backend/.env`
@@ -37,7 +48,7 @@ Etapów 6–11, do wdrożenia razem z nowymi kluczami `backend/.env` (sekcja „
 
 ## Frontend — pierwsze uruchomienie (katalog `frontend`)
 
-Node 26 i pnpm 12 (wersja w `package.json` → `packageManager`):
+Node i pnpm w wersjach z tabeli „Wymagane wersje”:
 
 ```powershell
 pnpm install

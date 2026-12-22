@@ -76,7 +76,8 @@ z testem. Akceptowane z powodem: S5, S8, S9, S12, S14, S16, S18, S19; do decyzji
   przed wywołaniem Bot API, a sprawdzenie bez kodu się nie liczy.
 
 Odrzucone: pusty moduł JS wejścia `src/public.ts` (0 B, cache na stałe; wejście jako sam plik CSS
-wymagałoby sprawdzenia trybu dev z HMR), link „O FlatFlow” w `PublicCard` prowadzi zalogowanego do
+wymagałoby sprawdzenia trybu dev z HMR; sprawdzone i zmienione 2026-12-22: `src/styles/public.css` jest
+wejściem, bo w dev strona mrugała bez stylów), link „O FlatFlow” w `PublicCard` prowadzi zalogowanego do
 aplikacji (to dla niego właściwe miejsce), wspólny licznik IP dla „Sprawdź” Telegrama i linków
 logowania (recenzent: akceptowalne; jeden użytkownik zajmuje najwyżej 3 z 10 miejsc).
 

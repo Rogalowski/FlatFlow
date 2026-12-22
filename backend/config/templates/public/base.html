@@ -20,19 +20,18 @@
     <meta property="og:image:width" content="1200">
     <meta property="og:image:height" content="630">
     <meta name="twitter:card" content="summary_large_image">
-    <link rel="icon" href="{% static 'favicon.svg' %}" type="image/svg+xml">
-    <link rel="icon" href="{% static 'favicon.ico' %}" sizes="32x32">
-    <link rel="apple-touch-icon" href="{% static 'apple-touch-icon.png' %}">
-    <link rel="manifest" href="{% static 'site.webmanifest' %}">
+    {% include "icons.html" %}
+    {% comment %}A plain stylesheet, also from the Vite dev server: the browser draws nothing before it
+    (loaded by a script, the page showed for a moment without styles, the logo as wide as the window).{% endcomment %}
+    <link rel="stylesheet" href="{% vite_asset_url 'src/styles/public.css' %}" nonce="{{ csp_nonce }}">
     <meta property="csp-nonce" nonce="{{ csp_nonce }}">
     {% vite_hmr_client nonce=csp_nonce %}
-    {% vite_asset 'src/public.ts' nonce=csp_nonce %}
   </head>
   <body class="min-h-dvh bg-canvas text-ink">
     <header class="sticky top-0 z-20 border-b border-line bg-surface/90 backdrop-blur">
       <div class="mx-auto flex max-w-6xl items-center gap-3 px-4 py-3 sm:px-6">
         <a href="{{ home_url }}" class="inline-flex items-center gap-2 text-lg font-semibold tracking-tight text-forest">
-          <svg viewBox="0 0 32 32" class="size-7" aria-hidden="true">
+          <svg width="28" height="28" viewBox="0 0 32 32" class="size-7" aria-hidden="true">
             <rect width="32" height="32" rx="8" fill="#1B4332" />
             <path d="M8 23V14l8-6 8 6v9h-5v-6h-6v6z" fill="#E8F3EE" />
             <path d="M16 8c3 3 3 7 0 10-3-3-3-7 0-10z" fill="#2D6A4F" />

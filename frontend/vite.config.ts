@@ -28,7 +28,7 @@ export default defineConfig({
     // has a non-ASCII character (the em dash), so `pnpm build` removes dist first (fs.promises.rm)
     emptyOutDir: true,
     // The app, and the stylesheet of the public pages rendered by Django (stage 9)
-    rolldownOptions: { input: ['src/main.ts', 'src/public.ts'] },
+    rolldownOptions: { input: ['src/main.ts', 'src/styles/public.css'] },
   },
   test: {
     environment: 'jsdom',

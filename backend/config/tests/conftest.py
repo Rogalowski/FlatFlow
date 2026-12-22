@@ -12,11 +12,10 @@ def vite_build(settings: Settings, tmp_path: Path, monkeypatch: pytest.MonkeyPat
     manifest = tmp_path / "manifest.json"
     entries = {
         "src/main.ts": {"file": "assets/main-abc123.js", "src": "src/main.ts", "isEntry": True},
-        "src/public.ts": {
-            "file": "assets/public-def456.js",
-            "src": "src/public.ts",
+        "src/styles/public.css": {
+            "file": "assets/public-def456.css",
+            "src": "src/styles/public.css",
             "isEntry": True,
-            "css": ["assets/public-def456.css"],
         },
     }
     manifest.write_text(json.dumps(entries), encoding="utf-8")

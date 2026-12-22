@@ -14,8 +14,8 @@
 
 ## 2. Stack technologiczny i struktura monorepo
 
-* **Backend (`/backend`):** Python 3.15, Django 6.1 (decyzja z 19.12.2026; specyfikacja: 5.x), **Django Ninja** (Pydantic v2, natywne OpenAPI 3), PostgreSQL 16, WeasyPrint (PDF), `segno` / `qrcode` (QR ZBP), `openpyxl` (seed 2026), `pytest` + `pytest-django`, `ruff`, `mypy`.
-* **Frontend (`/frontend`):** Vue 3 (`<script setup lang="ts">`), TypeScript, Vite, Pinia, Vue Router, `vue-i18n` (PL/EN), Tailwind CSS + PrimeVue (lub shadcn-vue), Lucide Icons, Chart.js (`vue-chartjs`), `openapi-typescript`, `vitest`.
+* **Backend (`/backend`):** Python 3.15 (lokalnie 3.15.3), Django 6.1 (decyzja z 19.12.2026; specyfikacja: 5.x), **Django Ninja** (Pydantic v2, natywne OpenAPI 3), PostgreSQL 16, WeasyPrint (PDF), `segno` / `qrcode` (QR ZBP), `openpyxl` (seed 2026), `pytest` + `pytest-django`, `ruff`, `mypy`.
+* **Frontend (`/frontend`):** Node 26 (lokalnie 26.15.1), pnpm 12.30.1 (`packageManager`; nie npm ani yarn), Vue 3 (`<script setup lang="ts">`), TypeScript, Vite, Pinia, Vue Router, `vue-i18n` (PL/EN), Tailwind CSS + PrimeVue (lub shadcn-vue), Lucide Icons, Chart.js (`vue-chartjs`), `openapi-typescript`, `vitest`.
 * **Infra (dev):** `docker-compose.yml` (PostgreSQL 16).
 
 ---
@@ -62,9 +62,8 @@ python manage.py seed_2026 --owner-email ty@example.com
 
 # Frontend
 cd frontend
-npm run type-check   # vue-tsc --noEmit
-npm run test         # vitest
-npm run build
+pnpm check   # vue-tsc, eslint, vitest, zgodność typów API
+pnpm build
 ```
 
 ---

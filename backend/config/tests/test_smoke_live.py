@@ -46,12 +46,11 @@ def build(settings: Settings, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -
     (dist / ".vite").mkdir()
     entry = {"file": "assets/main-abc123.js", "src": "src/main.ts", "isEntry": True}
     public = {
-        "file": "assets/public-def456.js",
-        "src": "src/public.ts",
+        "file": "assets/public-def456.css",
+        "src": "src/styles/public.css",
         "isEntry": True,
-        "css": ["assets/public-def456.css"],
     }
-    manifest = {"src/main.ts": entry, "src/public.ts": public}
+    manifest = {"src/main.ts": entry, "src/styles/public.css": public}
     (dist / ".vite" / "manifest.json").write_text(json.dumps(manifest))
     settings.STATICFILES_DIRS = [dist]
     settings.WHITENOISE_USE_FINDERS = True

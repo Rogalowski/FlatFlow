@@ -1,6 +1,7 @@
 """The public pages (B1, B6-B8 of stage 9): home and privacy policy in both languages, rendered
 without the app; robots.txt, sitemap.xml and the favicon in the root."""
 
+import re
 from collections.abc import Callable
 from pathlib import Path
 
@@ -77,6 +78,21 @@ def test_the_privacy_policy_in_both_languages(db: None, client: Client, vite_bui
     # /en/ is not the app's: /en gets its slash, an unknown English page is a 404
     assert client.get("/en")["Location"] == "/en/"
     assert client.get("/en/nothing").status_code == 404
+
+
+def test_no_page_shows_oversized_icons_before_its_stylesheet(
+    db: None, client: Client, vite_build: Path
+) -> None:
+    """An inline svg without its own size fills the window until the stylesheet is there."""
+    for path in ("/", "/en/", "/prywatnosc", "/en/privacy"):
+        page = client.get(path).content.decode()
+        assert '<link rel="stylesheet" href="/static/assets/public-def456.css"' in page, path
+        assert "<script" not in page, path  # the styles do not wait for a script
+        assert 'rel="icon" href="/static/favicon.svg?v=2"' in page, path
+        icons = re.findall(r"<svg\b[^>]*>", page)
+        assert icons, path
+        for icon in icons:
+            assert re.search(r'\bwidth="\d+" height="\d+"', icon), (path, icon)
 
 
 def test_robots_sitemap_and_favicon(db: None, client: Client) -> None:
