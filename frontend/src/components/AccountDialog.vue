@@ -36,7 +36,7 @@ const form = reactive({
   last_name: '',
   phone: '',
   preferred_language: 'pl' as Locale,
-  color_hex: '#1B4332',
+  color_hex: '#29754C',
   theme_from_color: false,
 })
 
@@ -89,7 +89,8 @@ async function save() {
       ...(form.last_name.trim() ? { last_name: form.last_name.trim() } : {}),
       ...(form.phone.trim() ? { phone: form.phone.trim() } : {}),
       preferred_language: form.preferred_language,
-      color_hex: form.color_hex,
+      // only a new one: a colour outside the palette must not block saving the rest
+      ...(form.color_hex !== session.me?.color_hex ? { color_hex: form.color_hex } : {}),
       theme_from_color: form.theme_from_color,
     })
     visible.value = false

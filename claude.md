@@ -29,7 +29,7 @@ Biblioteki i wersje: `backend/requirements*.txt`, `frontend/package.json`.
 4. **Bezpieczeństwo i sekrety:** Nigdy nie commituj `.env`, kluczy ani haseł. Tokeny Magic Link zapisuj w bazie wyłącznie jako hash SHA-256 (jednorazowe, TTL 15 min login / 24h invite) z rate-limitingiem na `/api/auth/request-link/`.
 5. **Kontrakt API:** Backend używa wyłącznie **Django Ninja** (nie DRF). Po każdej zmianie schematów API regeneruj typy TypeScript po stronie frontendu (`openapi-typescript`).
 6. **Dwujęzyczność (PL/EN):** Żadnych zahardkodowanych polskich stringów w komponentach Vue — wszystko przez `vue-i18n`. Powiadomienia, maile i PDF renderuj w `User.preferred_language`.
-7. **UI — tylko tokeny, jasny i ciemny motyw** (decyzje usera, Etap 13 D13–D14, zamiast zielonej palety i Light Mode ze specyfikacji): kolory wyłącznie z `frontend/src/styles/main.css` (Canvas `#FBF4F3`, Brand `#3B0F1C`, Accent `#93304F`, OK `#1C7047`, Warn `#A04A00`, Alert `#C81E1E` i ich ciemne odpowiedniki), bez kodów hex w komponentach; font Figtree. Liczby w tabelach zawsze z `tabular-nums`.
+7. **UI — tylko tokeny, jasny i ciemny motyw** (decyzje usera, Etap 13 D13–D14, zamiast zielonej palety i Light Mode ze specyfikacji): kolory wyłącznie z `frontend/src/styles/main.css` (Canvas `#FBF4F3`, Brand `#3B0F1C`, Accent `#8D3060`, OK `#1C7047`, Warn `#8C550B`, Alert `#C02719` i ich ciemne odpowiedniki), bez kodów hex w komponentach; font Figtree. Liczby w tabelach zawsze z `tabular-nums`.
 
 ---
 

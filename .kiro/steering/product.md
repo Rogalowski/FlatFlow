@@ -49,8 +49,8 @@ właścicielem-mieszkańcem (`OWNER_RESIDENT`) mieszkania „Na Krzywka”.
    tłumaczy frontend.
 7. **UI: tylko tokeny z `frontend/src/styles/main.css`, jasny i ciemny motyw** (decyzje usera, Etap 13
    D13–D14, zamiast zielonej palety i Light Mode ze specyfikacji): Canvas `#FBF4F3`, Surface `#FFFFFF`,
-   Line `#ECDFE0`, Brand `#3B0F1C`, Accent `#93304F`, Tint `#FDEAEE`, Ink `#2B0B15`, Muted `#705860`,
-   OK `#1C7047`, Warn `#A04A00`, Alert `#C81E1E`; liczby w tabelach `tabular-nums`.
+   Line `#ECDFE0`, Brand `#3B0F1C`, Accent `#8D3060`, Tint `#F9EAF0`, Ink `#2B0B15`, Muted `#705860`,
+   OK `#1C7047`, Warn `#8C550B`, Alert `#C02719`; liczby w tabelach `tabular-nums`.
 
 ## Niezmienniki domenowe
 

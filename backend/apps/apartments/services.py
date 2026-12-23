@@ -217,8 +217,9 @@ def _redrawn(upload: UploadedFile[bytes]) -> tuple[bytes, str]:
                     image = image.convert("RGB")
                 elif kind == "WEBP" and image.mode not in ("RGB", "RGBA"):
                     image = image.convert("RGBA")
-                image.info.pop("exif", None)
-                image.info.pop("comment", None)  # JPEG save copies a COM comment from info
+                # What saving copies from the upload: a JPEG its comment, a PNG its colour profile
+                for kept in ("exif", "comment", "icc_profile"):
+                    image.info.pop(kept, None)
                 buffer = io.BytesIO()
                 image.save(buffer, kind, **COVER_SAVE[kind])
     except (Image.DecompressionBombError, Image.DecompressionBombWarning) as exc:

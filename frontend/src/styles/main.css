@@ -3,33 +3,35 @@
    the tables need */
 @import '@fontsource-variable/figtree/wght.css';
 
-/* The palette of the logo: aubergine, coral, yellow, pink, blue. Light by default; the dark theme
-   below replaces the values, so a component uses the tokens only: no white, black or hex of its own
-   (the drawings in TileArt.vue are the exception) */
+/* The palette of the logo, softened into one family. Light by default; the dark theme below replaces
+   the values, so a component uses the tokens only: no white, black or hex of its own (the drawings in
+   TileArt.vue are the exception). A hue means one thing: plum is the app itself (links, selection),
+   red is a problem, green, amber and red states have tints of the same strength. */
 @theme {
   --color-canvas: #fbf4f3;
   --color-surface: #ffffff;
   --color-line: #ecdfe0;
   --color-brand: #3b0f1c; /* headings, filled buttons */
-  --color-accent: #93304f; /* links, focus, what is selected */
-  --color-tint: #fdeaee; /* hover, the background of what is selected */
+  --color-accent: #8d3060; /* links, focus, what is selected */
+  --color-tint: #f9eaf0; /* hover, the background of what is selected */
   --color-ink: #2b0b15;
   --color-muted: #705860;
   --color-ok: #1c7047; /* paid, done: never the accent, which reads as a problem */
-  --color-ok-tint: #e5f4ea;
-  --color-warn: #a04a00;
-  --color-warn-tint: #fff3d1;
-  --color-alert: #c81e1e;
-  --color-alert-tint: #fff1ef;
+  --color-ok-tint: #ddf5e5;
+  --color-warn: #8c550b;
+  --color-warn-tint: #fdeece;
+  --color-alert: #c02719;
+  --color-alert-tint: #fee5dd;
   --color-on-fill: #ffffff; /* text on Brand, Accent and Alert */
-  --color-strong: var(--color-brand); /* the background of .card-strong */
+  --color-strong: #581b2f; /* the background of .card-strong: redder than a Brand button next to it */
   /* A colour of its own for every section, the same in both themes: the tile of its icon, with a
-     dark drawing (Billing: a yellow drawing on Strong) */
+     dark drawing (Billing: a yellow drawing on Strong). Similarly light (OKLCH 0.79-0.88), none
+     strongly saturated (chroma 0.07-0.13), so no section shouts over the others; no pink, which would read as selected */
   --color-tone-billing: #ffd75e;
-  --color-tone-expenses: #ffd75e;
-  --color-tone-cleaning: #a4ceff;
-  --color-tone-maintenance: #ff6f52;
-  --color-tone-waste: #ffb8ce;
+  --color-tone-expenses: #f8d37b;
+  --color-tone-cleaning: #a4d4fe;
+  --color-tone-maintenance: #fd9c7b;
+  --color-tone-waste: #b7e1b9;
   --color-on-tone: #3b0f1c;
   /* The same colours as the background of a whole card, with its text */
   --color-tile-expenses: var(--color-tone-expenses);
@@ -43,31 +45,30 @@
   --shadow-lift: 0 2px 4px rgb(43 11 21 / 0.05), 0 16px 40px -12px rgb(59 15 28 / 0.22);
 }
 
-/* Aubergine instead of black; Brand and Accent turn into light pinks, so what was dark on light is
-   light on dark, and the coloured cards into deep shades. Unlayered: it wins over @theme */
+/* Aubergine instead of black; Brand and Accent turn into pale roses (less saturated than on light:
+   bright pink glows on dark), and the coloured cards into deep shades. Unlayered: it wins over @theme */
 :root[data-theme='dark'] {
   color-scheme: dark;
-  --color-canvas: #1a0b11;
-  --color-surface: #261219;
-  --color-line: #47303a;
-  --color-brand: #ffd3df;
-  --color-accent: #ffa9c1;
-  --color-tint: #40202b;
-  --color-ink: #fbeef0;
-  --color-muted: #cdafb7;
-  --color-ok: #7fd6a4;
-  --color-ok-tint: #17382a;
-  --color-warn: #ffc65c;
-  --color-warn-tint: #40300f;
-  --color-alert: #ff8d7d;
-  --color-alert-tint: #4a1d18;
-  --color-on-fill: #1a0b11;
-  --color-strong: #5a1a2e;
-  --color-tile-expenses: #4f3d10;
-  --color-tile-cleaning: #1e3a5c;
-  --color-tile-maintenance: #6e2a1c;
-  --color-tile-waste: #5c2740;
-  --color-on-tile: #fbeef0;
+  --color-canvas: #180d10;
+  --color-surface: #24151a;
+  --color-line: #423137;
+  --color-brand: #f3ced5;
+  --color-accent: #eca6c3;
+  --color-tint: #3b222e;
+  --color-ink: #f7edef;
+  --color-muted: #c5afb5;
+  --color-ok: #88d1a6;
+  --color-ok-tint: #1b392a;
+  --color-warn: #edc478;
+  --color-warn-tint: #413118;
+  --color-alert: #fa8a70;
+  --color-alert-tint: #4e2117;
+  --color-on-fill: #180d10;
+  --color-tile-expenses: #4b381e;
+  --color-tile-cleaning: #293b54;
+  --color-tile-maintenance: #5c2e27;
+  --color-tile-waste: #274031;
+  --color-on-tile: #f7edef;
   --shadow-soft: 0 1px 2px rgb(0 0 0 / 0.3), 0 4px 16px -6px rgb(0 0 0 / 0.5);
   --shadow-lift: 0 2px 4px rgb(0 0 0 / 0.3), 0 16px 40px -12px rgb(0 0 0 / 0.6);
 }

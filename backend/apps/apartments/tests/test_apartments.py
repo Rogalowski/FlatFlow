@@ -308,11 +308,12 @@ def test_a_cover_is_drawn_again_upright_without_exif_and_not_too_big(
         assert "comment" not in saved.info
 
     wide = io.BytesIO()
-    Image.new("RGB", (3000, 100), "#2D6A4F").save(wide, "PNG")
+    Image.new("RGB", (3000, 100), "#2D6A4F").save(wide, "PNG", icc_profile=b"any text")
     response = client.post(url, {"file": SimpleUploadedFile("w.png", wide.getvalue())})
     stored = tmp_path / "covers" / response.json()["cover_image_url"].rsplit("/", 1)[1]
     with Image.open(stored) as saved:
         assert saved.size == (2400, 80)
+        assert "icc_profile" not in saved.info  # a PNG would keep it, whatever is in it
 
     monkeypatch.setattr("apps.apartments.services.COVER_MAX_PIXELS", 10)  # png(): 4 x 4
     refused = client.post(url, {"file": SimpleUploadedFile("x.png", png())})
@@ -326,3 +327,14 @@ def test_a_cover_is_drawn_again_upright_without_exif_and_not_too_big(
     Image.new("RGB", (4, 4)).save(gif, "GIF")
     other = client.post(url, {"file": SimpleUploadedFile("g.gif", gif.getvalue())})
     assert (other.status_code, other.json()["code"]) == (400, "invalid_image")
+
+
+def test_the_admin_takes_no_cover(
+    apartment: Apartment, make_user: Callable[..., User], api: Callable[[User], Client]
+) -> None:
+    """There a photo would be kept as it came, not drawn again."""
+    staff = api(make_user("admin@example.com", is_staff=True, is_superuser=True))
+    for page in ("add", f"{apartment.pk}/change"):
+        response = staff.get(f"/admin/apartments/apartment/{page}/")
+        assert response.status_code == 200
+        assert b'type="file"' not in response.content, page

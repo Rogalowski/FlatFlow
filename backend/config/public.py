@@ -69,7 +69,7 @@ def _structured_data(language: str, description: str) -> SafeString:
     graph = [site, app] if language == "pl" else [app]
     text = json.dumps({"@context": "https://schema.org", "@graph": graph}, ensure_ascii=False)
     # "<" could end the script element: a name or a description must not
-    return mark_safe(text.replace("<", "\\u003c"))  # noqa: S308
+    return mark_safe(text.replace("<", "\\u003c"))  # noqa: S308  # nosec B308 B703 - "<" escaped
 
 
 def _page(request: HttpRequest, page: str, language: str) -> HttpResponse:

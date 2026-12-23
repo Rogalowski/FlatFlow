@@ -54,6 +54,8 @@ MIDDLEWARE = [
     # Content-Security-Policy with a nonce per response (SECURE_CSP below; B2 of stage 9)
     "django.middleware.csp.ContentSecurityPolicyMiddleware",
     "config.middleware.PermissionsPolicyMiddleware",
+    # Before the CSRF check, the first one to read a body
+    "config.middleware.RequestSizeMiddleware",
     # Static files (admin, the frontend build) straight from gunicorn, before sessions and the rest
     "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",

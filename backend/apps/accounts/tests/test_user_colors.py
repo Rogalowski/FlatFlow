@@ -1,8 +1,10 @@
 import json
 from collections.abc import Callable
 from datetime import date
+from importlib import import_module
 
 import pytest
+from django.apps import apps
 from django.core.management import call_command
 from django.test import Client
 
@@ -21,6 +23,19 @@ def test_palette_has_20_distinct_colors() -> None:
     assert len(USER_COLOR_PALETTE) == 20
     assert len(set(USER_COLOR_PALETTE)) == 20
     assert all(len(c) == 7 and c.startswith("#") and c == c.upper() for c in USER_COLOR_PALETTE)
+
+
+def test_migration_gives_every_old_color_its_new_one(make_user: Callable[..., User]) -> None:
+    migration = import_module("apps.accounts.migrations.0009_softer_user_colors")
+    # After the next change of the palette this line moves to the test of its migration
+    assert tuple(migration.NEW_COLORS.values()) == USER_COLOR_PALETTE
+    users = [
+        make_user(f"u{i}@example.com", color_hex=c) for i, c in enumerate(migration.NEW_COLORS)
+    ]
+    migration.recolor(apps, None)
+    assert [User.objects.get(pk=u.pk).color_hex for u in users] == list(USER_COLOR_PALETTE)
+    migration.restore(apps, None)
+    assert [User.objects.get(pk=u.pk).color_hex for u in users] == list(migration.NEW_COLORS)
 
 
 def test_users_get_distinct_colors_automatically(make_user: Callable[..., User]) -> None:

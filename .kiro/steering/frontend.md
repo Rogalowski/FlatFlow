@@ -36,6 +36,10 @@ description: "FlatFlow Vue 3 frontend (frontend/src) - layout, API client and ty
   → `errors.<code>`; nowy kod błędu w backendzie = wpis w obu plikach (`config/tests/test_frontend.py`).
 - Daty `DD.MM.RRRR` w obu językach (`day()`), wysyłane jako `YYYY-MM-DD`.
 - Bez bibliotek komponentów: pola to natywne `<input class="field">` / `<textarea class="field">`, reszta z `components/ui/`. Nowy element UI najpierw z natywnego HTML.
+- Paleta to jedna rodzina w OKLCH: kafle sekcji mają zbliżoną jasność i umiarkowane nasycenie, a odcień jedno znaczenie
+  (śliwka = aplikacja: linki i zaznaczenie, czerwień = problem, więc żadna sekcja nie jest różowa ani czerwona).
+  20 kolorów osób (`apps/accounts/colors.py`) ma co najmniej 3:1 na jasnej i ciemnej karcie; ich zmiana wymaga
+  migracji danych (wzór: `accounts/0009`). Kontrasty pilnuje `lib/theme.spec.ts`.
 - Kolory tylko z tokenów (`styles/main.css`), bez `white`, `black` i kodów hex w komponentach: każdy widok
   działa w jasnym i ciemnym motywie. Zieleń „zrobione / opłacone” to `ok`, nie `accent`. Liczby w tabelach
   `tabular-nums` (klasa `num` albo `<table>`).

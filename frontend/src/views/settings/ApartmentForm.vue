@@ -7,7 +7,7 @@ import UiSelect from '@/components/ui/UiSelect.vue'
 import { computed, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import { api, call } from '@/api/client'
+import { api, ApiFailure, call } from '@/api/client'
 import CoverArt from '@/components/CoverArt.vue'
 import KindFields from '@/components/KindFields.vue'
 import { useFeedback } from '@/lib/feedback'
@@ -18,6 +18,8 @@ const THEMES = ['MODERN_TOWER', 'FOREST_HOUSE', 'LOFT'] as const
 const MODES = ['BY_MONTH_DAYS', 'ANNUAL_DAILY_RATE'] as const
 /** What residents see of the others' bills (R1 of stage 8). */
 const SEES = ['NONE', 'SHARES', 'SHARES_AND_RENTS'] as const
+/** The server's limit of a photo (`COVER_IMAGE_MAX_BYTES`). */
+const PHOTO_MAX_BYTES = 5 * 1024 * 1024
 
 const props = defineProps<{ apartment: Apartment }>()
 const { t } = useI18n()
@@ -103,8 +105,15 @@ async function save() {
 }
 
 async function upload(event: Event) {
-  const file = (event.target as HTMLInputElement).files?.[0]
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
   if (!file) return
+  // Said here: the server refuses a big file without reading it, which may look like a lost connection
+  if (file.size > PHOTO_MAX_BYTES) {
+    feedback.fail(new ApiFailure(413, 'image_too_large', ''))
+    input.value = ''
+    return
+  }
   const data = new FormData()
   data.append('file', file)
   uploading.value = true
@@ -121,7 +130,7 @@ async function upload(event: Event) {
     feedback.fail(error)
   } finally {
     uploading.value = false
-    ;(event.target as HTMLInputElement).value = ''
+    input.value = ''
   }
 }
 

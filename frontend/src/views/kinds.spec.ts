@@ -5,6 +5,7 @@ import type { Schemas } from '@/api/client'
 import NewApartmentDialog from '@/components/NewApartmentDialog.vue'
 import { roleKey } from '@/navigation'
 import { router } from '@/router'
+import { useOverlayStore } from '@/stores/overlays'
 import { useSessionStore, type Membership, type Module } from '@/stores/session'
 import { ME, membership, signIn } from '@/test/fixtures'
 import { freshPinia, mountApp, settle } from '@/test/mount'
@@ -72,14 +73,28 @@ describe('a new apartment', () => {
 })
 
 describe('the settings', () => {
+  const apartment = {
+    id: 1, name: 'Dom', address: '', kind: 'RENTAL', modules: ['BILLING'], billing_day: 2, default_payment_due_days: 7,
+    rent_proration_mode: 'BY_MONTH_DAYS', theme_preset: 'LOFT', bank_account_iban: '', bank_recipient_name: 'Jacek',
+    blik_phone: '', transfer_title_template: 'Media', residents_see: 'NONE', cover_image_url: null,
+  } as unknown as Schemas['ApartmentOut']
+
+  it('a photo over 5 MB is refused in the browser, with the reason', async () => {
+    const pinia = freshPinia()
+    signIn(pinia, true, { kind: 'RENTAL' })
+    const wrapper = await mountApp(ApartmentForm, { props: { apartment } }, pinia)
+    const input = wrapper.get('input[type="file"]')
+    const photo = new File([new Uint8Array(5 * 1024 * 1024 + 1)], 'big.jpg', { type: 'image/jpeg' })
+    Object.defineProperty(input.element, 'files', { value: [photo] })
+    await input.trigger('change')
+    await settle()
+    expect(requests).toEqual([])
+    expect(useOverlayStore(pinia).toasts.map((m) => m.text)).toEqual(['Zdjęcie jest za duże (maks. 5 MB).'])
+  })
+
   it('a half-typed account number, hidden by the change to a family, does not stop the save', async () => {
     const pinia = freshPinia()
     signIn(pinia, true, { kind: 'RENTAL' })
-    const apartment = {
-      id: 1, name: 'Dom', address: '', kind: 'RENTAL', modules: ['BILLING'], billing_day: 2, default_payment_due_days: 7,
-      rent_proration_mode: 'BY_MONTH_DAYS', theme_preset: 'LOFT', bank_account_iban: '', bank_recipient_name: 'Jacek',
-      blik_phone: '', transfer_title_template: 'Media', residents_see: 'NONE', cover_image_url: null,
-    } as unknown as Schemas['ApartmentOut']
     answers.set('PATCH /api/apartments/1/', { ...apartment, kind: 'FAMILY' })
     answers.set('GET /api/auth/me/', { ...ME, apartments: [membership({ id: 1, is_owner: true, kind: 'FAMILY' })] })
     const wrapper = await mountApp(ApartmentForm, { props: { apartment } }, pinia)

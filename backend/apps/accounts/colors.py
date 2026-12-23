@@ -10,27 +10,29 @@ if TYPE_CHECKING:
     from apps.accounts.models import User
     from apps.apartments.models import Apartment
 
+# One family in OKLCH (lightness 0.50-0.67, moderate chroma): at least 3:1 on the light and on the
+# dark surface, so a person's dot shows in both themes. Another value needs a data migration (0009).
 USER_COLOR_PALETTE: tuple[str, ...] = (
-    "#1B4332",  # Forest green
-    "#2563EB",  # Royal blue
-    "#EA580C",  # Vivid orange
-    "#9333EA",  # Vivid purple
-    "#DC2626",  # Scarlet red
-    "#0891B2",  # Cyan teal
-    "#CA8A04",  # Mustard gold
-    "#DB2777",  # Hot pink
-    "#64748B",  # Slate gray
-    "#16A34A",  # Fresh leaf green
-    "#1E3A8A",  # Deep navy
-    "#65A30D",  # Lime moss
-    "#881337",  # Wine burgundy
-    "#78350F",  # Espresso brown
-    "#581C87",  # Deep plum
-    "#0C4A6E",  # Deep ocean
-    "#C026D3",  # Bright fuchsia
-    "#0F766E",  # Pine teal
-    "#B45309",  # Warm amber
-    "#3F6212",  # Moss olive
+    "#29754C",  # Forest green
+    "#2D72C9",  # Royal blue
+    "#D96F37",  # Orange
+    "#8756BF",  # Purple
+    "#CA4540",  # Red
+    "#389BB0",  # Cyan teal
+    "#BA8B25",  # Mustard gold
+    "#D25589",  # Pink
+    "#7A7782",  # Warm gray
+    "#3EA25B",  # Leaf green
+    "#5D62B2",  # Indigo
+    "#8B9C33",  # Lime moss
+    "#AC465E",  # Wine
+    "#8C5E46",  # Coffee
+    "#8D538C",  # Plum
+    "#2E7393",  # Ocean
+    "#B85EB6",  # Orchid
+    "#208780",  # Pine teal
+    "#AC6A1F",  # Amber
+    "#727330",  # Olive
 )
 USER_COLOR_SET: frozenset[str] = frozenset(USER_COLOR_PALETTE)
 DEFAULT_USER_COLOR = USER_COLOR_PALETTE[0]

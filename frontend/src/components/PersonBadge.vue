@@ -6,7 +6,7 @@ withDefaults(
     bold?: boolean
   }>(),
   {
-    color: '#1B4332',
+    color: '#29754C',
     bold: false,
   },
 )
@@ -17,7 +17,7 @@ withDefaults(
     <span
       class="size-3 shrink-0 rounded-full ring-1 ring-ink/25"
       aria-hidden="true"
-      :style="{ backgroundColor: color || '#1B4332' }"
+      :style="{ backgroundColor: color || '#29754C' }"
     />
     <span class="truncate">{{ name }}</span>
   </span>

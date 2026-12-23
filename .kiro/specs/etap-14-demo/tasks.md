@@ -10,4 +10,5 @@
 - [ ] 75. [user] po deployu: Google Search Console (README, krok 8)
 - [x] 76. Domena `mieszkownik.pl` (też `www`) i `kontakt@mieszkownik.pl` w dokumentacji, szablonie `.env` i testach; logo Mieszko (`scripts/brand_images.py`, `BrandMark.vue`, `public/base.html`, ikony, obrazy podglądu), Mieszko w demo i na zrzutach strony głównej
 - [x] 78. HSTS dla subdomen i preload z `.env` (dotąd klucze były pomijane), `/review-ff` zadań 74–76 (8/10, bez blokerów): nowa wersja ikon (`?v=6`), `NUM_PROXIES=1` przy zmianie domeny
+- [x] 79. `/owasp-security` i atak na wgrywanie zdjęcia oraz na wszystkie operacje API (cudze identyfikatory, cztery role; bez przecieków): limit wielkości żądania (S5), zdjęcie PNG bez profilu kolorów
 - [ ] 77. [user] przełączenie domeny (Etap 13, „Zmiana domeny”)

@@ -2,29 +2,30 @@ import { afterEach, describe, expect, it } from 'vitest'
 
 import css from '@/styles/main.css?raw'
 
+import { chartColors } from './chart'
 import { USER_THEME_CSS_VARS, applyUserTheme, deriveUserTheme, setDark, textOn } from './theme'
 
 const PALETTE = [
-  '#1B4332',
-  '#2563EB',
-  '#EA580C',
-  '#9333EA',
-  '#DC2626',
-  '#0891B2',
-  '#CA8A04',
-  '#DB2777',
-  '#64748B',
-  '#16A34A',
-  '#1E3A8A',
-  '#65A30D',
-  '#881337',
-  '#78350F',
-  '#581C87',
-  '#0C4A6E',
-  '#C026D3',
-  '#0F766E',
-  '#B45309',
-  '#3F6212',
+  '#29754C',
+  '#2D72C9',
+  '#D96F37',
+  '#8756BF',
+  '#CA4540',
+  '#389BB0',
+  '#BA8B25',
+  '#D25589',
+  '#7A7782',
+  '#3EA25B',
+  '#5D62B2',
+  '#8B9C33',
+  '#AC465E',
+  '#8C5E46',
+  '#8D538C',
+  '#2E7393',
+  '#B85EB6',
+  '#208780',
+  '#AC6A1F',
+  '#727330',
 ]
 
 function luminance(hex: string): number {
@@ -66,7 +67,20 @@ describe('the tokens of the two themes', () => {
       // The light theme takes the background and the text of a tile from the tone
       if (theme === 'dark') expect(contrast(c['--color-on-tile']!, c[`--color-tile-${section}`]!), section).toBeGreaterThanOrEqual(4.5)
     }
-    expect(contrast(c['--color-tone-billing']!, theme === 'light' ? c['--color-brand']! : c['--color-strong']!)).toBeGreaterThanOrEqual(4.5)
+    expect(contrast(c['--color-tone-billing']!, c['--color-strong']!)).toBeGreaterThanOrEqual(4.5)
+  })
+
+  it.each(['light', 'dark'] as const)('show the colour of every person: %s', (theme) => {
+    for (const hex of PALETTE) expect(contrast(hex, tokens(theme)['--color-surface']!), hex).toBeGreaterThanOrEqual(3)
+  })
+
+  it('give the charts their colours', () => {
+    for (const theme of ['light', 'dark'] as const) {
+      setDark(theme === 'dark')
+      const c = tokens(theme)
+      expect(chartColors.value).toMatchObject({ text: c['--color-muted'], grid: c['--color-line'], strong: c['--color-accent'] })
+    }
+    setDark(false)
   })
 
   it('writes on a picked colour in black or white, whichever reads', () => {
@@ -91,10 +105,14 @@ describe('deriveUserTheme and applyUserTheme', () => {
   })
 
   it('stays readable on the dark theme with all 20 palette colors', () => {
-    const surface = tokens('dark')['--color-surface']!
+    const c = tokens('dark')
     for (const hex of PALETTE) {
       const theme = deriveUserTheme(hex, true)!
-      for (const background of [surface, theme['--color-tint'], theme['--color-canvas']]) {
+      for (const text of ['ink', 'muted', 'ok', 'warn', 'alert']) {
+        expect(contrast(c[`--color-${text}`]!, theme['--color-surface']), `${text} with ${hex}`).toBeGreaterThanOrEqual(4.5)
+      }
+      for (const other of PALETTE) expect(contrast(other, theme['--color-surface']), `${other} with ${hex}`).toBeGreaterThanOrEqual(3)
+      for (const background of [theme['--color-surface'], theme['--color-tint'], theme['--color-canvas']]) {
         expect(contrast(theme['--color-brand'], background), `${hex} on ${background}`).toBeGreaterThanOrEqual(7)
         expect(contrast(theme['--color-accent'], background), `${hex} on ${background}`).toBeGreaterThanOrEqual(4.5)
       }

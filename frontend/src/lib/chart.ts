@@ -14,13 +14,13 @@ Chart.defaults.font.size = 13
 const LIGHT = {
   text: '#705860',
   grid: '#ecdfe0',
-  strong: '#93304f',
+  strong: '#8d3060',
   years: ['#a8325a', '#2f7fd6', '#b87a00', '#1c8a5a', '#7a4fc0'],
 }
 const DARK: typeof LIGHT = {
-  text: '#cdafb7',
-  grid: '#47303a',
-  strong: '#ffa9c1',
+  text: '#c5afb5',
+  grid: '#423137',
+  strong: '#eca6c3',
   years: ['#e0708f', '#4f95e0', '#bf8d16', '#3fa673', '#9d7be0'],
 }
 export const POINTS = ['circle', 'rect', 'triangle', 'rectRot', 'star'] as const

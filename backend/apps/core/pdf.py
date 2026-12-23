@@ -36,8 +36,8 @@ INK = colors.HexColor("#2B0B15")
 GRAY = colors.HexColor("#705860")
 BRAND = colors.HexColor("#3B0F1C")
 BORDER = colors.HexColor("#ECDFE0")
-TINT = colors.HexColor("#FDEAEE")
-AMBER = colors.HexColor("#A04A00")
+TINT = colors.HexColor("#F9EAF0")
+AMBER = colors.HexColor("#8C550B")
 MARGIN = 18 * mm
 WIDTH = A4[0] - 2 * MARGIN - 12  # the frame keeps 6 pt of padding on each side
 

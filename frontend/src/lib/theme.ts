@@ -8,6 +8,7 @@ export const USER_THEME_CSS_VARS = [
   '--color-accent',
   '--color-tint',
   '--color-canvas',
+  '--color-surface',
   '--color-line',
   '--color-strong',
 ] as const
@@ -21,10 +22,11 @@ interface Rgb {
 const WHITE: Rgb = { r: 255, g: 255, b: 255 }
 const DARK_NEUTRAL: Rgb = { r: 17, g: 17, b: 17 }
 const BORDER_BASE: Rgb = { r: 230, g: 228, b: 229 }
-// The dark theme of main.css: the canvas, the surface and the lines the user's colour is mixed into
-const DARK_CANVAS: Rgb = { r: 26, g: 11, b: 17 }
-const DARK_SURFACE: Rgb = { r: 38, g: 18, b: 25 }
-const DARK_LINE: Rgb = { r: 71, g: 48, b: 58 }
+// As light as the canvas, the surface and the lines of the dark theme in main.css, but grey: mixed with
+// the user's colour they all take its hue, not the aubergine next to it
+const DARK_CANVAS: Rgb = { r: 14, g: 13, b: 15 }
+const DARK_SURFACE: Rgb = { r: 22, g: 20, b: 22 }
+const DARK_LINE: Rgb = { r: 52, g: 50, b: 53 }
 
 const STORAGE_KEY = 'mieszkownik.theme' // also read by the script in backend/config/templates/index.html
 
@@ -117,14 +119,7 @@ export function textOn(colorHex: string): '#000000' | '#ffffff' {
   return contrastRatio(base, WHITE) >= contrastRatio(base, { r: 0, g: 0, b: 0 }) ? '#ffffff' : '#000000'
 }
 
-export interface DerivedUserTheme {
-  '--color-brand': string
-  '--color-accent': string
-  '--color-tint': string
-  '--color-canvas': string
-  '--color-line': string
-  '--color-strong': string
-}
+export type DerivedUserTheme = Record<(typeof USER_THEME_CSS_VARS)[number], string>
 
 /** Derive cohesive UI tokens from `colorHex` for the light or the dark theme, returning `null` for
  *  invalid hexes. */
@@ -132,14 +127,16 @@ export function deriveUserTheme(colorHex: string, dark = false): DerivedUserThem
   const base = parseHex(colorHex)
   if (!base) return null
   if (dark) {
+    const surface = roundRgb(mixRgb(DARK_SURFACE, base, 0.06))
     const tint = roundRgb(mixRgb(DARK_SURFACE, base, 0.22))
     return {
-      '--color-brand': toHex(lightenToContrast(base, 9, [DARK_SURFACE, tint])),
-      '--color-accent': toHex(lightenToContrast(base, 5.5, [DARK_SURFACE, tint])),
+      '--color-brand': toHex(lightenToContrast(base, 9, [surface, tint])),
+      '--color-accent': toHex(lightenToContrast(base, 5.5, [surface, tint])),
       '--color-tint': toHex(tint),
       '--color-canvas': toHex(mixRgb(DARK_CANVAS, base, 0.04)),
+      '--color-surface': toHex(surface),
       '--color-line': toHex(mixRgb(DARK_LINE, base, 0.14)),
-      '--color-strong': deriveUserTheme(colorHex)!['--color-brand'],
+      '--color-strong': toHex(darkenToContrast(base, 0.28, 9)), // as deep as the tiles beside it
     }
   }
 
@@ -147,27 +144,15 @@ export function deriveUserTheme(colorHex: string, dark = false): DerivedUserThem
   const tint = roundRgb(mixRgb(WHITE, base, 0.1))
   const line = roundRgb(mixRgb(BORDER_BASE, base, 0.14))
 
-  const baseLum = relativeLuminance(base)
-  let brand: Rgb
-  let accent: Rgb
-
-  if (baseLum < 0.07) {
-    brand = mixRgb(base, DARK_NEUTRAL, 0.04)
-    const lifted = roundRgb(mixRgb(base, WHITE, 0.14))
-    accent =
-      contrastRatio(lifted, WHITE) >= 4.8 && contrastRatio(lifted, tint) >= 4.65
-        ? lifted
-        : darkenToContrast(base, 0.0, 4.8, tint)
-  } else {
-    brand = darkenToContrast(base, 0.28, 6.2, tint)
-    accent = darkenToContrast(base, 0.08, 4.8, tint)
-  }
+  const brand = darkenToContrast(base, 0.28, 6.2, tint)
+  const accent = darkenToContrast(base, 0.08, 4.8, tint)
 
   return {
     '--color-brand': toHex(brand),
     '--color-accent': toHex(accent),
     '--color-tint': toHex(tint),
     '--color-canvas': toHex(canvas),
+    '--color-surface': toHex(WHITE),
     '--color-line': toHex(line),
     '--color-strong': toHex(brand),
   }
