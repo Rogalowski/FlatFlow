@@ -8,7 +8,7 @@
   * `FlatFlow_Specyfikacja_Final.docx` (v3.1) — pełna specyfikacja modeli, API, UI, powiadomień i testów.
   * `NaKrzywka_Wydatki_Sprzątanko.xlsx` — arkusz źródłowy do seedu za 2026 r. (Styczeń–Listopad, **bez Grudnia**).
   * `DEPLOYMENT_OUTLINE.md` — wstępny zarys deploymentu oraz skryptów utrzymaniowych i aktualizacji paczek (wzorowany na projekcie Imponderium).
-* **Model wdrożenia:** Multi-tenant od dnia 1 (wszystkie zasoby izolowane po `Apartment`). Start w trybie prywatnym (`ALLOW_PUBLIC_SIGNUP=False` w `.env`).
+* **Model wdrożenia:** Multi-tenant od dnia 1 (wszystkie zasoby izolowane po `Apartment`). Rejestracja na serwerze jest publiczna (`ALLOW_PUBLIC_SIGNUP=True`, decyzja usera; domyślnie wyłączona), więc właściciel nie jest zaufany: nie może poznać danych cudzego konta ani nic mu zrobić.
 
 ---
 
@@ -38,10 +38,11 @@ Biblioteki i wersje: `backend/requirements*.txt`, `frontend/package.json`.
 * **Rodzaj mieszkania (`Apartment.kind`, Etap 13):** `FAMILY` (same koszty: bez udziałów, czynszu, terminów i wpłat), `SHARED`, `RENTAL` (domyślny). `Apartment.modules` włącza części aplikacji; wyłączona znika z menu i pulpitu i nie wysyła przypomnień, dane zostają.
 * **Współprowadzący:** `Tenancy.manages` (lista części) poza `RENTAL` pozwala edytować zaznaczone części: media z taryfami, zakupy, sprzątanie, serwis, śmieci (`require_manager` z częścią). Ustawienia (osoby, numer konta, rodzaj, moduły), usunięcie i przekazanie mieszkania ma tylko `Owner` (`require_owner`).
 * **Osoba bez konta (`User.has_account=False`):** tylko w `FAMILY`, samo imię (np. dziecko). Nie loguje się i nie dostaje wiadomości, dopóki `Owner` nie dopisze e-maila.
+* **Osoba zaproszona (`User.invited_email`, `has_account=False`):** każdy dodany e-mailem jest tylko zapisem tego, co wpisał `Owner`. Konto z tym adresem łączy się z mieszkaniem dopiero po otwarciu linku z zaproszenia (`apps/accounts/joining.py`); wcześniej `Owner` nie widzi jego danych ani tego, że istnieje, i wychodzi tylko zaproszenie (20 na dobę).
 * **Publiczne demo (`apps/demo`, Etap 14; `ALLOW_DEMO`, domyślnie wyłączone):** każdy gość dostaje na 24 h własną kopię trzech mieszkań (`DemoCopy`, `User.demo`). Z demo nic nie wychodzi i nie dotyka ono prawdziwych kont: nowa funkcja, która coś wysyła, zapisuje plik lub szuka konta po adresie, woła `refuse_demo(user)`, a przypomnienie pomija `apartment__owner__demo`.
 * **Dwie odrębne listy finansowe:** Media/Najem (edytuje `Owner` lub współprowadzący, `Participant` ma podgląd) oraz Wspólne zakupy domowe (`SharedExpense`, dodają wszyscy aktywni) nigdy nie mieszają się w jednym saldzie.
 * **Właściciel jako mieszkaniec:** `Owner` może mieć aktywny rekord `Tenancy` z rolą `OWNER_RESIDENT` (wlicza się do mediów, zakupów i sprzątania) lub zarządzać lokalem z zewnątrz (bez `Tenancy`).
-* **Rotacja bez usuwania + odcięcie dostępu:** Nigdy nie usuwaj lokatorów — archiwizuj `Tenancy` (`end_date`, `status=ARCHIVED`). Flaga `access_revoked=True` natychmiast zwraca `403` i blokuje Magic Link dla byłego lokatora.
+* **Rotacja bez usuwania + odcięcie dostępu:** Nigdy nie usuwaj lokatorów — archiwizuj `Tenancy` (`end_date`, `status=ARCHIVED`). Flaga `access_revoked=True` natychmiast zwraca `403` do tego mieszkania; Magic Link blokuje byłemu lokatorowi tylko przy wyłączonej publicznej rejestracji (`is_locked_out`), przy włączonej może się zalogować i założyć własne mieszkanie.
 * **Pusty pokój (wakat):** Pusty pokój nie obciąża właściciela. Koszty mediów dzielą się wyłącznie między aktywne `Tenancy`; dla mediów metrażowych (`BY_ROOM_WEIGHT`) wagi aktywnych pokoi są automatycznie normalizowane do `1.0000` (zapis w `effective_weight_snapshot`).
 * **Opt-out mediów (`TenancyUtilityExclusion`):** Np. rezygnacja z Internetu / Wi-Fi daje `0.00 zł` dla wykluczonej osoby, a koszt dzieli się na pozostałych korzystających.
 * **Podokresy i luka licznikowa:** Brak `unique(apartment, year, month)` na `BillingPeriod` — miesiąc może mieć podokresy (np. wyprowadzka w połowie miesiąca). Pole `value_before` na `MeterReading` podpowiada się automatycznie, ale **musi pozostać edytowalne** (miękkie ostrzeżenie przy luce, np. marzec → kwiecień 2026).

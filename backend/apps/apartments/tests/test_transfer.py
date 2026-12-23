@@ -13,6 +13,10 @@ from apps.notifications.models import Notification
 JSON = "application/json"
 
 
+def to(email: str) -> dict[str, str]:
+    return {"email": email, "display_name": "Nowy"}
+
+
 @pytest.fixture
 def house(
     apartment: Apartment,
@@ -37,16 +41,18 @@ def test_a_resident_accepts_and_becomes_the_owner(
 ) -> None:
     jacek, kamil = api(house["jacek"]), api(house["kamil"])
     url = f"/api/apartments/{apartment.pk}/transfer/"
-    assert kamil.post(url, {"email": "ola@example.com"}, JSON).status_code == 403
-    offer = jacek.post(url, {"email": "kamil@example.com"}, JSON)
+    assert kamil.post(url, to("ola@example.com"), JSON).status_code == 403
+    offer = jacek.post(url, to("kamil@example.com"), JSON)
     assert offer.status_code == 201, offer.json()
     transfer = offer.json()
-    assert (transfer["to_name"], transfer["status"]) == ("Kamil", "PENDING")
-    assert jacek.post(url, {"email": "ola@example.com"}, JSON).json()["code"] == "transfer_pending"
+    # The typed address, not the name of the account, until that person accepts
+    assert (transfer["to_name"], transfer["status"]) == ("kamil@example.com", "PENDING")
+    assert jacek.post(url, to("ola@example.com"), JSON).json()["code"] == "transfer_pending"
     notice = Notification.objects.get(recipient=house["kamil"], event_type="OWNERSHIP_OFFERED")
     assert notice.title == "Jacek proponuje Ci przejęcie mieszkania Na Krzywka"
     assert notice.email_sent
-    assert [t["id"] for t in kamil.get("/api/ownership-transfers/").json()] == [transfer["id"]]
+    got = kamil.get("/api/ownership-transfers/").json()
+    assert [(t["id"], t["to_name"]) for t in got] == [(transfer["id"], "Kamil")]
     assert api(house["ola"]).get("/api/ownership-transfers/").json() == []
 
     # Only the recipient decides; the owner only withdraws
@@ -54,7 +60,7 @@ def test_a_resident_accepts_and_becomes_the_owner(
     assert api(house["ola"]).post(respond, {"accept": True}, JSON).status_code == 404
     assert jacek.post(respond, {"accept": True}, JSON).status_code == 404
     accepted = kamil.post(respond, {"accept": True}, JSON)
-    assert accepted.json()["status"] == "ACCEPTED"
+    assert (accepted.json()["status"], accepted.json()["to_name"]) == ("ACCEPTED", "Kamil")
 
     apartment.refresh_from_db()
     assert apartment.owner == house["kamil"]
@@ -81,9 +87,10 @@ def test_a_new_address_needs_the_person_and_an_owner_outside_loses_access(
     jacek = api(owner)  # manages from outside: no stay of his own
     make_tenancy(make_user("kamil@example.com", "Kamil"), rooms[1])
     url = f"/api/apartments/{apartment.pk}/transfer/"
-    assert jacek.post(url, {"email": owner.email}, JSON).json()["code"] == "transfer_to_self"
-    lacking = jacek.post(url, {"email": "nowy@example.com"}, JSON)
-    assert lacking.json()["code"] == "transfer_needs_person"
+    assert jacek.post(url, to(owner.email), JSON).json()["code"] == "transfer_to_self"
+    # Without a name always refused: the answer must not tell whether the address has an account
+    for email in ("nowy@example.com", "kamil@example.com"):
+        assert jacek.post(url, {"email": email}, JSON).status_code == 422
     person = {
         "email": "nowy@example.com",
         "display_name": "Nowy",
@@ -103,16 +110,18 @@ def test_a_new_address_needs_the_person_and_an_owner_outside_loses_access(
     # Withdrawn, then offered again and declined: still Jacek's
     cancel = f"/api/ownership-transfers/{transfer['id']}/cancel/"
     assert jacek.post(cancel).json()["status"] == "CANCELLED"
-    again = jacek.post(url, {"email": "nowy@example.com"}, JSON).json()
+    again = jacek.post(url, to("nowy@example.com"), JSON).json()
     declined = api(new).post(
         f"/api/ownership-transfers/{again['id']}/respond/", {"accept": False}, JSON
     )
     assert declined.json()["status"] == "REJECTED"
+    told = Notification.objects.get(recipient=owner, event_type="OWNERSHIP_DECIDED")
+    assert "nowy@example.com" in told.title and "Nowy" not in told.title
     apartment.refresh_from_db()
     assert apartment.owner == owner
 
     LinkRequest.objects.all().delete()  # 10 minutes later: every attempt counts (3 per window)
-    third = jacek.post(url, {"email": "nowy@example.com"}, JSON).json()
+    third = jacek.post(url, to("nowy@example.com"), JSON).json()
     api(new).post(f"/api/ownership-transfers/{third['id']}/respond/", {"accept": True}, JSON)
     assert jacek.get(f"/api/apartments/{apartment.pk}/").status_code == 404
     assert api(new).get(f"/api/apartments/{apartment.pk}/").json()["is_owner"] is True
@@ -126,10 +135,10 @@ def test_offers_are_limited_per_10_minutes_and_per_day(
     url = f"/api/apartments/{apartment.pk}/transfer/"
     for i in range(3):
         make_user(f"u{i}@example.com")
-        made = jacek.post(url, {"email": f"u{i}@example.com"}, JSON).json()
+        made = jacek.post(url, to(f"u{i}@example.com"), JSON).json()
         jacek.post(f"/api/ownership-transfers/{made['id']}/cancel/")
     make_user("u9@example.com")
-    limited = jacek.post(url, {"email": "u9@example.com"}, JSON)
+    limited = jacek.post(url, to("u9@example.com"), JSON)
     assert (limited.status_code, limited.json()["code"]) == (429, "rate_limited")
     assert OwnershipTransfer.objects.count() == 3
 
@@ -142,7 +151,7 @@ def test_offers_are_limited_per_10_minutes_and_per_day(
             to_user=make_user(f"u{i}@example.com"),
             status=OwnershipTransfer.Status.CANCELLED,
         )
-    daily = jacek.post(url, {"email": "u9@example.com"}, JSON)
+    daily = jacek.post(url, to("u9@example.com"), JSON)
     assert (daily.status_code, daily.json()["code"]) == (429, "rate_limited")
     assert LinkRequest.objects.count() == 0  # refused before the window counted it
 
@@ -152,7 +161,7 @@ def test_a_withdrawn_offer_cannot_be_accepted(
 ) -> None:
     jacek, kamil = api(house["jacek"]), api(house["kamil"])
     offer = jacek.post(
-        f"/api/apartments/{apartment.pk}/transfer/", {"email": "kamil@example.com"}, JSON
+        f"/api/apartments/{apartment.pk}/transfer/", to("kamil@example.com"), JSON
     ).json()
     assert jacek.post(f"/api/ownership-transfers/{offer['id']}/cancel/").status_code == 200
     late = kamil.post(f"/api/ownership-transfers/{offer['id']}/respond/", {"accept": True}, JSON)
@@ -166,7 +175,7 @@ def test_the_new_owner_can_end_the_old_owners_stay_and_cut_him_off(
 ) -> None:
     jacek, kamil = api(house["jacek"]), api(house["kamil"])
     offer = jacek.post(
-        f"/api/apartments/{apartment.pk}/transfer/", {"email": "kamil@example.com"}, JSON
+        f"/api/apartments/{apartment.pk}/transfer/", to("kamil@example.com"), JSON
     ).json()
     kamil.post(f"/api/ownership-transfers/{offer['id']}/respond/", {"accept": True}, JSON)
     own = Tenancy.objects.get(apartment=apartment, user=house["kamil"])

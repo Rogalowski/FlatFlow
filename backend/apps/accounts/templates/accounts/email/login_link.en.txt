@@ -1,5 +1,5 @@
 {% autoescape off %}{{ app_name }}: your login link
-Hi {{ user.display_name }},
+Hi{% if user.last_login %} {{ user.display_name }}{% endif %},
 
 click the link below to log in to {{ app_name }}:
 

@@ -6,15 +6,15 @@
 {% block contact %}{% include "public/contact_link.html" with look="hover:text-white" label="Contact" %}{% endblock %}
 {% block content %}
 {% comment %}
-  DRAFT to be verified by the service owner (B14 of stage 9): fill in the [brackets], check the
-  recipients and periods on the server; this text is not legal advice. The Polish version rules.
+  The operator and the recipients: from the service owner, 23.12.2026 (B14 of stage 9, E15 of stage
+  14); this text is not legal advice. The Polish version rules; its comment says what keeps the periods.
 {% endcomment %}
 <article class="mx-auto max-w-3xl px-4 py-12 sm:px-6 [&_h2]:mt-8 [&_h2]:text-xl [&_h2]:font-bold [&_h2]:text-brand [&_li]:mt-1 [&_p]:mt-3 [&_ul]:mt-3 [&_ul]:list-disc [&_ul]:pl-5">
   <h1 class="text-3xl font-extrabold tracking-tight text-balance text-brand sm:text-4xl">{{ app_name }} privacy policy</h1>
   <p class="text-sm text-muted">Version of 23.12.2026. In case of doubt the Polish version applies.</p>
 
   <h2>1. Who is responsible for the data</h2>
-  <p>{{ app_name }} is run by [name], [address], contact: {% include "public/contact_link.html" with look="font-medium text-accent underline hover:text-brand" %} (the operator). The
+  <p>{{ app_name }} is run by Jacek Rogowski, ul. Krzywoustego 71/7, 70-251 Szczecin, Poland, contact: {% include "public/contact_link.html" with look="font-medium text-accent underline hover:text-brand" %} (the operator). The
     person who runs an apartment in the service (the owner, one of the flatmates or a family
     member) and adds the others to it decides about their data in that apartment (stays, bills,
     payments); the operator processes it on that person's behalf. The operator
@@ -24,13 +24,14 @@
   <ul>
     <li>Account: e-mail address, first name, language, colour in the app; the last name and the phone number are needed only for tenants of a rented apartment and are otherwise optional.</li>
     <li>A person without an account: in an apartment run as a family, a member of the household, a child too, can be added by first name alone. Such a person does not log in and gets no messages until the person who runs the apartment fills in their e-mail address.</li>
+    <li>An invited person: the name, the e-mail address and, in a rental, the last name and phone typed in by the person who runs the apartment. Until the invited person opens the link in the invitation, they get nothing but the invitation, and the person who runs the apartment cannot see whether the address has an account already, nor the data of that account. Somebody with an account who lives or lived in an apartment of the same person joins at once.</li>
     <li>Apartment: rooms, stays (dates, rent), the transfer details of the person who runs it (account number, recipient, BLIK number).</li>
     <li>Bills: meter readings, tariffs, shares of the costs, due dates and payments.</li>
     <li>Shared shopping, the cleaning schedule and swaps, maintenance dates, waste collection dates, the change log. An .ics calendar file with the dates is read by your browser; only the dates and waste names you choose reach the server.</li>
     <li>In-app notifications and the e-mails sent.</li>
     <li>Channels you choose: the Telegram chat ID; the WhatsApp number and the CallMeBot key (encrypted).</li>
     <li>A message you write to us: your e-mail address, first name, last name (if the account has one) and the text; used to answer you and to improve the service.</li>
-    <li>Technical data: the IP address and a hash of the e-mail address when a link is requested (login, account deletion), when an apartment transfer is offered, when an e-mail is added to a person without an account, when the Telegram connection is checked and when you send us a message (abuse protection), server logs, the cookies below.</li>
+    <li>Technical data: the IP address and a hash of the e-mail address when a link is requested (sign-up, login, account deletion), when an apartment transfer is offered, when the Telegram connection is checked and when you send us a message (abuse protection), server logs, the cookies below.</li>
     <li>Usage statistics: which screens you open and which buttons you click (the name of the screen or button and the time, never what you type), linked to the account.</li>
     {% if allow_demo %}
     <li>Demo: what you type into your copy, and the IP address (a limit on the number of copies). It needs no e-mail address and no data about you, sends nothing and collects no usage statistics. Please do not enter real data of other people.</li>
@@ -49,25 +50,26 @@
   <h2>4. Who receives the data</h2>
   <ul>
     <li>mikr.us: the server and the database.</li>
-    <li>Cloudflare: passes the traffic to the service's domain (encrypted HTTPS).</li>
-    <li>The e-mail provider [name]: carries the login links and e-mail notifications, your messages to us and our answers.</li>
+    <li>OVH (e-mail): carries the login links and e-mail notifications, your messages to us and our answers.</li>
     <li>Telegram and CallMeBot (WhatsApp): the notification texts, only when you turn the channel on.</li>
     <li>Other members of the apartment see your first name, the shared lists (e.g. shopping, the schedule) and what the person who runs the apartment shares. That person, and those they asked to run the utilities, see everybody's bills; apart from you, only that person sees your last name, phone and e-mail.</li>
   </ul>
-  <p>Cloudflare, Telegram and CallMeBot may process data outside the European Economic Area; [basis of the transfer to be filled in, e.g. an adequacy decision or standard contractual clauses].</p>
+  <p>Telegram and CallMeBot may process the notification texts outside the European Economic Area, also in countries that do not protect data the way the GDPR does. The basis is your explicit consent (Art. 49(1)(a) GDPR): you give it by turning the channel on and withdraw it by disconnecting the channel in “My account”. Without these channels the notifications still come in the app and by e-mail.</p>
 
   <h2>5. How long</h2>
   <ul>
     <li>Account data: until the account is deleted. Deleting it removes the e-mail, last name, phone, channels and your notifications; the apartment's history (bills, shopping, change log) keeps the first name alone, marked “deleted user”, because the other residents cannot be settled without it.</li>
     <li>The first name of a person without an account: as long as the apartment they were added to exists. The person who runs it can change the name at any time; to have it removed, write to the operator (section 6).</li>
-    <li>Link requests and the other abuse-protection records (IP, hash): up to 30 minutes; the links themselves (only a hash in the database) a day after they expired or were used.</li>
-    <li>Messages to us and our answers (in the operator's mailbox, also after the account is deleted): [period to be filled in].</li>
+    <li>A person who has not accepted the invitation: as above, as long as the apartment they were added to exists.</li>
+    <li>An account made with the sign-up form or by an offer to hand an apartment over, that nobody has logged in to: 6 months, with an offer at least until it is withdrawn.</li>
+    <li>Link requests and the other abuse-protection records (IP, hash): up to 30 minutes; the links themselves (only a hash in the database) a day after they expired or were used. The time an invitation was sent (daily limit): a day.</li>
+    <li>Messages to us and our answers (in the operator's mailbox, also after the account is deleted): as long as they are needed to deal with the matter; we delete them earlier if you ask.</li>
     <li>Database backups: up to 30 days.</li>
     <li>Usage statistics: 180 days; after the account is deleted they stay without a link to the person.</li>
     {% if allow_demo %}
     <li>Demo: the copy and the IP address stored with it are deleted when you end the demo, and at the latest about 24 hours after you started it. They may stay in a database backup for up to 30 days.</li>
     {% endif %}
-    <li>Server logs: [period to be filled in].</li>
+    <li>Server logs: up to 12 months.</li>
   </ul>
 
   <h2>6. Your rights</h2>
@@ -77,7 +79,7 @@
   <p>Only necessary cookies: <code>__Host-sessionid</code> (being logged in, up to 30 days{% if allow_demo %}; in the demo up to 24 hours{% endif %}) and <code>csrftoken</code> (protection of forms). No advertising or third-party scripts; the usage statistics (section 3) set no cookies of their own (the session cookie links them to the account). Your browser remembers the language and the theme (light or dark) you picked, and keeps an unsent message to us until you close the tab.</p>
 
   <h2>8. Security</h2>
-  <p>The connection is encrypted (HTTPS), you log in with a one-time link and no password (the database keeps only a hash), WhatsApp keys are encrypted, and only an apartment's members have access to its data.</p>
+  <p>The connection is encrypted (HTTPS), you log in with a one-time link and no password (the database keeps only a hash), WhatsApp keys are encrypted, and only an apartment's members have access to its data; a former resident until the person who runs it cuts the access off.</p>
 
   <h2>9. Changes</h2>
   <p>We will announce changes to this policy in the service; the current version is always on this page.</p>

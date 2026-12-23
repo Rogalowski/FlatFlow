@@ -9,7 +9,7 @@ zakupów domowych, kalendarza sprzątania, serwisu i wywozu śmieci w jednym lub
 dla rodzin, współlokatorów i wynajmujących: przy tworzeniu mieszkania wybiera się jego rodzaj i
 potrzebne części (Etap 13). Bez KSeF, faktur i płatności online; utrzymanie wspiera dobrowolna wpłata
 (`DONATE_URL`). Zastępuje arkusz `NaKrzywka_Wydatki_Sprzątanko.xlsx`. Multi-tenant od dnia 1: jednostką izolacji jest `Apartment`.
-Start w trybie prywatnym (`ALLOW_PUBLIC_SIGNUP=False`).
+Rejestracja na serwerze jest publiczna od 23.12.2026 (`ALLOW_PUBLIC_SIGNUP=True`; domyślnie wyłączona).
 
 Użytkownik (Jacek) jest jedynym developerem i właścicielem produktu, a w danych startowych także
 właścicielem-mieszkańcem (`OWNER_RESIDENT`) mieszkania „Na Krzywka”.
@@ -63,14 +63,16 @@ właścicielem-mieszkańcem (`OWNER_RESIDENT`) mieszkania „Na Krzywka”.
 - Współprowadzący (`Tenancy.manages`: lista części, tylko `FAMILY` i `SHARED`): edytuje zaznaczone części
   (media z taryfami, zakupy, sprzątanie, serwis, śmieci), w pozostałych może tyle, co każdy. Osoby, numer konta, rodzaj, części, usunięcie i przekazanie: tylko Owner.
 - Osoba bez konta (`User.has_account=False`, tylko `FAMILY`): samo imię, bez logowania i wiadomości; po
-  dopisaniu e-maila dostaje zaproszenie. Nazwisko i telefon wymagane tylko od lokatora w `RENTAL`.
+  dopisaniu e-maila dostaje zaproszenie. Zaproszony (`invited_email`) dołącza dopiero po otwarciu
+  linku; do tego czasu Owner widzi tylko to, co sam wpisał. Nazwisko i telefon wymagane tylko od lokatora w `RENTAL`.
 - Dwie odrębne listy finansowe: Media/Najem (edytuje Owner albo współprowadzący mediów, Participant ma
   podgląd) i Wspólne zakupy (`SharedExpense`, dodają wszyscy aktywni) nigdy nie mieszają się w jednym saldzie.
 - Owner może mieć `Tenancy` z rolą `OWNER_RESIDENT` (wlicza się do mediów, zakupów, sprzątania)
   albo zarządzać lokalem z zewnątrz (bez `Tenancy`, zero kosztów).
 - Lokatorów nigdy się nie usuwa: koniec pobytu = `end_date` + `status=ARCHIVED`.
   `access_revoked=True` (tylko na zarchiwizowanym pobycie) daje 403 do tego mieszkania, a gdy
-  użytkownik nie ma innego dostępu, blokuje Magic Link i kończy jego sesje. „Usuń z mieszkania”
+  użytkownik nie ma innego dostępu i publiczna rejestracja jest wyłączona, blokuje Magic Link
+  i kończy jego sesje (przy włączonej może założyć własne: E14 Etapu 14). „Usuń z mieszkania”
   (Etap 10, H8) to koniec pobytu + odcięcie w jednym kroku; historia i rozliczenia zostają.
 - Pusty pokój nie obciąża właściciela: media dzielą się tylko między aktywne pobyty; wagi
   `BY_ROOM_WEIGHT` aktywnych pokoi normalizuje się do 1,0000 (`effective_weight_snapshot`).

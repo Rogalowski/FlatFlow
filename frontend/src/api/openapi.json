@@ -110,7 +110,7 @@
             }
           }
         },
-        "description": "Use up a login or invitation token and open a session.",
+        "description": "Use up a login or invitation token and open a session; an invitation joins the apartment.",
         "tags": [
           "auth"
         ],
@@ -7644,7 +7644,7 @@
         "type": "object"
       },
       "TenancyOut": {
-        "description": "A stay. For a co-tenant the private fields are ``null``: e-mail, last name, phone and rent\nare visible to the owner and to the person themselves (the rent also when the owner shares\nrents with the residents, R1 of stage 8), the access flags only to the owner. A deleted\naccount (``account_removed``) has no contact data for anybody, nor has a person without an\naccount (``has_account``).",
+        "description": "A stay. For a co-tenant the private fields are ``null``: e-mail, last name, phone and rent\nare visible to the owner and to the person themselves (the rent also when the owner shares\nrents with the residents, R1 of stage 8), the access flags only to the owner. A deleted\naccount (``account_removed``) has no contact data for anybody, nor has a person without an\naccount (``has_account``). ``invited``: such a person with an address, who has not joined yet;\nthe owner sees what he typed in himself, never the data of an account with that address.",
         "properties": {
           "id": {
             "title": "Id",
@@ -7716,6 +7716,10 @@
           },
           "has_account": {
             "title": "Has Account",
+            "type": "boolean"
+          },
+          "invited": {
+            "title": "Invited",
             "type": "boolean"
           },
           "start_date": {
@@ -7791,6 +7795,7 @@
           "role",
           "manages",
           "has_account",
+          "invited",
           "start_date",
           "end_date",
           "monthly_rent",
@@ -7803,7 +7808,7 @@
         "type": "object"
       },
       "TenancyCreateIn": {
-        "description": "New stay; ``monthly_rent`` omitted = the room's base rent, ``null`` = no rent. A tenant of\na rental needs a last name and a phone, everybody outside a family an e-mail (D5, D6 of stage\n13); an existing account keeps what it has.",
+        "description": "New stay; ``monthly_rent`` omitted = the room's base rent, ``null`` = no rent. A tenant of\na rental needs a last name and a phone, everybody outside a family an e-mail (D5, D6 of stage\n13). The person joins by accepting the invitation; an account they have already keeps its\ndata.",
         "properties": {
           "room_id": {
             "title": "Room Id",
@@ -7915,7 +7920,7 @@
         "type": "object"
       },
       "TenancyPatch": {
-        "description": "``last_name`` / ``phone``: the owner fills an empty field of the person (K9); ``email``:\na person without an account gets one and an invitation; ``display_name``: only of a person\nwithout an account (nobody else can correct it).",
+        "description": "``last_name`` / ``phone``: the owner fills an empty field of the person (K9). Of a person\nwithout an account, also one who has not accepted the invitation yet, he corrects every field:\n``display_name``, and ``email``, which invites them to that address.",
         "properties": {
           "start_date": {
             "anyOf": [
@@ -8189,6 +8194,7 @@
         "type": "object"
       },
       "TransferOut": {
+        "description": "``to_name``: for the sender the address he typed in, until the person accepts.",
         "properties": {
           "id": {
             "title": "Id",
@@ -8256,7 +8262,7 @@
         "type": "object"
       },
       "TransferIn": {
-        "description": "The next owner by e-mail. An address without an account needs the person's name (K5 of\nstage 7, D6 of stage 13); an existing account keeps its data.",
+        "description": "The next owner by e-mail and name (K5 of stage 7, D6 of stage 13); an existing account\nkeeps its data.",
         "properties": {
           "email": {
             "maxLength": 254,
@@ -8264,17 +8270,10 @@
             "type": "string"
           },
           "display_name": {
-            "anyOf": [
-              {
-                "maxLength": 100,
-                "minLength": 1,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Display Name"
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Display Name",
+            "type": "string"
           },
           "last_name": {
             "anyOf": [
@@ -8311,7 +8310,8 @@
           }
         },
         "required": [
-          "email"
+          "email",
+          "display_name"
         ],
         "title": "TransferIn",
         "type": "object"

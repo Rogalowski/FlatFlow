@@ -5,6 +5,7 @@ from datetime import date
 from decimal import Decimal
 
 import pytest
+from django.core import mail
 from django.test import Client
 
 from apps.accounts.models import User
@@ -76,3 +77,19 @@ def api(db: None) -> Callable[[User], Client]:
         return client
 
     return login
+
+
+@pytest.fixture
+def join(db: None) -> Callable[[str], User]:
+    """``join(email)``: the person opens the link from the newest mail to that address."""
+
+    def open_link(email: str) -> User:
+        body = next(str(m.body) for m in reversed(mail.outbox) if m.to == [email])
+        token = body.split("token=")[1].split()[0]
+        response = Client().post(
+            "/api/auth/verify-token/", {"token": token}, content_type="application/json"
+        )
+        assert response.status_code == 200, response.json()
+        return User.objects.get(pk=response.json()["id"])
+
+    return open_link

@@ -1,5 +1,5 @@
 {% autoescape off %}{{ app_name }}: link do logowania
-Cześć {{ user.display_name }},
+Cześć{% if user.last_login %} {{ user.display_name }}{% endif %},
 
 kliknij poniższy link, aby zalogować się do aplikacji {{ app_name }}:
 

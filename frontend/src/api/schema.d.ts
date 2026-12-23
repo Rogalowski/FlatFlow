@@ -77,7 +77,7 @@ export interface paths {
         put?: never;
         /**
          * Verify Token
-         * @description Use up a login or invitation token and open a session.
+         * @description Use up a login or invitation token and open a session; an invitation joins the apartment.
          */
         post: operations["apps_accounts_api_verify_token"];
         delete?: never;
@@ -2395,7 +2395,8 @@ export interface components {
          *     are visible to the owner and to the person themselves (the rent also when the owner shares
          *     rents with the residents, R1 of stage 8), the access flags only to the owner. A deleted
          *     account (``account_removed``) has no contact data for anybody, nor has a person without an
-         *     account (``has_account``).
+         *     account (``has_account``). ``invited``: such a person with an address, who has not joined yet;
+         *     the owner sees what he typed in himself, never the data of an account with that address.
          */
         TenancyOut: {
             /** Id */
@@ -2422,6 +2423,8 @@ export interface components {
             manages: components["schemas"]["ApartmentModule"][];
             /** Has Account */
             has_account: boolean;
+            /** Invited */
+            invited: boolean;
             /**
              * Start Date
              * Format: date
@@ -2444,7 +2447,8 @@ export interface components {
          * TenancyCreateIn
          * @description New stay; ``monthly_rent`` omitted = the room's base rent, ``null`` = no rent. A tenant of
          *     a rental needs a last name and a phone, everybody outside a family an e-mail (D5, D6 of stage
-         *     13); an existing account keeps what it has.
+         *     13). The person joins by accepting the invitation; an account they have already keeps its
+         *     data.
          */
         TenancyCreateIn: {
             /** Room Id */
@@ -2481,9 +2485,9 @@ export interface components {
         };
         /**
          * TenancyPatch
-         * @description ``last_name`` / ``phone``: the owner fills an empty field of the person (K9); ``email``:
-         *     a person without an account gets one and an invitation; ``display_name``: only of a person
-         *     without an account (nobody else can correct it).
+         * @description ``last_name`` / ``phone``: the owner fills an empty field of the person (K9). Of a person
+         *     without an account, also one who has not accepted the invitation yet, he corrects every field:
+         *     ``display_name``, and ``email``, which invites them to that address.
          */
         TenancyPatch: {
             /** Start Date */
@@ -2569,7 +2573,10 @@ export interface components {
              */
             revoke_access?: boolean;
         };
-        /** TransferOut */
+        /**
+         * TransferOut
+         * @description ``to_name``: for the sender the address he typed in, until the person accepts.
+         */
         TransferOut: {
             /** Id */
             id: number;
@@ -2597,14 +2604,14 @@ export interface components {
         };
         /**
          * TransferIn
-         * @description The next owner by e-mail. An address without an account needs the person's name (K5 of
-         *     stage 7, D6 of stage 13); an existing account keeps its data.
+         * @description The next owner by e-mail and name (K5 of stage 7, D6 of stage 13); an existing account
+         *     keeps its data.
          */
         TransferIn: {
             /** Email */
             email: string;
             /** Display Name */
-            display_name?: string | null;
+            display_name: string;
             /** Last Name */
             last_name?: string | null;
             /** Phone */

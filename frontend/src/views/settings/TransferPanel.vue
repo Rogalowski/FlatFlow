@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
  * Owner: hand the apartment over to another account (K5 of stage 7). The recipient accepts in
- * the notifications; until then the offer can be withdrawn. A new address needs the person.
+ * the notifications; until then the offer can be withdrawn. The name is for a new account.
  */
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -39,11 +39,10 @@ function offer() {
     accept: async () => {
       busy.value = true
       try {
-        const person = form.display_name.trim() ? { display_name: form.display_name.trim() } : {}
         await call(
           api.POST('/api/apartments/{apartment_id}/transfer/', {
             params: { path: { apartment_id: session.apartmentId! } },
-            body: { email: form.email.trim(), preferred_language: form.preferred_language, ...person },
+            body: { email: form.email.trim(), display_name: form.display_name.trim(), preferred_language: form.preferred_language },
           }),
         )
         feedback.done(t('settings.transferSent'))
@@ -91,7 +90,7 @@ async function withdraw(id: number) {
       </p>
       <label class="flex flex-col gap-1.5 text-sm font-medium">
         {{ t('auth.displayName') }}
-        <input v-model="form.display_name" maxlength="100" class="field">
+        <input v-model="form.display_name" required maxlength="100" class="field">
       </label>
       <label class="flex flex-col gap-1.5 text-sm font-medium">
         {{ t('language.label') }}

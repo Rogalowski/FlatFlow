@@ -5,7 +5,7 @@ from django.utils import timezone
 from ninja import Router, Status
 from ninja.security import django_auth
 
-from apps.accounts import deletion, services
+from apps.accounts import deletion, joining, services
 from apps.accounts.models import User
 from apps.accounts.schemas import (
     DeletionOut,
@@ -38,9 +38,9 @@ def request_link(request: HttpRequest, payload: EmailIn) -> Status[DevLinkOut | 
 
 @router.post("/verify-token/", auth=None, response=MeOut)
 def verify_token(request: HttpRequest, payload: TokenIn) -> User:
-    """Use up a login or invitation token and open a session."""
+    """Use up a login or invitation token and open a session; an invitation joins the apartment."""
     services.require_csrf(request)
-    user = services.consume_token(payload.token)
+    user = joining.accept(services.consume_token(payload.token), timezone.localdate())
     login(request, user, backend="django.contrib.auth.backends.ModelBackend")
     return user
 

@@ -9,7 +9,7 @@ from django.db.models import Sum
 
 from apps.accounts.models import User
 from apps.accounts.naming import person_name
-from apps.apartments.access import Membership
+from apps.apartments.access import Membership, cut_off
 from apps.apartments.models import Apartment, ApartmentModule
 from apps.apartments.services import residents
 from apps.audit.services import Action, Module, diff, record, snapshot
@@ -151,8 +151,9 @@ def _tell_others(expense: SharedExpense, author: User, today: date) -> None:
     apartment = expense.apartment
     state = summary(apartment, expense.billing_year, today)
     next_name = next((r["display_name"] for r in state["residents"] if r["is_next"]), "-")
+    skip = cut_off(apartment) | {author.pk}
     for person in _people(apartment, reference_day(expense.billing_year, today)):
-        if person.pk != author.pk:
+        if person.pk not in skip:
             notify(
                 person,
                 Notification.Event.EXPENSE_ADDED,

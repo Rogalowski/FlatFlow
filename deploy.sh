@@ -603,8 +603,8 @@ sleep 1
 # --- Zadania okresowe (timer użytkownika systemd, co 15 min) ---
 # Przypomnienia (zaległe płatności, sprzątanie niedziela 18:00 / dzień 08:00, serwis,
 # wywóz śmieci od 18:00 dnia poprzedniego)
-# oraz czyszczenie wygasłych sesji Django. `prune_demo` pierwsze: nieudane przypomnienie
-# przerywa łańcuch, a kopie demo mają znikać po 24 godzinach (polityka prywatności).
+# oraz czyszczenie: demo, sesje, zapisy logowania, statystyki. Czyszczenie pierwsze: nieudane
+# przypomnienie przerywa łańcuch, a okresy podaje polityka prywatności.
 REMIND_SVC="${SERVICE}-reminders"
 write_unit "${REMIND_SVC}.service" "[Unit]
 Description=FlatFlow (${SERVICE}) — przypomnienia i zadania okresowe
@@ -612,7 +612,7 @@ Description=FlatFlow (${SERVICE}) — przypomnienia i zadania okresowe
 [Service]
 Type=oneshot
 WorkingDirectory=${APP_DIR}/backend
-ExecStart=/bin/sh -c './.venv/bin/python manage.py prune_demo && ./.venv/bin/python manage.py send_reminders && ./.venv/bin/python manage.py clearsessions && ./.venv/bin/python manage.py prune_auth && ./.venv/bin/python manage.py prune_usage'"
+ExecStart=/bin/sh -c './.venv/bin/python manage.py prune_demo && ./.venv/bin/python manage.py clearsessions && ./.venv/bin/python manage.py prune_auth && ./.venv/bin/python manage.py prune_usage && ./.venv/bin/python manage.py send_reminders'"
 
 write_unit "${REMIND_SVC}.timer" "[Unit]
 Description=FlatFlow (${SERVICE}) — przypomnienia co 15 min

@@ -145,9 +145,7 @@ def update_tenancy(
 ) -> Tenancy:
     apartment = require_owner(current_user(request), apartment_id)
     tenancy = services.get_tenancy(apartment, tenancy_id)
-    return services.update_tenancy(
-        tenancy, payload.changes(), timezone.localdate(), client_ip(request)
-    )
+    return services.update_tenancy(tenancy, payload.changes(), timezone.localdate())
 
 
 @router.post("/{apartment_id}/tenancies/{tenancy_id}/archive/", response=TenancyOut)

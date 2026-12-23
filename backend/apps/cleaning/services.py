@@ -11,7 +11,7 @@ from django.utils.dates import WEEKDAYS
 
 from apps.accounts.models import User
 from apps.accounts.naming import person_name
-from apps.apartments.access import get_membership, managed_ids, member_apartments
+from apps.apartments.access import cut_off, get_membership, managed_ids, member_apartments
 from apps.apartments.models import Apartment, ApartmentModule
 from apps.cleaning.models import (
     CleaningDutyType,
@@ -539,7 +539,8 @@ def request_swap(user: User, data: SwapIn) -> Swap:
         ):
             raise ApiError(400, "invalid_target", "The person already has this duty")
         target = _people(apartment, source.schedule_slot, [data.target_user_id])[0]
-        if not target.has_account:  # nobody could confirm; a manager edits the duty instead
+        # Nobody could confirm; a manager edits the duty instead
+        if not target.has_account or target.pk in cut_off(apartment):
             raise ApiError(400, "invalid_target", "The person has no account to answer with")
         offer = None
         if data.target_assignment_id is not None:
@@ -831,7 +832,7 @@ def _week_plan(slot: CleaningScheduleSlot, now: datetime) -> int:
         return 0
     # Another first day of the week may move a week away from the stay of a person, or to other
     # days than in the plan sent on an earlier evening
-    living = {u.pk for u in week_residents(slot.apartment, slot)}
+    living = {u.pk for u in week_residents(slot.apartment, slot)} - cut_off(slot.apartment)
     for person, labels in duties.values():
         last = last_notified(person, Event.CLEANING_WEEK, slot)
         told = last is not None and timezone.localdate(last) >= timezone.localdate(now)
@@ -860,8 +861,9 @@ def _day_duty(assignment: Assignment, now: datetime) -> int:
     if not apartment.uses(ApartmentModule.CLEANING):
         return 0
     sent = 0
+    gone = cut_off(apartment)
     for person in assignment.assigned_users.all():
-        if last_notified(person, Event.CLEANING_DAY, assignment) is None:
+        if person.pk not in gone and last_notified(person, Event.CLEANING_DAY, assignment) is None:
             notify(
                 person,
                 Event.CLEANING_DAY,

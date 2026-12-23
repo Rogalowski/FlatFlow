@@ -210,7 +210,11 @@ def test_what_the_demo_cannot_do(visit: Visit, settings: Settings) -> None:
         ),
         post(client, "/api/contact/", {"message": "Hej"}),
         post(client, f"/api/apartments/{rental}/tenancies/{nina['id']}/invite/"),
-        post(client, f"/api/apartments/{home}/transfer/", {"email": "ania@example.com"}),
+        post(
+            client,
+            f"/api/apartments/{home}/transfer/",
+            {"email": "ania@example.com", "display_name": "Ania"},
+        ),
         client.post(
             f"/api/apartments/{home}/cover/",
             {"file": django_settings.FRONTEND_DIR.joinpath("public/og-image.jpg").open("rb")},
@@ -248,12 +252,16 @@ def test_a_person_of_the_demo_joins_nothing_outside(
         "room_id": rooms[0].pk,
         "start_date": "2026-01-01",
     }
-    added = post(client, f"/api/apartments/{apartment.pk}/tenancies/", person)
-    assert (added.status_code, added.json()["code"]) == (403, "demo_unavailable")
-    offered = post(client, f"/api/apartments/{apartment.pk}/transfer/", {"email": email})
+    offered = post(client, f"/api/apartments/{apartment.pk}/transfer/", signup)
     assert (offered.status_code, offered.json()["code"]) == (400, "transfer_inactive_user")
-    assert mail.outbox == []
-    assert not apartment.tenancies.exists() and not MagicLoginToken.objects.exists()
+    assert mail.outbox == [] and not MagicLoginToken.objects.exists()
+    # The owner may type the made-up address: it stays his note, never the person of the demo
+    added = post(client, f"/api/apartments/{apartment.pk}/tenancies/", person)
+    assert added.status_code == 201
+    link = str(mail.outbox[0].body).split("token=")[1].split()[0]
+    opened = post(guest, "/api/auth/verify-token/", {"token": link})
+    assert (opened.status_code, opened.json()["code"]) == (400, "invalid_token")
+    assert apartment.tenancies.get().user.demo is None
 
 
 def test_the_limits(

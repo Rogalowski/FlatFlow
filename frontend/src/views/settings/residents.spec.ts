@@ -18,6 +18,7 @@ const stay = (id: number, name: string, fields: Partial<Schemas['TenancyOut']> =
   role: 'TENANT',
   manages: [],
   has_account: true,
+  invited: false,
   start_date: '2026-01-01',
   end_date: null,
   monthly_rent: null,
@@ -53,6 +54,26 @@ describe('the residents panel (H7 of stage 10)', () => {
     expect(rows[2]).toContain('dostęp odcięty')
     expect(wrapper.find('a[href="tel:+48600100200"]').exists()).toBe(true)
     expect(wrapper.find('a[href="mailto:kamil@example.com"]').exists()).toBe(true)
+  })
+
+  it('marks who has not joined yet: to invite again, or to cut off once the stay is over', async () => {
+    const pinia = freshPinia()
+    signIn(pinia, true)
+    const waiting = { has_account: false, invited: true }
+    answers.set('GET /api/apartments/1/tenancies/', [
+      stay(1, 'Ola', waiting),
+      stay(2, 'Kamil', { ...waiting, status: 'ARCHIVED', end_date: '2026-03-31' }),
+    ])
+    answers.set('GET /api/apartments/1/rooms/', [])
+    const { default: TenanciesPanel } = await import('@/views/settings/TenanciesPanel.vue')
+    const wrapper = await mountApp(TenanciesPanel, {}, pinia)
+    await settle()
+    const rows = wrapper.findAll('li')
+    expect(rows[0]!.text()).toContain('czeka na dołączenie')
+    expect(rows[1]!.text()).toContain('bez konta')
+    const actions = wrapper.findAllComponents({ name: 'UiMenu' }).map((m) => (m.props('items') as { label: string }[]).map((i) => i.label))
+    expect(actions[0]).toContain('Wyślij zaproszenie')
+    expect(actions[1]).toContain('Odetnij dostęp po rozliczeniu')
   })
 
   it('names the parts a co-manager runs, only those the apartment uses', async () => {

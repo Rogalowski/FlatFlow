@@ -108,7 +108,7 @@ W dokumentacji FlatFlow (`claude.md` i `FlatFlow_Specyfikacja_Final.docx`) pojaw
 |---|---|---|---|---|
 | **DEV** | `dev` | Praca lokalna (`DEV_MODE=1`, Vite HMR) | `localhost:40088` (Django) + `:5173` (Vite) | Linki Magic Link w konsoli, `ALLOW_PUBLIC_SIGNUP` wg testów |
 | **TEST** *(opcjonalne)* | `test` | Staging na VPS przed produkcją (`DEV_MODE=0`) | do ustalenia (np. `test.flatflow...`) | Bramka Basic Auth, osobna baza DB, temat maili z `[TEST]` |
-| **PROD** | `prod` | Wersja produkcyjna (`DEV_MODE=0`, `DEBUG=False`) | do ustalenia (docelowa domena FlatFlow) | `ALLOW_PUBLIC_SIGNUP=False`, `SECURE_SSL_REDIRECT=True`, realny SMTP |
+| **PROD** | `prod` | Wersja produkcyjna (`DEV_MODE=0`, `DEBUG=False`) | do ustalenia (docelowa domena FlatFlow) | `ALLOW_PUBLIC_SIGNUP=True` (decyzja usera 23.12.2026), `SECURE_SSL_REDIRECT=True`, realny SMTP |
 
 Kluczowe zmienne w `backend/.env` dla FlatFlow:
 - Rdzeń: `APP_NAME=FlatFlow`, `APP_ENV`, `DEBUG`, `SECRET_KEY`, `ALLOWED_HOSTS`, `CSRF_TRUSTED_ORIGINS`, `SITE_URL`, `DEV_MODE`, `VITE_DEV_SERVER_URL`.

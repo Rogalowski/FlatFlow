@@ -9,6 +9,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from apps.accounts.models import User
+from apps.apartments.access import cut_off
 from apps.apartments.models import Apartment, ApartmentModule
 from apps.apartments.services import residents
 from apps.audit.services import Action, Module, diff, record, snapshot
@@ -129,8 +130,10 @@ def _alert(item: MaintenanceItem, now: datetime) -> int:
     item.save(update_fields=["last_notified_at"])
     apartment = item.apartment
     people = {apartment.owner_id: apartment.owner}
+    gone = cut_off(apartment)
     for tenancy in residents(apartment, today):
-        people.setdefault(tenancy.user_id, tenancy.user)
+        if tenancy.user_id not in gone:
+            people.setdefault(tenancy.user_id, tenancy.user)
     context = {
         "item": item.name,
         "due": due,

@@ -1,14 +1,20 @@
 """Spec test 5: handover of a room and cutting the former tenant off after settlement."""
 
 from collections.abc import Callable
-from datetime import date
+from datetime import date, timedelta
 
 import pytest
 from django.core import mail
+from django.core.management import call_command
 from django.test import Client
+from django.utils import timezone
+from pytest_django import Settings
 
 from apps.accounts.models import User
-from apps.apartments.models import Apartment, Room, Tenancy
+from apps.apartments.models import Apartment, OwnershipTransfer, Room, Tenancy
+from apps.cleaning.models import CleaningDutyType, CleaningScheduleSlot, CleaningTaskAssignment
+from apps.maintenance.models import MaintenanceItem
+from apps.notifications.models import Notification
 
 JSON = "application/json"
 
@@ -102,6 +108,136 @@ def test_spec5_link_issued_before_revoking_no_longer_works(
     response = Client().post("/api/auth/verify-token/", {"token": token}, content_type=JSON)
     assert response.status_code == 403
     assert response.json()["code"] == "access_revoked"
+
+
+def test_with_public_signup_the_former_tenant_loses_only_the_apartment(
+    apartment: Apartment,
+    owner: User,
+    kamil: User,
+    kamil_stay: Tenancy,
+    api: Callable[[User], Client],
+    settings: Settings,
+) -> None:
+    settings.ALLOW_PUBLIC_SIGNUP = True
+    owner_client = api(owner)
+    kamil_client = api(kamil)
+    owner_client.post(
+        f"{tenancy_url(kamil_stay)}archive/", {"end_date": "2026-09-30"}, content_type=JSON
+    )
+    owner_client.post(
+        f"{tenancy_url(kamil_stay)}revoke-access/", {"revoked": True}, content_type=JSON
+    )
+
+    # Still logged in, but the apartment is closed to him and gone from every list
+    apartment_url = f"/api/apartments/{apartment.pk}/"
+    response = kamil_client.get(apartment_url)
+    assert (response.status_code, response.json()["code"]) == (403, "access_revoked")
+    mail.outbox.clear()
+    assert request_link(kamil.email) == 204
+    token = str(mail.outbox[-1].body).split("token=")[1].split()[0]
+    kamil_client = Client()
+    response = kamil_client.post("/api/auth/verify-token/", {"token": token}, content_type=JSON)
+    assert response.status_code == 200
+    assert (response.json()["apartments"], response.json()["can_create_apartment"]) == ([], True)
+    assert kamil_client.get("/api/apartments/").json() == []
+    assert kamil_client.get(apartment_url).status_code == 403
+
+    # He may start on his own
+    response = kamil_client.post("/api/apartments/", {"name": "Moje"}, content_type=JSON)
+    assert response.status_code == 201, response.json()
+    assert [a["name"] for a in kamil_client.get("/api/apartments/").json()] == ["Moje"]
+
+
+def test_removing_a_person_closes_every_way_back_to_the_apartment(
+    apartment: Apartment,
+    rooms: list[Room],
+    owner: User,
+    kamil: User,
+    kamil_stay: Tenancy,
+    make_tenancy: Callable[..., Tenancy],
+    make_user: Callable[..., User],
+    api: Callable[[User], Client],
+    settings: Settings,
+) -> None:
+    """An earlier stay in another room, a waiting offer of the apartment, the names at the
+    colors: with public signup he still logs in."""
+    settings.ALLOW_PUBLIC_SIGNUP = True
+    archived = Tenancy.Status.ARCHIVED
+    make_tenancy(kamil, rooms[2], date(2025, 1, 1), date(2025, 12, 31), archived)
+    make_tenancy(make_user("marta@example.com", "Marta"), rooms[0])
+    owner_client, kamil_client = api(owner), api(kamil)
+    base = f"/api/apartments/{apartment.pk}"
+    body = {"email": kamil.email, "display_name": "Kamil"}
+    offer = owner_client.post(f"{base}/transfer/", body, content_type=JSON)
+    assert offer.status_code == 201, offer.json()
+
+    removed = owner_client.post(f"{tenancy_url(kamil_stay)}remove/", {}, content_type=JSON)
+
+    assert removed.status_code == 200, removed.json()
+    assert kamil_client.get(f"{base}/").status_code == 403
+    assert kamil_client.get("/api/ownership-transfers/").json() == []
+    answer = f"/api/ownership-transfers/{offer.json()['id']}/respond/"
+    accepted = kamil_client.post(answer, {"accept": True}, content_type=JSON)
+    assert accepted.status_code == 404
+    assert OwnershipTransfer.objects.get().status == OwnershipTransfer.Status.CANCELLED
+    colors = kamil_client.get("/api/auth/colors/").json()
+    assert {color["taken_by"] for color in colors} == {None}
+
+
+def test_a_cut_off_person_gets_no_news_from_the_apartment(
+    apartment: Apartment,
+    rooms: list[Room],
+    owner: User,
+    kamil: User,
+    make_tenancy: Callable[..., Tenancy],
+    api: Callable[[User], Client],
+) -> None:
+    """Cut off before the end of the stay: he still counts for the costs and the duties."""
+    today = timezone.localdate()
+    make_tenancy(owner, rooms[0])
+    stay = make_tenancy(kamil, rooms[1])
+    owner_client = api(owner)
+    end = {"end_date": f"{today + timedelta(days=14)}"}
+    owner_client.post(f"{tenancy_url(stay)}archive/", end, content_type=JSON)
+    revoked = owner_client.post(
+        f"{tenancy_url(stay)}revoke-access/", {"revoked": True}, content_type=JSON
+    )
+    assert revoked.status_code == 200, revoked.json()
+    sunday = today + timedelta(days=6 - today.weekday())
+    MaintenanceItem.objects.create(
+        apartment=apartment, name="Filtr", last_done_date=today, interval_days=1
+    )
+    kitchen = CleaningDutyType.objects.create(apartment=apartment, name="Kuchnia")
+    for monday, day in ((sunday - timedelta(days=6), today), (sunday + timedelta(days=1), None)):
+        slot = CleaningScheduleSlot.objects.create(
+            apartment=apartment,
+            iso_year=monday.isocalendar().year,
+            iso_week=monday.isocalendar().week,
+            week_start=monday,
+            week_end=monday + timedelta(days=6),
+        )
+        for person in (owner, kamil):
+            duty = CleaningTaskAssignment.objects.create(
+                schedule_slot=slot, duty_type=kitchen, assigned_date=day
+            )
+            duty.assigned_users.add(person)
+    Notification.objects.all().delete()
+    mail.outbox.clear()
+
+    bought = {"amount": "20.00", "description": "Sól", "expense_date": f"{today}"}
+    url = f"/api/apartments/{apartment.pk}/expenses/"
+    assert owner_client.post(url, bought, content_type=JSON).status_code == 201
+    call_command("send_reminders", now=f"{today}T09:00", verbosity=0)
+    call_command("send_reminders", now=f"{sunday}T18:00", verbosity=0)
+    his = CleaningTaskAssignment.objects.filter(assigned_users=owner).latest("pk")
+    swap = {"source_assignment_id": his.pk, "target_user_id": kamil.pk}
+    refused = owner_client.post("/api/cleaning-swaps/", swap, content_type=JSON)
+
+    assert (refused.status_code, refused.json()["code"]) == (400, "invalid_target")
+    assert list(Notification.objects.filter(recipient=kamil).values_list("event_type")) == []
+    told = set(Notification.objects.filter(recipient=owner).values_list("event_type", flat=True))
+    assert told == {"MAINTENANCE_DUE", "CLEANING_DAY", "CLEANING_WEEK"}
+    assert {address for message in mail.outbox for address in message.to} == {owner.email}
 
 
 def test_spec5_tenant_of_another_apartment_keeps_that_access(

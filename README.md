@@ -159,6 +159,10 @@ install -d -m 700 -o flatflow -g flatflow /cytrus/mieszkownik
 apt-get update && apt-get install -y curl tar rsync postgresql-client
 # pg_dump musi mieć wersję główną >= serwera bazy (inaczej odmówi zrzutu):
 pg_dump --version
+# Logi najwyżej rok, tyle podaje polityka prywatności (dotyczy wszystkich aplikacji na VPS):
+install -d /etc/systemd/journald.conf.d
+printf '[Journal]\nMaxRetentionSec=1year\n' > /etc/systemd/journald.conf.d/retention.conf
+systemctl restart systemd-journald
 psql -h mws03.mikr.us -p 53337 -U flatflow -d flatflow -tAc 'show server_version'
 ```
 
@@ -291,7 +295,12 @@ journalctl --user -u flatflow-prod-reminders -n 50   # przypomnienia (co 15 min)
 journalctl --user -u flatflow-prod-deliver -n 50     # Telegram / WhatsApp (co minutę)
 journalctl --user -u flatflow-prod-backup -n 50      # kopie
 systemctl --user list-timers 'flatflow-*'
+journalctl --user -u flatflow-prod --no-pager -o short-iso | head -1   # najstarszy wpis
+grep -rh '^MaxRetentionSec' /etc/systemd/journald.conf /etc/systemd/journald.conf.d   # limit
 ```
+
+Bez `MaxRetentionSec` (krok 1) journald usuwa stare wpisy dopiero, gdy zajmą za dużo miejsca, więc
+mogą leżeć dłużej, niż mówi polityka prywatności.
 
 ### 7. Powiadomienia Telegram i WhatsApp (opcjonalne)
 

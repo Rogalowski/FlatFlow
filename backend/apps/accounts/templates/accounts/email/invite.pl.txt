@@ -8,6 +8,9 @@ Kliknij, aby dołączyć:
 
 {{ link }}
 
+Po dołączeniu {{ apartment.owner.display_name }} zobaczy dane z Twojego konta: imię, nazwisko, telefon i e-mail.
+Jeśli nie znasz tej osoby, zignoruj tę wiadomość.
+
 Link działa jeden raz i wygasa po {{ ttl_hours }} h. Później zalogujesz się, podając swój adres
 e-mail na stronie logowania.
 {% endautoescape %}

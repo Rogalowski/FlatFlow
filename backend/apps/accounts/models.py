@@ -60,6 +60,10 @@ class User(AbstractBaseUser, PermissionsMixin):
     # False: a person added by name only (a child in a family, D5 of stage 13). The e-mail is
     # then a placeholder; nobody can log in until a real one is added
     has_account = models.BooleanField(default=True)
+    # The address an owner typed in for a person who has not accepted the invitation yet (then
+    # ``has_account`` is False). Until the link from the mail is opened nothing joins this person
+    # with the account that may have this address (``joining.py``)
+    invited_email = models.EmailField(blank=True, db_index=True)
     # A person of a visitor's copy of the public demo (stage 14): goes away with the copy, never
     # logs in with a link and gets no mail
     demo = models.ForeignKey(
@@ -82,6 +86,11 @@ class User(AbstractBaseUser, PermissionsMixin):
     def __str__(self) -> str:
         return self.email
 
+    @property
+    def mail_address(self) -> str:
+        """Where a link for this person goes: the own address, or the one they are invited to."""
+        return self.email if self.has_account else self.invited_email
+
     def clean(self) -> None:
         super().clean()
         self.email = self.email.strip().lower()  # as the API stores it (admin forms)
@@ -97,6 +106,9 @@ class MagicLoginToken(models.Model):
         DELETE = "DELETE"  # confirms deleting the account (K6 of stage 7), never logs in
 
     token_hash = models.CharField(max_length=64, unique=True)
+    # Where the link went. It proves only that this mailbox is somebody's: when the user has
+    # another address by now, the link is worth nothing (nor is one from before this field)
+    address = models.EmailField(blank=True)
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="magic_tokens")
     purpose = models.CharField(max_length=6, choices=Purpose.choices)
     apartment = models.ForeignKey(
@@ -108,6 +120,17 @@ class MagicLoginToken(models.Model):
 
     def __str__(self) -> str:
         return f"{self.purpose} for user {self.user_id}"
+
+
+class InvitationSent(models.Model):
+    """An invitation mailed for an owner; the daily limit counts recent rows. Not the tokens: they
+    go away with a deleted apartment."""
+
+    owner = models.ForeignKey(User, on_delete=models.CASCADE, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self) -> str:
+        return f"by user {self.owner_id} at {self.created_at}"
 
 
 class LinkRequest(models.Model):

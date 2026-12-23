@@ -173,7 +173,8 @@ class RoomOut(Schema):
 class TenancyCreateIn(Schema):
     """New stay; ``monthly_rent`` omitted = the room's base rent, ``null`` = no rent. A tenant of
     a rental needs a last name and a phone, everybody outside a family an e-mail (D5, D6 of stage
-    13); an existing account keeps what it has."""
+    13). The person joins by accepting the invitation; an account they have already keeps its
+    data."""
 
     room_id: int
     email: Email | None = None
@@ -189,9 +190,9 @@ class TenancyCreateIn(Schema):
 
 
 class TenancyPatch(PatchSchema):
-    """``last_name`` / ``phone``: the owner fills an empty field of the person (K9); ``email``:
-    a person without an account gets one and an invitation; ``display_name``: only of a person
-    without an account (nobody else can correct it)."""
+    """``last_name`` / ``phone``: the owner fills an empty field of the person (K9). Of a person
+    without an account, also one who has not accepted the invitation yet, he corrects every field:
+    ``display_name``, and ``email``, which invites them to that address."""
 
     NULLABLE: ClassVar[frozenset[str]] = frozenset({"end_date", "monthly_rent"})
 
@@ -242,9 +243,10 @@ def _sees_private(obj: Tenancy, context: dict[str, Any]) -> bool:
 
 def _sees_contact(obj: Tenancy, context: dict[str, Any]) -> bool:
     """E-mail, last name, phone: as ``_sees_private``, but a deleted account is anonymous
-    (H7 of stage 10) and a person without an account has only a name."""
+    (H7 of stage 10) and a person added by name only has nothing else."""
     user = obj.user
-    return user.removed_at is None and user.has_account and _sees_private(obj, context)
+    has_contact = user.has_account or user.invited_email != ""
+    return user.removed_at is None and has_contact and _sees_private(obj, context)
 
 
 def _is_owner(obj: Tenancy, context: dict[str, Any]) -> bool:
@@ -256,7 +258,8 @@ class TenancyOut(Schema):
     are visible to the owner and to the person themselves (the rent also when the owner shares
     rents with the residents, R1 of stage 8), the access flags only to the owner. A deleted
     account (``account_removed``) has no contact data for anybody, nor has a person without an
-    account (``has_account``)."""
+    account (``has_account``). ``invited``: such a person with an address, who has not joined yet;
+    the owner sees what he typed in himself, never the data of an account with that address."""
 
     id: int
     room_id: int
@@ -270,6 +273,7 @@ class TenancyOut(Schema):
     role: str
     manages: list[ApartmentModule]
     has_account: bool
+    invited: bool
     start_date: date
     end_date: date | None
     monthly_rent: Decimal | None
@@ -287,6 +291,10 @@ class TenancyOut(Schema):
         return obj.user.has_account
 
     @staticmethod
+    def resolve_invited(obj: Tenancy) -> bool:
+        return obj.user.invited_email != ""
+
+    @staticmethod
     def resolve_room_name(obj: Tenancy) -> str:
         return obj.room.name
 
@@ -300,7 +308,7 @@ class TenancyOut(Schema):
 
     @staticmethod
     def resolve_email(obj: Tenancy, context: dict[str, Any]) -> str | None:
-        return obj.user.email if _sees_contact(obj, context) else None
+        return (obj.user.invited_email or obj.user.email) if _sees_contact(obj, context) else None
 
     @staticmethod
     def resolve_last_name(obj: Tenancy, context: dict[str, Any]) -> str | None:
@@ -335,11 +343,11 @@ class ReplaceOut(Schema):
 
 
 class TransferIn(Schema):
-    """The next owner by e-mail. An address without an account needs the person's name (K5 of
-    stage 7, D6 of stage 13); an existing account keeps its data."""
+    """The next owner by e-mail and name (K5 of stage 7, D6 of stage 13); an existing account
+    keeps its data."""
 
     email: Email
-    display_name: DisplayName | None = None
+    display_name: DisplayName
     last_name: LastName | None = None
     phone: PersonPhone | None = None
     preferred_language: Language = Language.PL
@@ -350,6 +358,8 @@ class RespondIn(Schema):
 
 
 class TransferOut(Schema):
+    """``to_name``: for the sender the address he typed in, until the person accepts."""
+
     id: int
     apartment_id: int
     apartment_name: str
@@ -371,4 +381,7 @@ class TransferOut(Schema):
 
     @staticmethod
     def resolve_to_name(obj: OwnershipTransfer, context: dict[str, Any]) -> str:
+        accepted = obj.status == OwnershipTransfer.Status.ACCEPTED
+        if not accepted and context["request"].user.pk != obj.to_user_id:
+            return obj.to_user.email
         return person_name(obj.to_user, viewer_language(context))

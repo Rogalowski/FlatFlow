@@ -93,6 +93,7 @@ drugi przebieg w tym samym oknie wysyła 0.
 Rodzaje mieszkań, współprowadzący (każda część osobno) i osoby bez konta (Etap 13): `apps/apartments/tests/test_kinds.py`
 (uprawnienia każdego przełączonego endpointu), `apps/utilities/tests/test_family.py`; śmieci:
 `apps/waste/tests/test_waste.py`. Nowy endpoint zapisu dopisz do tabeli w `test_kinds.py`.
+Zaproszenia i publiczna rejestracja: `apps/accounts/tests/test_joining.py` (właściciel nie poznaje cudzego konta).
 Demo (Etap 14): `apps/demo/tests/test_demo.py` i `e2e/test_demo.py`. Funkcję, która wysyła wiadomość, zapisuje plik
 albo szuka konta po adresie, dopisz do `test_what_the_demo_cannot_do`.
 

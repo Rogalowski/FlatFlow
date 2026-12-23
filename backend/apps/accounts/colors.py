@@ -84,15 +84,12 @@ def apartment_user_colors(
 
 
 def taken_colors_for(user: User) -> dict[str, str]:
-    """Map ``color_hex -> display_name`` for other users in any apartment shared with ``user``."""
+    """Map ``color_hex -> display_name`` for other users in any apartment ``user`` may see (not
+    one they are cut off from: the names tell who lives there now)."""
     from apps.accounts.models import User
-    from apps.apartments.models import Apartment
+    from apps.apartments.access import member_apartments
 
-    apt_ids = list(
-        Apartment.objects.filter(Q(owner=user) | Q(tenancies__user=user))
-        .distinct()
-        .values_list("pk", flat=True)
-    )
+    apt_ids = [apartment.pk for apartment in member_apartments(user)]
     if not apt_ids:
         return {}
     co_users = (

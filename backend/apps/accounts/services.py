@@ -10,7 +10,7 @@ from uuid import uuid4
 from django.conf import settings
 from django.core.mail import send_mail
 from django.db import IntegrityError, transaction
-from django.db.models import Q
+from django.db.models import QuerySet
 from django.http import HttpRequest
 from django.template.loader import render_to_string
 from django.utils import timezone
@@ -18,9 +18,9 @@ from django.utils.text import slugify
 from ninja.utils import check_csrf
 
 from apps.accounts.colors import USER_COLOR_PALETTE, taken_colors_for
-from apps.accounts.models import LinkRequest, MagicLoginToken, User
-from apps.apartments.access import is_locked_out
-from apps.apartments.models import Apartment
+from apps.accounts.models import InvitationSent, LinkRequest, MagicLoginToken, User
+from apps.apartments.access import is_locked_out, member_apartments
+from apps.apartments.models import Apartment, Tenancy
 from apps.core.errors import ApiError
 
 if TYPE_CHECKING:
@@ -29,6 +29,8 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 # Tokens that open a session; ``DELETE`` only confirms deleting the account (K6 of stage 7)
 LOGIN_PURPOSES = (MagicLoginToken.Purpose.LOGIN, MagicLoginToken.Purpose.INVITE)
+INVITATIONS_PER_DAY = 20
+UNCONFIRMED_ACCOUNT_TTL = timedelta(days=180)  # the privacy policy says six months
 
 
 def sha256(value: str) -> str:
@@ -86,32 +88,16 @@ def check_rate_limit(email: str, ip: str) -> None:
     LinkRequest.objects.create(email_hash=email_hash, ip=ip)
 
 
-def get_or_create_user(
-    email: str, display_name: str, language: str, last_name: str = "", phone: str = ""
-) -> User:
-    """Existing account by e-mail (its name and language stay; only an empty last name or
-    phone is filled in, K7 of stage 7), or a new one. A person of the demo joins nobody."""
-    user = User.objects.filter(email=email).first()
-    if user is not None:
-        refuse_demo(user)
-    if user is None:
-        return User.objects.create_user(
-            email,
-            display_name=display_name,
-            preferred_language=language,
-            last_name=last_name,
-            phone=phone,
-        )
-    filled = [
-        field
-        for field, value in (("last_name", last_name), ("phone", phone))
-        if value and not getattr(user, field)
-    ]
-    for field in filled:
-        setattr(user, field, last_name if field == "last_name" else phone)
-    if filled:
-        user.save(update_fields=filled)
-    return user
+def count_invitation(owner: User) -> None:
+    """Record an invitation mailed for ``owner``, or raise 429 over the daily limit: with public
+    signup anybody could write to strangers through our server. Inside a transaction."""
+    User.objects.select_for_update().filter(pk=owner.pk).first()
+    since = timezone.now() - timedelta(days=1)
+    sent = InvitationSent.objects.filter(owner=owner, created_at__gte=since).count()
+    if sent >= INVITATIONS_PER_DAY:
+        logger.warning("Security: daily invitation limit hit by user %s", owner.pk)
+        raise ApiError(429, "invite_limit", "Too many invitations today")
+    InvitationSent.objects.create(owner=owner)
 
 
 def create_person(
@@ -122,10 +108,12 @@ def create_person(
     has_account: bool = False,
     last_name: str = "",
     phone: str = "",
+    invited_email: str = "",
 ) -> User:
     """Somebody without an account (a child in a family, D5 of stage 13): a name with a reserved
-    address, to which no mail goes; login, sign-up and invitations leave them out. With ``demo``
-    a person of that copy, also one shown as having an account."""
+    address, to which no mail goes; login and sign-up leave them out. With ``invited_email`` a
+    person who has not accepted the invitation yet. With ``demo`` a person of that copy, also one
+    shown as having an account."""
     return User.objects.create_user(
         f"person-{uuid4().hex}@no-account.invalid" if demo is None else demo_email(display_name),
         display_name=display_name,
@@ -133,6 +121,7 @@ def create_person(
         last_name=last_name,
         phone=phone,
         has_account=has_account,
+        invited_email=invited_email,
         demo=demo,
     )
 
@@ -149,9 +138,10 @@ def give_account(user: User, email: str) -> None:
     demo the typed address is neither looked up nor kept (stage 14)."""
     user.email = email if user.demo_id is None else demo_email(user.display_name)
     user.has_account = True
+    user.invited_email = ""
     try:
         with transaction.atomic():
-            user.save(update_fields=["email", "has_account"])
+            user.save(update_fields=["email", "has_account", "invited_email"])
             user.notifications.all().delete()
     except IntegrityError as exc:
         raise ApiError(409, "email_taken", "The address already has an account") from exc
@@ -160,6 +150,7 @@ def give_account(user: User, email: str) -> None:
 def send_link(user: User, purpose: str, apartment: Apartment | None = None) -> str:
     """Create a one-time token and mail its link to the user, in the user's language; returns
     the link. ``DELETE``: the confirmation of deleting the account (its own page and mail)."""
+    address = user.mail_address
     refuse_demo(user)
     raw = secrets.token_urlsafe(32)
     invite = purpose == MagicLoginToken.Purpose.INVITE
@@ -173,6 +164,7 @@ def send_link(user: User, purpose: str, apartment: Apartment | None = None) -> s
     )
     MagicLoginToken.objects.create(
         token_hash=sha256(raw),
+        address=address,
         user=user,
         purpose=purpose,
         apartment=apartment,
@@ -190,43 +182,79 @@ def send_link(user: User, purpose: str, apartment: Apartment | None = None) -> s
         },
     )
     subject, body = text.split("\n", 1)
-    send_mail(" ".join(subject.split()), body.strip() + "\n", None, [user.email])
+    send_mail(" ".join(subject.split()), body.strip() + "\n", None, [address])
     if settings.DEBUG:
         # The console mail is quoted-printable (the token is mangled there): print it plainly
-        logger.info("Magic link (%s) for %s: %s", purpose, user.email, link)
+        logger.info("Magic link (%s) for %s: %s", purpose, address, link)
     return link
+
+
+def _may_log_in(user: User) -> bool:
+    return user.is_active and user.has_account and user.demo_id is None and not is_locked_out(user)
 
 
 def request_login_link(email: str, ip: str) -> str | None:
     """Mail a login link if the account exists and may log in; the caller cannot tell which.
-    Returns the link only with ``MAGIC_LINK_IN_RESPONSE`` (development)."""
+    An address without an account gets its newest waiting invitation again, once no link in it
+    works any more: the text is the owner's, and this way anybody could send it. Returns the
+    link only with ``MAGIC_LINK_IN_RESPONSE`` (development)."""
     check_rate_limit(email, ip)
-    user = User.objects.filter(email=email, is_active=True, has_account=True, demo=None).first()
-    if user is None or is_locked_out(user):
-        return None
-    link = send_link(user, MagicLoginToken.Purpose.LOGIN)
+    link = None
+    user = User.objects.filter(email=email).first()
+    if user is None:
+        links = MagicLoginToken.objects.filter(
+            address=email, used_at=None, expires_at__gt=timezone.now()
+        )
+        waiting = Tenancy.objects.filter(
+            user__invited_email=email, user__has_account=False, access_revoked=False
+        ).exclude(user__in=links.values("user"))
+        waiting = waiting.exclude(status=Tenancy.Status.ARCHIVED)  # as in ``invite``
+        stay = waiting.select_related("user", "apartment__owner").order_by("-pk").first()
+        if stay is not None:
+            link = send_link(stay.user, MagicLoginToken.Purpose.INVITE, stay.apartment)
+    elif _may_log_in(user):
+        link = send_link(user, MagicLoginToken.Purpose.LOGIN)
     return link if settings.MAGIC_LINK_IN_RESPONSE else None
 
 
+def unconfirmed_accounts() -> QuerySet[User]:
+    """Accounts nobody has ever logged in to (the sign-up form, an offered apartment): the address
+    may be somebody else's. Without those with a stay or an apartment (the seeds) and those of
+    the administrators."""
+    return User.objects.filter(
+        last_login=None,
+        is_active=True,
+        is_staff=False,
+        is_superuser=False,
+        has_account=True,
+        demo=None,
+        tenancies=None,
+        owned_apartments=None,
+    )
+
+
 def signup(email: str, display_name: str, language: str, ip: str) -> None:
-    """Public signup (``ALLOW_PUBLIC_SIGNUP``): new account if needed, then a login link.
-    An existing account is never changed: the caller does not prove he owns the address."""
+    """Public signup (``ALLOW_PUBLIC_SIGNUP``): new account if needed, then a login link. The
+    caller does not prove he owns the address, so an existing account is never changed, only one
+    nobody has confirmed yet: the name in it may be somebody else's joke."""
     if not settings.ALLOW_PUBLIC_SIGNUP:
         raise ApiError(403, "signup_disabled", "Public signup is disabled")
     check_rate_limit(email, ip)
-    user = User.objects.filter(email=email).first() or get_or_create_user(
-        email, display_name, language
+    unconfirmed_accounts().filter(email=email).update(
+        display_name=display_name, preferred_language=language
     )
-    may_log_in = user.is_active and user.has_account and user.demo_id is None
-    if may_log_in and not is_locked_out(user):
+    user = User.objects.filter(email=email).first() or User.objects.create_user(
+        email, display_name=display_name, preferred_language=language
+    )
+    if _may_log_in(user):
         send_link(user, MagicLoginToken.Purpose.LOGIN)
 
 
 def consume_token(
     raw: str, purposes: tuple[str, ...] = LOGIN_PURPOSES, user: User | None = None
-) -> User:
-    """Use up a valid token of one of ``purposes`` and return its user (a deletion link never
-    logs in, a login link never deletes). With ``user`` a token of anybody else is refused
+) -> MagicLoginToken:
+    """Use up a valid token of one of ``purposes`` and return it (a deletion link never logs in, a
+    login link never deletes). With ``user`` a token of anybody else is refused
     without being used up."""
     now = timezone.now()
     tokens = MagicLoginToken.objects.select_related("user").filter(
@@ -241,13 +269,13 @@ def consume_token(
     # Conditional update: of two concurrent requests with the same token only one wins
     if not MagicLoginToken.objects.filter(pk=token.pk, used_at__isnull=True).update(used_at=now):
         raise ApiError(400, "invalid_token", "The link is invalid or has expired")
-    if not token.user.is_active:
-        logger.warning("Security: link token of the inactive user %s", token.user_id)
+    if not token.user.is_active or token.user.mail_address != token.address:
+        logger.warning("Security: link token of the inactive or changed user %s", token.user_id)
         raise ApiError(400, "invalid_token", "The link is invalid or has expired")
     if is_locked_out(token.user):
         logger.warning("Security: link token of the cut-off user %s", token.user_id)
         raise ApiError(403, "access_revoked", "Access to the apartment has been revoked")
-    return token.user
+    return token
 
 
 def end_sessions(user: User) -> None:
@@ -268,11 +296,7 @@ def update_profile(user: User, changes: dict[str, Any]) -> User:
         return user
     with transaction.atomic():
         if "color_hex" in changes:
-            apt_ids = list(
-                Apartment.objects.filter(Q(owner=user) | Q(tenancies__user=user))
-                .distinct()
-                .values_list("pk", flat=True)
-            )
+            apt_ids = [apartment.pk for apartment in member_apartments(user)]
             if apt_ids:
                 list(Apartment.objects.select_for_update().filter(pk__in=apt_ids).order_by("pk"))
             taken = taken_colors_for(user)

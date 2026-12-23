@@ -95,8 +95,8 @@ const ownStay = computed(() => props.tenancy?.user_id === session.me?.id)
 /** The new person is the owner: no last name or phone needed, no role to give. */
 const addsSelf = computed(() => form.email.trim().toLowerCase() === session.me?.email)
 const needsContact = computed(() => session.isRental && !addsSelf.value)
-/** A person without an account (a child in a family): the owner corrects the name, or adds an
- *  address, which gives them an account. */
+/** A person without an account (a child in a family, or somebody who has not accepted the
+ *  invitation yet): the owner corrects what he typed in; a new address invites them. */
 const nameless = computed(() => props.mode === 'edit' && !!props.tenancy && !props.tenancy.has_account && !props.tenancy.account_removed)
 /** Somebody who logs in, outside a rental, may help to run the home. */
 const canHelp = computed(() => {
@@ -105,10 +105,18 @@ const canHelp = computed(() => {
   if (props.mode !== 'edit' || ownStay.value || props.tenancy?.status === 'ARCHIVED') return false
   return !nameless.value || form.email.trim() !== ''
 })
-/** Only somebody else with an account has an access to cut off. */
-const cutsOff = computed(() => props.mode === 'remove' && !ownStay.value && !!props.tenancy?.has_account)
-/** Edit: which private fields of the person are still empty (the owner may fill those). */
-const missing = computed(() => ({ last_name: !props.tenancy?.last_name, phone: !props.tenancy?.phone }))
+/** Only somebody else with an account, or a link to join with, has an access to cut off. */
+const cutsOff = computed(() => props.mode === 'remove' && !ownStay.value && !!(props.tenancy?.has_account || props.tenancy?.invited))
+/** Edit: the private fields the owner may write, only the empty ones of somebody with an account. */
+const writable = computed(() => ({
+  last_name: nameless.value || !props.tenancy?.last_name,
+  phone: nameless.value || !props.tenancy?.phone,
+}))
+/** What the owner typed in a field of the person, unless it is empty or as it was. */
+function changed(field: 'display_name' | 'email' | 'last_name' | 'phone') {
+  const value = form[field].trim()
+  return value && value !== props.tenancy?.[field] ? { [field]: value } : {}
+}
 const room = computed(() => props.rooms.find((r) => r.id === (props.mode === 'create' ? form.room_id : props.tenancy?.room_id)))
 /** Empty rent: the room's base rent for a new stay (field omitted), none when editing (null). */
 const rentHint = computed(() =>
@@ -142,10 +150,9 @@ async function save() {
     } else if (props.mode === 'edit') {
       // The owner fills an empty last name or phone of the person, never changes one (K9)
       const profile = {
-        ...(missing.value.last_name && form.last_name.trim() ? { last_name: form.last_name.trim() } : {}),
-        ...(missing.value.phone && form.phone.trim() ? { phone: form.phone.trim() } : {}),
-        ...(nameless.value && form.display_name.trim() !== props.tenancy?.display_name ? { display_name: form.display_name.trim() } : {}),
-        ...(nameless.value && form.email.trim() ? { email: form.email.trim() } : {}),
+        ...(writable.value.last_name ? changed('last_name') : {}),
+        ...(writable.value.phone ? changed('phone') : {}),
+        ...(nameless.value ? { ...changed('display_name'), ...changed('email') } : {}),
         // Only when changed. A part switched off in the apartment is not shown here: it stays when
         // nothing changed, and is taken away with a new choice (no role the owner does not see)
         ...(canHelp.value && MODULES.some((m) => form.manages.includes(m.value) !== managedNow().includes(m.value)) ? { manages: form.manages } : {}),
@@ -256,22 +263,22 @@ async function save() {
         </label>
         <template v-if="tenancy?.status !== 'ARCHIVED'">
           <label class="flex flex-col gap-1.5 text-sm font-medium">
-            <span>{{ t('auth.email') }} <span class="font-normal text-muted">({{ t('common.optional') }})</span></span>
-            <input v-model="form.email" type="email" class="field">
+            <span>{{ t('auth.email') }} <span v-if="!tenancy?.invited" class="font-normal text-muted">({{ t('common.optional') }})</span></span>
+            <input v-model="form.email" type="email" :required="tenancy?.invited" class="field">
           </label>
           <p class="-mt-2 text-xs text-muted sm:col-span-2">
-            {{ t('settings.emailLater') }}
+            {{ t(tenancy?.invited ? 'settings.emailWaiting' : 'settings.emailLater') }}
           </p>
         </template>
       </template>
       <template v-if="mode === 'edit' && !session.isFamily">
         <label class="flex flex-col gap-1.5 text-sm font-medium">
           {{ t('auth.lastName') }}
-          <input v-model="form.last_name" maxlength="100" class="field" :disabled="!missing.last_name">
+          <input v-model="form.last_name" maxlength="100" class="field" :disabled="!writable.last_name">
         </label>
         <label class="flex flex-col gap-1.5 text-sm font-medium">
           {{ t('auth.phone') }}
-          <input v-model="form.phone" type="tel" maxlength="30" :placeholder="t('auth.phoneHint')" class="field" :disabled="!missing.phone">
+          <input v-model="form.phone" type="tel" maxlength="30" :placeholder="t('auth.phoneHint')" class="field" :disabled="!writable.phone">
         </label>
       </template>
       <label v-if="(adding || mode === 'edit') && !session.isFamily" class="flex flex-col gap-1.5 text-sm font-medium">
@@ -282,10 +289,15 @@ async function save() {
       <p v-if="session.isDemo && form.email.trim() && !addsSelf && (adding || nameless)" class="text-sm text-muted sm:col-span-2">
         {{ t('demo.email') }}
       </p>
-      <label v-else-if="adding && form.email.trim()" class="flex items-center gap-2 text-sm sm:col-span-2">
-        <input v-model="form.send_invite" type="checkbox" class="check">
-        {{ t('settings.sendInvite') }}
-      </label>
+      <div v-else-if="adding && form.email.trim() && !addsSelf" class="text-sm sm:col-span-2">
+        <label class="flex items-center gap-2">
+          <input v-model="form.send_invite" type="checkbox" class="check">
+          {{ t('settings.sendInvite') }}
+        </label>
+        <p class="mt-1 text-xs text-muted">
+          {{ t('settings.inviteHint') }}
+        </p>
+      </div>
       <div class="flex justify-end gap-2 sm:col-span-2">
         <UiButton variant="ghost" @click="visible = false">
           {{ t('common.cancel') }}

@@ -188,7 +188,10 @@ function disconnectTelegram() {
         </tbody>
       </table>
 
-      <div v-if="data.data.value.telegram_available" class="mt-2 flex flex-wrap items-center gap-2 rounded-lg border border-line p-3 text-sm">
+      <p v-if="data.data.value.telegram_available || data.data.value.whatsapp_available" class="mt-2 text-xs text-muted">
+        {{ t('channels.outside') }}
+      </p>
+      <div v-if="data.data.value.telegram_available" class="flex flex-wrap items-center gap-2 rounded-lg border border-line p-3 text-sm">
         <span class="mr-auto font-medium">{{ t('channels.channel.telegram') }}</span>
         <template v-if="data.data.value.telegram_connected">
           <span class="text-ok">{{ t('channels.connected') }}</span>

@@ -75,6 +75,11 @@ function length(x: Tenancy): string {
   return t('settings.days', Math.round((Date.parse(end) - Date.parse(x.start_date)) / 86_400_000))
 }
 
+/** Somebody to invite or to cut off: with an account, or with an address the owner typed in. */
+function reachable(x: Tenancy): boolean {
+  return x.has_account || x.invited
+}
+
 function fullName(x: Tenancy): string {
   return x.last_name ? `${x.display_name} ${x.last_name}` : x.display_name
 }
@@ -108,7 +113,7 @@ function actionsFor(x: Tenancy): MenuItem[] {
   // Only what the backend allows for this stay (status and role), so nothing ends in 4xx
   const items: MenuItem[] = [{ label: t('settings.tenancyMode.edit'), command: () => open('edit', x) }]
   if (!archivedStay) {
-    if (tenant && x.has_account && !session.isDemo) {
+    if (tenant && reachable(x) && !session.isDemo) {
       items.push({
         label: t('settings.invite'),
         command: () => act(() => call(api.POST('/api/apartments/{apartment_id}/tenancies/{tenancy_id}/invite/', { params: { path: ids } })), t('settings.invited')),
@@ -122,7 +127,7 @@ function actionsFor(x: Tenancy): MenuItem[] {
     items.push({ label: t('settings.tenancyMode.archive'), command: () => open('archive', x) })
     // A stay that has not started changes its dates instead (H8 of stage 10)
     if (x.status === 'ACTIVE') items.push({ label: t('settings.tenancyMode.remove'), command: () => open('remove', x) })
-  } else if (tenant && x.has_account) {
+  } else if (tenant && reachable(x)) {
     items.push({
       label: x.access_revoked ? t('settings.restoreAccess') : t('settings.revokeAccess'),
       command: () => revoke(x),
@@ -194,7 +199,8 @@ function revoke(x: Tenancy) {
               <PersonBadge :name="fullName(x)" :color="x.color_hex" />
               <span v-if="x.role === 'OWNER_RESIDENT'" class="text-xs text-muted">{{ t(session.isRental ? 'shell.owner' : 'shell.lead') }}</span>
               <span v-if="managed(x)" class="rounded-full bg-tint px-2 py-0.5 text-xs text-accent">{{ managed(x) }}</span>
-              <span v-if="!x.has_account && !x.account_removed" class="rounded-full bg-canvas px-2 py-0.5 text-xs text-muted">{{ t('settings.noAccount') }}</span>
+              <span v-if="x.invited && x.status !== 'ARCHIVED'" class="rounded-full bg-warn-tint px-2 py-0.5 text-xs text-warn">{{ t('settings.notJoined') }}</span>
+              <span v-else-if="!x.has_account && !x.account_removed" class="rounded-full bg-canvas px-2 py-0.5 text-xs text-muted">{{ t('settings.noAccount') }}</span>
               <span v-if="x.account_removed" class="rounded-full bg-canvas px-2 py-0.5 text-xs text-muted">{{ t('settings.accountRemoved') }}</span>
             </p>
             <p class="text-xs text-muted">

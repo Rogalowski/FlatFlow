@@ -56,7 +56,7 @@ przed Etapem 2), **Q** = pytanie otwarte.
 | D7 | Token: `secrets.token_urlsafe(32)`, w bazie SHA-256 hex; link `{SITE_URL}/auth/magic?token=...`; jednorazowość przez warunkowy `UPDATE ... WHERE used_at IS NULL` | P |
 | D8 | `request-link` zawsze 204 (nieznany e-mail, konto zablokowane, wysłany link): brak enumeracji kont w treści odpowiedzi. Zaakceptowane do Etapu 5: znane konto odpowiada wolniej (synchroniczny SMTP), więc enumeracja po czasie odpowiedzi jest możliwa | P |
 | D9 | Unieważnienie sesji przez zmianę hasha sesji użytkownika (`set_unusable_password()`), mechanizm Django znany ze zmiany hasła — działa dla wszystkich sesji bez przeszukiwania tabeli | P |
-| D10 | `access_revoked` tylko na pobycie `ARCHIVED`, przełącznik (wartość `false` przywraca). 403 `access_revoked`, gdy wszystkie pobyty użytkownika w mieszkaniu są odcięte. Użytkownik „zablokowany” = ma odcięty pobyt i żadnego innego dostępu (własne mieszkanie albo nieodcięty pobyt): brak linku, `verify-token` → 403, sesje kończą się (kolejne żądania → 401) | P |
+| D10 | `access_revoked` tylko na pobycie `ARCHIVED`, przełącznik (wartość `false` przywraca). 403 `access_revoked`, gdy wszystkie pobyty użytkownika w mieszkaniu są odcięte. Użytkownik „zablokowany” = ma odcięty pobyt i żadnego innego dostępu (własne mieszkanie albo nieodcięty pobyt): brak linku, `verify-token` → 403, sesje kończą się (kolejne żądania → 401). Przy publicznej rejestracji konto zostaje otwarte (E14 Etapu 14) | P |
 | D11 | Zarchiwizowany, nieodcięty lokator zachowuje podgląd mieszkania (historia, wpłaty) | P |
 | D12 | Tworzenie mieszkań: przy `ALLOW_PUBLIC_SIGNUP=False` tylko `is_staff` (pierwszy właściciel z `createsuperuser`, potwierdzone 2026-12-19) i użytkownicy, którzy już są Ownerem; zaproszony lokator nie może (403 `apartment_creation_not_allowed`). Przy `True` każdy zalogowany. Owner przy dodawaniu pobytu dla istniejącego konta widzi jego prawdziwe `display_name` — akceptowalne, bo Ownerzy są zaufani w trybie prywatnym; do przemyślenia przed publiczną rejestracją | U |
 | D13 | Pierwszy właściciel: `manage.py createsuperuser --noinput` (`DJANGO_SUPERUSER_EMAIL`, `DJANGO_SUPERUSER_DISPLAY_NAME`), potem Magic Link. Django admin działa po zalogowaniu linkiem (`is_staff`) | U |
@@ -92,7 +92,7 @@ publicznych POST, IDOR obiektów podrzędnych z innego mieszkania).
 Zaakceptowane i opisane: enumeracja po czasie odpowiedzi (D8), wyścig limitu (D5), limit rozmiaru
 uploadu przez proxy (D25), `ACTIVE` po minionym `end_date` (D16), admin może usunąć pobyt (D17).
 Odłożone: przy `ALLOW_PUBLIC_SIGNUP=True` konto powstaje przed potwierdzeniem e-maila (cudzy adres
-z wybraną nazwą) — do rozwiązania przed włączeniem publicznej rejestracji.
+z wybraną nazwą) — rozwiązane w Etapie 14 (zadanie 80).
 
 ## Przepływy
 

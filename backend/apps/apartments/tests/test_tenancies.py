@@ -52,7 +52,7 @@ def test_new_tenancy_invites_the_tenant_in_their_language(
         "Kamil",
         "Pokój 2",
     )
-    assert User.objects.get(email="kamil@example.com").preferred_language == "en"
+    assert User.objects.get(invited_email="kamil@example.com").preferred_language == "en"
     assert mail.outbox[0].subject == "Mieszkownik: invitation to the apartment Na Krzywka"
     assert "Jacek invites you" in str(mail.outbox[0].body)
     token = MagicLoginToken.objects.get(purpose=MagicLoginToken.Purpose.INVITE)
@@ -322,7 +322,7 @@ def test_a_failed_invitation_mail_does_not_fail_the_new_tenancy(
     payload = stay(rooms[1], "kamil@example.com", "Kamil")
     response = owner_client.post(tenancies_url(apartment), payload, content_type=JSON)
     assert response.status_code == 201
-    assert Tenancy.objects.filter(user__email="kamil@example.com").exists()
+    assert Tenancy.objects.filter(user__invited_email="kamil@example.com").exists()
 
 
 def test_last_name_and_phone_of_a_new_resident(
@@ -333,6 +333,7 @@ def test_last_name_and_phone_of_a_new_resident(
     make_user: Callable[..., User],
     make_tenancy: Callable[..., Tenancy],
     api: Callable[[User], Client],
+    join: Callable[[str], User],
 ) -> None:
     """K7 / K9 of stage 7, D6 of stage 13: required for a tenant of a rental, private, never
     overwritten."""
@@ -350,10 +351,11 @@ def test_last_name_and_phone_of_a_new_resident(
     ).json()
     assert (made["last_name"], made["phone"]) == ("Nowak", "+48600100200")
 
-    # An existing account keeps its data; only an empty field is filled in
-    ola = make_user("ola@example.com", "Ola", last_name="Lis")
-    body = stay(rooms[2], "ola@example.com", "X", last_name="Inna", send_invite=False)
+    # An account in use keeps its data; only an empty field is filled in
+    ola = make_user("ola@example.com", "Ola", last_name="Lis", last_login=timezone.now())
+    body = stay(rooms[2], "ola@example.com", "X", last_name="Inna")
     owner_client.post(url, body, content_type=JSON)
+    assert join("ola@example.com") == ola
     ola.refresh_from_db()
     assert (ola.display_name, ola.last_name, ola.phone) == ("Ola", "Lis", "+48600100200")
 

@@ -22,14 +22,14 @@ from apps.accounts.colors import ensure_apartment_user_color
 from apps.accounts.models import MagicLoginToken, User
 from apps.accounts.services import (
     check_rate_limit,
+    count_invitation,
     create_person,
     end_sessions,
-    get_or_create_user,
     give_account,
     refuse_demo,
     send_link,
 )
-from apps.apartments.access import Membership, is_locked_out, may_create_apartment
+from apps.apartments.access import Membership, cut_off, is_locked_out, may_create_apartment
 from apps.apartments.models import (
     Apartment,
     ApartmentKind,
@@ -110,10 +110,10 @@ def _first_room(apartment: Apartment, language: str) -> Room:
 def update_apartment(apartment: Apartment, changes: dict[str, Any]) -> Apartment:
     """The settings. Money owed must not get out of sight: a change to a family (no shares) or
     switching the bills off waits until they are paid (409 ``unpaid_shares``). The other way,
-    a person without an account would get bills nobody reads: first an e-mail or the end of the
-    stay (409 ``people_without_account``). In a rental only the owner edits, so the managers lose
-    the role for good, not until the next change. A family does not see the rooms: without one it
-    gets its first."""
+    a person without an account would get bills nobody reads: first an invitation or the end of
+    the stay (409 ``people_without_account``). In a rental only the owner edits, so the managers
+    lose the role for good, not until the next change. A family does not see the rooms: without one
+    it gets its first."""
     kind = changes.get("kind", apartment.kind)
     with transaction.atomic():
         _lock(apartment.pk)
@@ -125,7 +125,7 @@ def update_apartment(apartment: Apartment, changes: dict[str, Any]) -> Apartment
             raise ApiError(409, "unpaid_shares", "There are bills not paid in full")
         if apartment.is_family and kind != ApartmentKind.FAMILY:
             living = _not_ended(apartment.tenancies.all(), timezone.localdate())
-            if living.filter(user__has_account=False).exists():
+            if living.filter(user__has_account=False, user__invited_email="").exists():
                 raise ApiError(409, "people_without_account", "Somebody has no e-mail address")
         for field, value in changes.items():
             setattr(apartment, field, value)
@@ -151,10 +151,17 @@ def _lock(apartment_id: int) -> None:
     Apartment.objects.select_for_update().filter(pk=apartment_id).first()
 
 
+def _locked(tenancy: Tenancy) -> Tenancy:
+    """The stay read again under the lock of its apartment: in the meantime the person may have
+    joined, with this record or with another account (``accounts.joining``)."""
+    _lock(tenancy.apartment_id)
+    return get_tenancy(tenancy.apartment, tenancy.pk)
+
+
 def is_kept(apartment: Apartment) -> bool:
     """An apartment with history (bills, purchases) or with somebody else is never deleted. The
-    owner's own stay and people added by name only (no account) do not count: a trial apartment
-    can go."""
+    owner's own stay and people without an account (added by name only, or not joined yet) do not
+    count: a trial apartment can go."""
     others = apartment.tenancies.exclude(user=apartment.owner_id).filter(user__has_account=True)
     return (
         others.exists() or apartment.billing_periods.exists() or apartment.shared_expenses.exists()
@@ -392,34 +399,34 @@ def _new_tenancy(
 
 
 def _person(apartment: Apartment, data: TenancyCreateIn | ReplaceIn) -> User:
-    """The account of a new resident. A tenant of a rental needs a last name and a phone (D6 of
-    stage 13); only in a family a person may come without an e-mail (D5): a name, no account. In
-    the demo (stage 14) the typed address is neither looked up nor kept."""
-    demo = apartment.owner.demo
+    """The new resident: the owner, somebody who lives or lived in an apartment of this owner, or
+    a new person who joins by accepting the invitation (``accounts.joining``). The answer does not
+    tell whether the typed address has an account. A tenant of a rental needs a last name and a
+    phone (D6 of stage 13); only in a family a person may come without an e-mail (D5): a name, no
+    account. In the demo (stage 14) the typed address is neither looked up nor kept."""
+    owner, demo = apartment.owner, apartment.owner.demo
     if data.email is None:
         if not apartment.is_family:
             raise ApiError(400, "email_required", "An e-mail address is needed")
         return create_person(data.display_name, data.preferred_language, demo)
-    tenant = data.email != apartment.owner.email
+    tenant = data.email != owner.email
     if apartment.kind == ApartmentKind.RENTAL and tenant and not (data.last_name and data.phone):
         raise ApiError(400, "person_data_required", "A tenant needs a last name and a phone")
-    if demo is not None:
-        if not tenant:  # the visitor moves in
-            return apartment.owner
-        return create_person(
-            data.display_name,
-            data.preferred_language,
-            demo,
-            has_account=True,
-            last_name=data.last_name or "",
-            phone=data.phone or "",
-        )
-    return get_or_create_user(
-        data.email,
+    if not tenant:
+        return owner
+    if demo is None:
+        invited = User.objects.filter(invited_email=data.email, tenancies__apartment=apartment)
+        known = User.objects.filter(email=data.email, tenancies__apartment__owner=owner)
+        if found := invited.first() or known.first():
+            return found
+    return create_person(
         data.display_name,
         data.preferred_language,
-        data.last_name or "",
-        data.phone or "",
+        demo,
+        has_account=demo is not None,
+        last_name=data.last_name or "",
+        phone=data.phone or "",
+        invited_email=data.email if demo is None else "",
     )
 
 
@@ -429,18 +436,20 @@ def _check_managers(apartment: Apartment, manages: Iterable[str] | None) -> None
 
 
 def add_tenancy(apartment: Apartment, data: TenancyCreateIn, today: date) -> Tenancy:
-    """New stay of a person (an existing account or a new one) in a room, with an invitation."""
+    """New stay of a person (``_person``) in a room, with an invitation."""
     _check_managers(apartment, data.manages)
     room = apartment.rooms.filter(pk=data.room_id).first()
     if room is None:
         raise ApiError(404, "not_found", "Room not found")
     rent = data.monthly_rent if "monthly_rent" in data.model_fields_set else room.base_rent_monthly
     with transaction.atomic():
+        _lock(apartment.pk)  # one address added twice at the same time is one person
         user = _person(apartment, data)
         tenancy = _new_tenancy(
             room, user, data.start_date, data.end_date, rent, today, data.manages
         )
-    if data.send_invite and tenancy.role == Tenancy.Role.TENANT and user.has_account:
+        invites = data.send_invite and _counted(tenancy)
+    if invites:
         _invite_after_commit(user, apartment)
     _tell(tenancy, "TENANCY_STARTED", tenancy.start_date, today)
     return tenancy
@@ -471,32 +480,29 @@ def _tell(tenancy: Tenancy, kind: str, day: date, today: date) -> None:
     )
 
 
-def update_tenancy(tenancy: Tenancy, changes: dict[str, Any], today: date, ip: str = "") -> Tenancy:
+def update_tenancy(tenancy: Tenancy, changes: dict[str, Any], today: date) -> Tenancy:
     """Dates, rent and the parts the person manages; the owner may also fill an empty last name or
-    phone of the person (K9 of stage 7), never overwrite one (409 ``profile_field_set``). A person
-    without an account (D5 of stage 13) is renamed by the owner; an ``email`` gives them an account
-    and invites them."""
+    phone of the person (K9 of stage 7), never overwrite one (409 ``profile_field_set``). The data
+    of a person without an account (D5 of stage 13) is what the owner typed in, so he corrects it;
+    a new ``email`` invites them."""
     _check_managers(tenancy.apartment, changes.get("manages"))
     email = changes.pop("email", None)
     profile = {f: changes.pop(f) for f in ("display_name", "last_name", "phone") if f in changes}
-    if profile and tenancy.user.removed_at is not None:  # the anonymization stays (K6)
-        raise ApiError(409, "account_removed", "The account was deleted")
-    renamed = {"display_name"} if not tenancy.user.has_account else set()
-    if any(getattr(tenancy.user, field) for field in profile.keys() - renamed):
-        raise ApiError(409, "profile_field_set", "Only the person changes a filled field")
-    if email is not None:
-        if tenancy.user.has_account:
-            raise ApiError(409, "email_set", "Only the person changes their e-mail")
-        if tenancy.status == Tenancy.Status.ARCHIVED:
-            raise ApiError(409, "tenancy_archived", "The tenancy is archived")
-        # The answer tells whether the address has an account: every attempt counts
-        check_rate_limit(f"person:{tenancy.apartment.owner_id}", ip)
-    old_end = tenancy.end_date
-    for field, value in changes.items():
-        setattr(tenancy, field, value)
     with transaction.atomic():
+        tenancy = _locked(tenancy)
+        if profile and tenancy.user.removed_at is not None:  # the anonymization stays (K6)
+            raise ApiError(409, "account_removed", "The account was deleted")
+        if tenancy.user.has_account and any(getattr(tenancy.user, field) for field in profile):
+            raise ApiError(409, "profile_field_set", "Only the person changes a filled field")
         if email is not None:
-            give_account(tenancy.user, email)
+            if tenancy.user.has_account:
+                raise ApiError(409, "email_set", "Only the person changes their e-mail")
+            if tenancy.status == Tenancy.Status.ARCHIVED:
+                raise ApiError(409, "tenancy_archived", "The tenancy is archived")
+            _set_email(tenancy, email)
+        old_end = tenancy.end_date
+        for field, value in changes.items():
+            setattr(tenancy, field, value)
         if profile:
             for field, value in profile.items():
                 setattr(tenancy.user, field, value)
@@ -505,17 +511,36 @@ def update_tenancy(tenancy: Tenancy, changes: dict[str, Any], today: date, ip: s
         new_end = saved.end_date
         if new_end is not None and (old_end is None or new_end < old_end):
             _leave_duties(saved, new_end)  # an earlier end: the later duties go too (H8)
-    if email is not None:
+        invites = email is not None and _counted(saved)
+    if invites:
         _invite_after_commit(saved.user, saved.apartment)
     return saved
 
 
+def _set_email(tenancy: Tenancy, email: str) -> None:
+    """The address to invite a person without an account to; the links mailed to the one before
+    stop working. In the demo the person gets the account at once."""
+    person, apartment = tenancy.user, tenancy.apartment
+    if person.demo_id is not None:
+        give_account(person, email)
+        return
+    here = apartment.tenancies.exclude(user=person).filter(
+        Q(user__email=email) | Q(user__invited_email=email)
+    )
+    if email == apartment.owner.email or here.exists():
+        raise ApiError(409, "email_taken", "Somebody in the apartment has this address")
+    person.invited_email = email
+    person.save(update_fields=["invited_email"])
+    person.magic_tokens.all().delete()
+
+
 def archive_tenancy(tenancy: Tenancy, end_date: date, today: date) -> Tenancy:
-    if tenancy.status == Tenancy.Status.ARCHIVED:
-        raise ApiError(409, "tenancy_archived", "The tenancy is already archived")
-    tenancy.end_date = end_date
-    tenancy.status = Tenancy.Status.ARCHIVED
     with transaction.atomic():
+        tenancy = _locked(tenancy)
+        if tenancy.status == Tenancy.Status.ARCHIVED:
+            raise ApiError(409, "tenancy_archived", "The tenancy is already archived")
+        tenancy.end_date = end_date
+        tenancy.status = Tenancy.Status.ARCHIVED
         saved = save_tenancy(tenancy, today)
         _leave_duties(saved, end_date)
     _tell(saved, "TENANCY_ENDED", end_date, today)
@@ -560,10 +585,10 @@ def remove_person(tenancy: Tenancy, data: RemoveIn, today: date) -> Tenancy:
         raise ApiError(400, "removal_in_future", "The access can be cut off from today at most")
     with transaction.atomic():
         if tenancy.status != Tenancy.Status.ARCHIVED:
-            archive_tenancy(tenancy, end, today)
+            tenancy = archive_tenancy(tenancy, end, today)
         owner_stay = tenancy.user_id == tenancy.apartment.owner_id
         if data.revoke_access and not owner_stay and not tenancy.access_revoked:
-            set_access_revoked(tenancy, True)
+            tenancy = set_access_revoked(tenancy, True)
     return tenancy
 
 
@@ -573,20 +598,33 @@ def replace_tenancy(tenancy: Tenancy, data: ReplaceIn, today: date) -> tuple[Ten
     start = data.start_date or data.end_date + timedelta(days=1)
     rent = data.monthly_rent if "monthly_rent" in data.model_fields_set else room.base_rent_monthly
     with transaction.atomic():
-        archive_tenancy(tenancy, data.end_date, today)
+        tenancy = archive_tenancy(tenancy, data.end_date, today)
         user = _person(room.apartment, data)
         new = _new_tenancy(room, user, start, None, rent, today)
-    if data.send_invite and new.role == Tenancy.Role.TENANT and user.has_account:
+        invites = data.send_invite and _counted(new)
+    if invites:
         _invite_after_commit(user, room.apartment)
     _tell(new, "TENANCY_STARTED", start, today)
     return tenancy, new
 
 
+def _has_address(user: User) -> bool:
+    return user.has_account or user.invited_email != ""
+
+
+def _counted(tenancy: Tenancy) -> bool:
+    """Is there somebody to invite (nobody in the demo)? Then it counts towards the owner's daily
+    limit (429 ``invite_limit``)."""
+    user = tenancy.user
+    if tenancy.role != Tenancy.Role.TENANT or user.demo_id is not None or not _has_address(user):
+        return False
+    count_invitation(tenancy.apartment.owner)
+    return True
+
+
 def _invite_after_commit(user: User, apartment: Apartment) -> None:
     """The stay is saved already: a mail failure must not turn it into an error (and a retry
-    into 409). The owner sends the invitation again with ``invite/``. Nobody in the demo."""
-    if user.demo_id is not None:
-        return
+    into 409). The owner sends the invitation again with ``invite/``."""
     try:
         send_link(user, MagicLoginToken.Purpose.INVITE, apartment)
     except SMTPException, OSError:
@@ -599,7 +637,8 @@ def invite(tenancy: Tenancy) -> None:
         raise ApiError(409, "tenancy_archived", "The tenancy is archived")
     if tenancy.user_id == tenancy.apartment.owner_id:
         raise ApiError(400, "owner_tenancy", "The owner needs no invitation")
-    if not tenancy.user.has_account:
+    refuse_demo(tenancy.user)
+    if not _has_address(tenancy.user):
         raise ApiError(400, "email_required", "Add the person's e-mail address first")
     since = timezone.now() - timedelta(minutes=settings.MAGIC_LINK_RATE_WINDOW_MINUTES)
     recent = tenancy.user.magic_tokens.filter(
@@ -607,6 +646,9 @@ def invite(tenancy: Tenancy) -> None:
     )
     if recent.count() >= settings.MAGIC_LINK_RATE_PER_EMAIL:
         raise ApiError(429, "rate_limited", "Too many invitations, try again later")
+    with transaction.atomic():
+        tenancy = _locked(tenancy)
+        count_invitation(tenancy.apartment.owner)
     send_link(tenancy.user, MagicLoginToken.Purpose.INVITE, tenancy.apartment)
 
 
@@ -614,20 +656,30 @@ def set_access_revoked(tenancy: Tenancy, revoked: bool) -> Tenancy:
     """Cut a former tenant off the apartment (or restore the access).
 
     Without any other access left the person can no longer get a Magic Link and every session
-    of theirs ends at once.
+    of theirs ends at once (not with public signup: ``is_locked_out``).
     """
     if tenancy.user_id == tenancy.apartment.owner_id:  # by person, not the stay's old role
         raise ApiError(400, "owner_tenancy", "The owner's own access cannot be revoked")
     if tenancy.status != Tenancy.Status.ARCHIVED:
         raise ApiError(409, "tenancy_not_archived", "Only an archived tenancy can be cut off")
-    tenancy.access_revoked = revoked
-    tenancy.access_revoked_at = timezone.now() if revoked else None
     with transaction.atomic():
+        tenancy = _locked(tenancy)
+        tenancy.access_revoked = revoked
+        tenancy.access_revoked_at = timezone.now() if revoked else None
         tenancy.save(update_fields=["access_revoked", "access_revoked_at"])
         if revoked:
+            # Earlier stays here (another room) would keep the apartment open to them
+            tenancy.apartment.tenancies.filter(
+                user=tenancy.user, status=Tenancy.Status.ARCHIVED, access_revoked=False
+            ).update(access_revoked=True, access_revoked_at=tenancy.access_revoked_at)
             # Waiting cleaning swaps of the person there end, as with a deleted account: the
             # other side must not accept a swap with someone who no longer sees the apartment
             end_swaps_of(tenancy.user, tenancy.apartment)
+        if tenancy.user_id in cut_off(tenancy.apartment):
+            # A waiting offer would still let them take the apartment over
+            tenancy.apartment.transfers.filter(
+                status=OwnershipTransfer.Status.PENDING, to_user__email=tenancy.user.mail_address
+            ).update(status=OwnershipTransfer.Status.CANCELLED, responded_at=timezone.now())
         if revoked and is_locked_out(tenancy.user):
             end_sessions(tenancy.user)
     logger.info(
@@ -648,7 +700,8 @@ def offer_transfer(
     apartment: Apartment, owner: User, data: TransferIn, ip: str
 ) -> OwnershipTransfer:
     """Offer the apartment to the account with ``data.email`` (a new one is made with the
-    person's name); it moves when that person accepts. One waiting offer per apartment."""
+    person's name); it moves when that person accepts. One waiting offer per apartment. The answer
+    does not tell whether the address had an account."""
     refuse_demo(owner)
     if data.email == owner.email:
         raise ApiError(400, "transfer_to_self", "The apartment is already yours")
@@ -663,20 +716,18 @@ def offer_transfer(
         raise ApiError(429, "rate_limited", "Too many transfer offers today")
     check_rate_limit(f"transfer:{owner.pk}", ip)
     recipient = User.objects.filter(email=data.email).first()
-    if recipient is None and not data.display_name:
-        raise ApiError(400, "transfer_needs_person", "A new account needs a name")
     if recipient is not None and not (
         recipient.is_active and recipient.has_account and recipient.demo_id is None
     ):
         raise ApiError(400, "transfer_inactive_user", "The account cannot take the apartment")
     try:
         with transaction.atomic():
-            recipient = recipient or get_or_create_user(
+            recipient = recipient or User.objects.create_user(
                 data.email,
-                data.display_name or "",
-                data.preferred_language,
-                data.last_name or "",
-                data.phone or "",
+                display_name=data.display_name,
+                preferred_language=data.preferred_language,
+                last_name=data.last_name or "",
+                phone=data.phone or "",
             )
             transfer = OwnershipTransfer.objects.create(
                 apartment=apartment, from_user=owner, to_user=recipient
@@ -760,7 +811,12 @@ def respond_transfer(user: User, transfer_id: int, accept: bool, today: date) ->
     notify(
         transfer.from_user,
         Event.OWNERSHIP_DECIDED,
-        {"recipient_name": user.display_name, "apartment_name": apartment.name, "accepted": accept},
+        {
+            # Who refuses stays an address: the owner may not know the person
+            "recipient_name": user.display_name if accept else user.email,
+            "apartment_name": apartment.name,
+            "accepted": accept,
+        },
         apartment=apartment,
         related=transfer,
         action_url=f"/apartments/{apartment.pk}" if not accept else "/",

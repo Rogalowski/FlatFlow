@@ -13,7 +13,7 @@ from django.db.migrations.executor import MigrationExecutor
 from django.test import Client
 from django.utils import timezone
 
-from apps.accounts.models import LinkRequest, User
+from apps.accounts.models import User
 from apps.accounts.services import request_login_link
 from apps.apartments.models import Apartment, ApartmentKind, ApartmentModule, Room, Tenancy
 from apps.cleaning.models import CleaningDutyType, CleaningScheduleSlot, CleaningTaskAssignment
@@ -170,13 +170,13 @@ def test_people_without_an_account_keep_the_family(
 
 
 def test_a_family_shows_old_rents_to_the_owner_only(
-    owner: User, api: Callable[[User], Client]
+    owner: User, api: Callable[[User], Client], join: Callable[[str], User]
 ) -> None:
     client = api(owner)
     flat = home(client, "SHARED")
     add(client, flat["id"], "Ola", email="ola@example.com", manages=["BILLING"])
     Room.objects.update(base_rent_monthly=Decimal(900))
-    ola, url = api(User.objects.get(email="ola@example.com")), f"/api/apartments/{flat['id']}/"
+    ola, url = api(join("ola@example.com")), f"/api/apartments/{flat['id']}/"
     assert ola.get(f"{url}rooms/").json()[0]["base_rent_monthly"] == "900.00"
     client.patch(url, {"kind": "FAMILY"}, JSON)
     assert ola.get(f"{url}rooms/").json()[0]["base_rent_monthly"] is None
@@ -193,7 +193,7 @@ def test_a_change_to_a_rental_takes_the_managers_role_for_good(
     url = f"/api/apartments/{flat['id']}/"
     client.patch(url, {"kind": "RENTAL"}, JSON)
     client.patch(url, {"kind": "SHARED"}, JSON)
-    assert Tenancy.objects.get(user__email="ola@example.com").manages == []
+    assert Tenancy.objects.get(pk=added.json()["id"]).manages == []
 
 
 # --- Managers ----------------------------------------------------------------------------------
@@ -555,7 +555,7 @@ def test_the_migration_turns_the_role_into_parts_and_back(
 
 
 def test_a_manager_sees_the_people_without_their_contact_data(
-    owner: User, api: Callable[[User], Client]
+    owner: User, api: Callable[[User], Client], join: Callable[[str], User]
 ) -> None:
     client = api(owner)
     flat = home(client, "SHARED")
@@ -563,9 +563,7 @@ def test_a_manager_sees_the_people_without_their_contact_data(
     add(client, flat["id"], "Kamil", email="kamil@example.com", monthly_rent="900.00")
     seen = {
         t["display_name"]: t
-        for t in api(User.objects.get(email="ola@example.com"))
-        .get(f"/api/apartments/{flat['id']}/tenancies/")
-        .json()
+        for t in api(join("ola@example.com")).get(f"/api/apartments/{flat['id']}/tenancies/").json()
     }
     assert seen["Kamil"]["email"] is None
     assert seen["Kamil"]["monthly_rent"] is None
@@ -594,25 +592,30 @@ def test_a_child_by_name_only_gets_an_account_later(
     assert (refused.status_code, refused.json()["code"]) == (400, "email_required")
     assert mail.outbox == []
 
-    # Somebody's address: refused, and nothing changes
+    # The address of somebody living here: refused, and nothing changes
     taken = leader.patch(stay, {"email": owner.email.upper()}, JSON)
     assert (taken.status_code, taken.json()["code"]) == (409, "email_taken")
     child.refresh_from_db()
-    assert child.has_account is False
+    assert (child.has_account, child.invited_email) == (False, "")
 
     added = leader.patch(stay, {"email": "zosia@example.com"}, JSON).json()
-    assert (added["has_account"], added["email"]) == (True, "zosia@example.com")
+    assert (added["has_account"], added["invited"], added["email"]) == (
+        False,
+        True,
+        "zosia@example.com",
+    )
     assert [m.to for m in mail.outbox] == [["zosia@example.com"]]
     token = mail.outbox[0].body.split("token=")[1].split()[0]
     opened = client.post("/api/auth/verify-token/", {"token": token}, JSON).json()
     assert (opened["display_name"], len(opened["apartments"])) == ("Zosia", 1)
+    assert not child.notifications.exists()  # old duties, not news
 
     again = leader.patch(stay, {"email": "inna@example.com"}, JSON)
     assert (again.status_code, again.json()["code"]) == (409, "email_set")
 
 
 def test_only_a_person_without_an_account_is_renamed(
-    owner: User, api: Callable[[User], Client]
+    owner: User, api: Callable[[User], Client], join: Callable[[str], User]
 ) -> None:
     """Nobody else can correct their name; with an account it is theirs alone."""
     leader = api(owner)
@@ -622,6 +625,7 @@ def test_only_a_person_without_an_account_is_renamed(
     assert leader.patch(stay, {"display_name": "Zosia"}, JSON).json()["display_name"] == "Zosia"
     both = {"display_name": "Zofia", "email": "zofia@example.com"}
     assert leader.patch(stay, both, JSON).json()["display_name"] == "Zofia"
+    join("zofia@example.com")
     refused = leader.patch(stay, {"display_name": "Basia"}, JSON)
     assert (refused.status_code, refused.json()["code"]) == (409, "profile_field_set")
 
@@ -662,21 +666,8 @@ def test_the_signup_never_opens_a_nameless_person(
     assert client.post("/api/auth/signup/", body, JSON).status_code == 204
     assert mail.outbox == []
     # Nor does an apartment go to one
-    transfer = leader.post(
-        f"/api/apartments/{Apartment.objects.get().pk}/transfer/", {"email": child.email}, JSON
-    )
+    transfer = leader.post(f"/api/apartments/{Apartment.objects.get().pk}/transfer/", body, JSON)
     assert transfer.json()["code"] == "transfer_inactive_user"
-
-
-def test_trying_addresses_is_limited(owner: User, api: Callable[[User], Client]) -> None:
-    """The answer says whether an address has an account, so every attempt counts."""
-    leader = api(owner)
-    family = home(leader)
-    zosia = add(leader, family["id"], "Zosia").json()
-    stay = f"/api/apartments/{family['id']}/tenancies/{zosia['id']}/"
-    LinkRequest.objects.all().delete()
-    codes = [leader.patch(stay, {"email": owner.email}, JSON).status_code for _ in range(4)]
-    assert codes == [409, 409, 409, 429]
 
 
 @pytest.mark.parametrize("kind", ["SHARED", "RENTAL"])
@@ -698,11 +689,12 @@ def test_only_a_family_takes_people_without_an_address(
 
 
 def test_a_trial_family_goes_with_its_nameless_people(
-    owner: User, make_user: Callable[..., User], api: Callable[[User], Client]
+    owner: User, api: Callable[[User], Client], join: Callable[[str], User]
 ) -> None:
     client = api(owner)
     family = home(client)
     add(client, family["id"], "Zosia")
+    add(client, family["id"], "Babcia", email="babcia@example.com")  # has not joined
     child = User.objects.get(display_name="Zosia")
     slot = CleaningScheduleSlot.objects.create(
         apartment_id=family["id"],
@@ -723,6 +715,7 @@ def test_a_trial_family_goes_with_its_nameless_people(
     # With somebody who has an account it stays
     family = home(client)
     add(client, family["id"], "Ola", email="ola@example.com")
+    join("ola@example.com")
     kept = client.delete(f"/api/apartments/{family['id']}/")
     assert (kept.status_code, kept.json()["code"]) == (409, "apartment_has_tenancies")
     codes = {b["code"] for b in client.get("/api/auth/me/deletion/").json()["blockers"]}

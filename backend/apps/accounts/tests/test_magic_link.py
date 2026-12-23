@@ -59,10 +59,14 @@ def test_login_link_is_mailed_hashed_and_single_use(owner: User, client: Client)
 
 
 def test_mail_is_in_the_users_language(make_user: Callable[..., User], client: Client) -> None:
-    make_user("ann@example.com", "Ann", language="en")
+    ann = make_user("ann@example.com", "Ann", language="en")
     request_link(client, "ann@example.com")
     assert mail.outbox[0].subject == "Mieszkownik: your login link"
-    assert "Hi Ann" in str(mail.outbox[0].body)
+    # Before the first login the name may be anybody's text sent to a stranger through our server
+    assert "Ann" not in str(mail.outbox[0].body)
+    User.objects.filter(pk=ann.pk).update(last_login=timezone.now())
+    request_link(client, "ann@example.com")
+    assert "Hi Ann," in str(mail.outbox[1].body)
 
 
 def test_link_is_logged_plainly_only_with_debug(
@@ -210,6 +214,7 @@ def test_signup_when_enabled(db: None, client: Client, settings: Settings) -> No
     assert mail.outbox[0].subject == "Mieszkownik: your login link"
 
     # An existing address gets a login link, not an error (no account enumeration)
+    User.objects.update(last_login=timezone.now())
     payload["display_name"] = "Other"
     assert client.post("/api/auth/signup/", payload, content_type=JSON).status_code == 204
     assert User.objects.get().display_name == "New"
@@ -222,7 +227,7 @@ def test_signup_never_fills_an_existing_account(
     """Whoever types an address does not prove it is his: the account stays as it is, also when
     the request carries more than the form asks for."""
     settings.ALLOW_PUBLIC_SIGNUP = True
-    kamil = make_user("kamil@example.com", "Kamil")
+    kamil = make_user("kamil@example.com", "Kamil", last_login=timezone.now())
     payload = {"email": "kamil@example.com", "display_name": "X"} | PERSON
     assert client.post("/api/auth/signup/", payload, content_type=JSON).status_code == 204
     kamil.refresh_from_db()

@@ -82,6 +82,11 @@ def test_the_privacy_policy_in_both_languages(db: None, client: Client, vite_bui
     assert "Mieszkownik privacy policy" in english
     assert f'<link rel="canonical" href="{SITE}/en/privacy">' in english
     assert 'href="/prywatnosc" lang="pl"' in english  # the footer: the same page in Polish
+    for page in (text, english):
+        words = re.sub(r"<[^>]+>", " ", page[page.index("<article") : page.index("</article>")])
+        assert "Jacek Rogowski" in words
+        assert "[" not in words  # no field left to fill in
+        assert "Cloudflare" not in words
     assert client.post("/prywatnosc").status_code == 405
     # /en/ is not the app's: /en gets its slash, an unknown English page is a 404
     assert client.get("/en")["Location"] == "/en/"

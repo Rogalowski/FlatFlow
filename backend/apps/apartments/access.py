@@ -116,6 +116,14 @@ def member_apartments(user: User) -> QuerySet[Apartment]:
     )
 
 
+def cut_off(apartment: Apartment) -> set[int]:
+    """The ids of the people whose every stay here is revoked (``get_membership`` gives them
+    403): no news from the apartment, no swaps and no offers for them."""
+    stays = set(apartment.tenancies.values_list("user_id", "access_revoked"))
+    let_in = {user_id for user_id, revoked in stays if not revoked}
+    return {user_id for user_id, _ in stays} - let_in - {apartment.owner_id}
+
+
 def may_create_apartment(user: User) -> bool:
     """Staff and existing owners create apartments; with public signup anyone (an invited
     tenant does not in private mode). ``MeOut.can_create_apartment`` tells the SPA."""
@@ -123,6 +131,10 @@ def may_create_apartment(user: User) -> bool:
 
 
 def is_locked_out(user: User) -> bool:
-    """A revoked former tenant with no other access: no Magic Link, no session."""
+    """A revoked former tenant with no other access: no Magic Link, no session. With public
+    signup his account stays open, as anybody may have one and create an own apartment; the
+    invitation of a person who has not joined yet does not work in any case."""
+    if user.has_account and settings.ALLOW_PUBLIC_SIGNUP:
+        return False
     revoked = user.tenancies.filter(access_revoked=True).exists()
     return revoked and not member_apartments(user).exists()

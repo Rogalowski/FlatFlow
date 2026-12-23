@@ -6,15 +6,16 @@
 {% block contact %}{% include "public/contact_link.html" with look="hover:text-white" label="Kontakt" %}{% endblock %}
 {% block content %}
 {% comment %}
-  SZKIC do weryfikacji przez właściciela serwisu (B14 Etapu 9): uzupełnij pola w [nawiasach],
-  sprawdź odbiorców i okresy na serwerze; tekst nie jest poradą prawną.
+  Operator i odbiorcy: dane od właściciela serwisu z 23.12.2026 (B14 Etapu 9, E15 Etapu 14); tekst
+  nie jest poradą prawną. Okresów pilnują: prune_auth, prune_usage, prune_demo, backup_db.sh,
+  a dzienników serwera journald (README, „Serwer”, krok 1).
 {% endcomment %}
 <article class="mx-auto max-w-3xl px-4 py-12 sm:px-6 [&_h2]:mt-8 [&_h2]:text-xl [&_h2]:font-bold [&_h2]:text-brand [&_li]:mt-1 [&_p]:mt-3 [&_ul]:mt-3 [&_ul]:list-disc [&_ul]:pl-5">
   <h1 class="text-3xl font-extrabold tracking-tight text-balance text-brand sm:text-4xl">Polityka prywatności serwisu {{ app_name }}</h1>
   <p class="text-sm text-muted">Wersja z&nbsp;23.12.2026.</p>
 
   <h2>1. Kto odpowiada za dane</h2>
-  <p>Serwis {{ app_name }} prowadzi [imię i&nbsp;nazwisko albo nazwa], [adres], kontakt: {% include "public/contact_link.html" with look="font-medium text-accent underline hover:text-brand" %}
+  <p>Serwis {{ app_name }} prowadzi Jacek Rogowski, ul.&nbsp;Krzywoustego 71/7, 70-251&nbsp;Szczecin, kontakt: {% include "public/contact_link.html" with look="font-medium text-accent underline hover:text-brand" %}
     (dalej: operator). O&nbsp;danych mieszkańców w&nbsp;danym mieszkaniu (pobyty, rozliczenia,
     wpłaty) decyduje osoba, która je prowadzi (właściciel, jeden ze współlokatorów albo ktoś
     z&nbsp;rodziny) i&nbsp;dodaje do niego innych; operator przetwarza je w&nbsp;jej imieniu. O&nbsp;danych konta (logowanie, kanały powiadomień) decyduje
@@ -24,13 +25,14 @@
   <ul>
     <li>Konto: adres e-mail, imię, język, kolor w&nbsp;aplikacji; nazwisko i&nbsp;numer telefonu są potrzebne tylko lokatorom wynajmowanego mieszkania, poza tym są dobrowolne.</li>
     <li>Osoba bez konta: w&nbsp;mieszkaniu prowadzonym jako rodzina można dodać domownika, także dziecko, samym imieniem. Taka osoba nie loguje się i&nbsp;nie dostaje wiadomości, dopóki osoba prowadząca nie dopisze jej adresu e-mail.</li>
+    <li>Osoba zaproszona: imię, adres e-mail, a&nbsp;przy wynajmie także nazwisko i&nbsp;telefon, które wpisała osoba prowadząca mieszkanie. Dopóki zaproszony nie otworzy linku z&nbsp;zaproszenia, dostaje tylko samo zaproszenie, a&nbsp;osoba prowadząca nie widzi, czy ten adres ma już konto, ani danych z&nbsp;tego konta. Kto ma konto i&nbsp;mieszka albo mieszkał już w&nbsp;mieszkaniu tej osoby, dołącza od razu.</li>
     <li>Mieszkanie: pokoje, pobyty (daty, czynsz), dane do przelewu osoby, która je prowadzi (numer konta, odbiorca, numer BLIK).</li>
     <li>Rozliczenia: odczyty liczników, taryfy, udziały w&nbsp;kosztach, terminy i&nbsp;wpłaty.</li>
     <li>Wspólne zakupy, grafik sprzątania i&nbsp;zamiany, terminy serwisowe, terminy wywozu śmieci, dziennik zmian. Plik kalendarza .ics z&nbsp;terminami odczytuje Twoja przeglądarka; na serwer trafiają tylko wybrane daty i&nbsp;nazwy odpadów.</li>
     <li>Powiadomienia w&nbsp;aplikacji i&nbsp;wysłane e-maile.</li>
     <li>Kanały wybrane przez Ciebie: identyfikator czatu Telegram; numer WhatsApp i&nbsp;klucz CallMeBot (zaszyfrowane).</li>
     <li>Wiadomość, którą do nas napiszesz: Twój adres e-mail, imię, nazwisko (jeśli jest w&nbsp;koncie) i&nbsp;treść; służą do odpowiedzi i&nbsp;poprawy serwisu.</li>
-    <li>Dane techniczne: adres IP i&nbsp;skrót adresu e-mail przy prośbie o&nbsp;link (logowanie, usunięcie konta), przy propozycji przekazania mieszkania, przy dopisaniu e-maila osobie bez konta, przy sprawdzaniu połączenia z&nbsp;Telegramem i&nbsp;przy wysłaniu wiadomości do nas (ochrona przed nadużyciami), dzienniki serwera, ciasteczka opisane niżej.</li>
+    <li>Dane techniczne: adres IP i&nbsp;skrót adresu e-mail przy prośbie o&nbsp;link (rejestracja, logowanie, usunięcie konta), przy propozycji przekazania mieszkania, przy sprawdzaniu połączenia z&nbsp;Telegramem i&nbsp;przy wysłaniu wiadomości do nas (ochrona przed nadużyciami), dzienniki serwera, ciasteczka opisane niżej.</li>
     <li>Statystyki użytkowania: które ekrany otwierasz i&nbsp;które przyciski klikasz (nazwa ekranu albo przycisku i&nbsp;czas, bez treści, które wpisujesz), powiązane z&nbsp;kontem.</li>
     {% if allow_demo %}
     <li>Demo: to, co wpiszesz w&nbsp;swojej kopii, i&nbsp;adres IP (limit liczby kopii). Nie wymaga adresu e-mail ani żadnych danych o&nbsp;Tobie, niczego nie wysyła i&nbsp;nie zbiera statystyk użytkowania. Nie wpisuj w&nbsp;nim prawdziwych danych innych osób.</li>
@@ -49,25 +51,26 @@
   <h2>4. Komu przekazujemy dane</h2>
   <ul>
     <li>mikr.us: serwer i&nbsp;baza danych serwisu.</li>
-    <li>Cloudflare: pośredniczy w&nbsp;ruchu do domeny serwisu (szyfrowane połączenie HTTPS).</li>
-    <li>Dostawca poczty [nazwa]: wysyłka linków logowania i&nbsp;powiadomień e-mail, wiadomości od Ciebie do nas i&nbsp;odpowiedzi.</li>
+    <li>OVH (poczta elektroniczna): wysyłka linków logowania i&nbsp;powiadomień e-mail, wiadomości od Ciebie do nas i&nbsp;odpowiedzi.</li>
     <li>Telegram i&nbsp;CallMeBot (WhatsApp): treść powiadomień, tylko gdy włączysz ten kanał.</li>
     <li>Inni członkowie mieszkania widzą Twoje imię, wspólne listy (np. zakupy, grafik) i&nbsp;to, co udostępniła osoba prowadząca mieszkanie. Rozliczenia wszystkich osób widzi ona i&nbsp;osoby, którym powierzyła prowadzenie mediów; Twoje nazwisko, telefon i&nbsp;e-mail widzi poza Tobą tylko ona.</li>
   </ul>
-  <p>Cloudflare, Telegram i&nbsp;CallMeBot mogą przetwarzać dane poza Europejskim Obszarem Gospodarczym; [podstawa przekazania do uzupełnienia, np. decyzja Komisji Europejskiej albo standardowe klauzule umowne].</p>
+  <p>Telegram i&nbsp;CallMeBot mogą przetwarzać treść powiadomień poza Europejskim Obszarem Gospodarczym, także w&nbsp;krajach, które nie chronią danych tak jak RODO. Podstawą jest Twoja wyraźna zgoda (art.&nbsp;49 ust.&nbsp;1 lit.&nbsp;a RODO): wyrażasz ją, włączając kanał, a&nbsp;cofasz, odłączając go w&nbsp;„Moje konto”. Bez tych kanałów powiadomienia nadal przychodzą w&nbsp;aplikacji i&nbsp;e-mailem.</p>
 
   <h2>5. Jak długo</h2>
   <ul>
     <li>Dane konta: do usunięcia konta. Po usunięciu znikają e-mail, nazwisko, telefon, kanały i&nbsp;Twoje powiadomienia; w&nbsp;historii mieszkania (rozliczenia, zakupy, dziennik) zostaje samo imię z&nbsp;dopiskiem „usunięty użytkownik”, bo bez niej nie da się rozliczyć pozostałych osób.</li>
     <li>Imię osoby bez konta: dopóki istnieje mieszkanie, do którego ją dodano. Osoba prowadząca może je w&nbsp;każdej chwili zmienić, a&nbsp;usunięcie zgłasza się na adres operatora (punkt 6).</li>
-    <li>Prośby o&nbsp;link i&nbsp;inne zapisy ochrony przed nadużyciami (IP, skrót): do 30 minut; same linki (w&nbsp;bazie tylko skrót) dobę po wygaśnięciu albo użyciu.</li>
-    <li>Wiadomości do nas i&nbsp;odpowiedzi (w&nbsp;skrzynce operatora, także po usunięciu konta): [okres do uzupełnienia].</li>
+    <li>Osoba, która nie przyjęła zaproszenia: jak wyżej, dopóki istnieje mieszkanie, do którego ją dodano.</li>
+    <li>Konto założone w&nbsp;formularzu rejestracji albo przy propozycji przekazania mieszkania, do którego nikt się nie zalogował: 6&nbsp;miesięcy, a&nbsp;przy propozycji co najmniej do jej wycofania.</li>
+    <li>Prośby o&nbsp;link i&nbsp;inne zapisy ochrony przed nadużyciami (IP, skrót): do 30 minut; same linki (w&nbsp;bazie tylko skrót) dobę po wygaśnięciu albo użyciu. Czas wysłania zaproszeń (limit dzienny): doba.</li>
+    <li>Wiadomości do nas i&nbsp;odpowiedzi (w&nbsp;skrzynce operatora, także po usunięciu konta): dopóki są potrzebne do załatwienia sprawy; na Twoją prośbę usuniemy je wcześniej.</li>
     <li>Kopie zapasowe bazy: do 30 dni.</li>
     <li>Statystyki użytkowania: 180 dni; po usunięciu konta zostają bez powiązania z&nbsp;osobą.</li>
     {% if allow_demo %}
     <li>Demo: kopia i&nbsp;zapisany przy niej adres IP znikają, gdy zakończysz demo, a&nbsp;najpóźniej około 24 godzin od jego rozpoczęcia. W&nbsp;kopii zapasowej bazy mogą zostać do 30 dni.</li>
     {% endif %}
-    <li>Dzienniki serwera: [okres do uzupełnienia].</li>
+    <li>Dzienniki serwera: do 12&nbsp;miesięcy.</li>
   </ul>
 
   <h2>6. Twoje prawa</h2>
@@ -77,7 +80,7 @@
   <p>Używamy tylko niezbędnych ciasteczek: <code>__Host-sessionid</code> (zalogowanie, do 30 dni{% if allow_demo %}; w&nbsp;demo do 24 godzin{% endif %}) i&nbsp;<code>csrftoken</code> (ochrona formularzy). Nie ma reklam ani skryptów zewnętrznych; statystyki użytkowania (punkt 3) nie zapisują własnych ciasteczek (przypisuje je do konta ciasteczko sesji). Wybrany język i&nbsp;motyw (jasny albo ciemny) zapamiętuje Twoja przeglądarka, a&nbsp;niewysłaną wiadomość do nas trzyma do zamknięcia karty.</p>
 
   <h2>8. Bezpieczeństwo</h2>
-  <p>Połączenie jest szyfrowane (HTTPS), logowanie odbywa się jednorazowym linkiem bez hasła (w&nbsp;bazie tylko skrót), klucze WhatsApp są zaszyfrowane, a&nbsp;dostęp do danych mieszkania mają tylko jego członkowie.</p>
+  <p>Połączenie jest szyfrowane (HTTPS), logowanie odbywa się jednorazowym linkiem bez hasła (w&nbsp;bazie tylko skrót), klucze WhatsApp są zaszyfrowane, a&nbsp;dostęp do danych mieszkania mają tylko jego członkowie; były mieszkaniec dopóty, dopóki osoba prowadząca nie odetnie mu dostępu.</p>
 
   <h2>9. Zmiany</h2>
   <p>O&nbsp;zmianie tej polityki poinformujemy w&nbsp;serwisie; aktualna wersja jest zawsze na tej stronie.</p>

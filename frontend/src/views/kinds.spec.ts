@@ -142,6 +142,20 @@ describe('the people of a home', () => {
     expect(requests.at(-1)?.body).toEqual({ start_date: '2026-01-01', end_date: null, display_name: 'Zosia', email: 'zosia@example.com' })
   })
 
+  it('until a person joins, the owner corrects what he typed in; only the changes are sent', async () => {
+    const ola = { ...child, display_name: 'Ola', last_name: 'Lis', phone: '+48600100200', email: 'ola@exmaple.com', invited: true }
+    const wrapper = await open('RENTAL', 'edit', ola)
+    expect(wrapper.text()).toContain('Ta osoba nie przyjęła jeszcze zaproszenia')
+    const email = wrapper.get('input[type="email"]')
+    expect(email.attributes('required')).toBeDefined()
+    await email.setValue('ola@example.com')
+    await wrapper.get('input[type="tel"]').setValue('+48600100201')
+    await wrapper.get('form').trigger('submit')
+    await settle()
+    expect(requests.at(-1)?.body).toEqual({ start_date: '2026-01-01', end_date: null, monthly_rent: null, email: 'ola@example.com', phone: '+48600100201' })
+    expect((await open('RENTAL', 'remove', ola)).text()).toContain('Odetnij dostęp')
+  })
+
   it('the parts of a co-manager are sent only when changed, and only those in use are shown', async () => {
     const ola = { ...child, display_name: 'Ola', email: 'ola@example.com', has_account: true, manages: ['CLEANING', 'WASTE'] as Module[] }
     const wrapper = await open('SHARED', 'edit', ola, ['BILLING', 'CLEANING'])

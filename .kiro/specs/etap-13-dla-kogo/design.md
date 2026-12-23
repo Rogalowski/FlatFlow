@@ -137,7 +137,7 @@ Poprawione:
 - strona główna nie obiecuje listy rzeczy do kupienia; polityka opisuje usunięcie imienia osoby bez konta.
 
 Zostaje (świadomie): zaproszenie istniejącego konta pokazuje prowadzącemu jego nazwisko i telefon, bez
-limitu prób (S1 i S13 w `docs/SECURITY_AUDIT.md`). Do poprawy przed `ALLOW_PUBLIC_SIGNUP=True`.
+limitu prób (S1 i S13 w `docs/SECURITY_AUDIT.md`). Poprawione w Etapie 14 (zadanie 80).
 
 Zadania 62–64 (23.12.2026, backend i frontend osobno): bez blokerów. Poprawione:
 
@@ -160,7 +160,7 @@ Pobieranie z API EcoHarmonogramu, subskrypcja kalendarza z adresu URL, płatnoś
 1. `DONATE_URL=https://…` w `backend/.env` lokalnie i na serwerze (puste = link ukryty).
 2. `backend\.venv\Scripts\python.exe backend\scripts\init_dev_env.py --example` odświeża
    `backend/.env.example`.
-3. Przed `ALLOW_PUBLIC_SIGNUP=True`: pola w [nawiasach] w polityce prywatności.
+3. Limit logów na serwerze (rok, jak w polityce prywatności): README, „Serwer”, krok 1 (zrobione 23.12.2026).
 4. „Zmiana domeny” wyżej.
 5. Deploy z migracjami `apartments/0004`–`0006`, `accounts/0007`, `waste/0001`, `notifications/0008`.
    Lokalnie: `manage.py migrate`.

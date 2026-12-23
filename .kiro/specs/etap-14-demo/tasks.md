@@ -11,4 +11,7 @@
 - [x] 76. Domena `mieszkownik.pl` (też `www`) i `kontakt@mieszkownik.pl` w dokumentacji, szablonie `.env` i testach; logo Mieszko (`scripts/brand_images.py`, `BrandMark.vue`, `public/base.html`, ikony, obrazy podglądu), Mieszko w demo i na zrzutach strony głównej
 - [x] 78. HSTS dla subdomen i preload z `.env` (dotąd klucze były pomijane), `/review-ff` zadań 74–76 (8/10, bez blokerów): nowa wersja ikon (`?v=6`), `NUM_PROXIES=1` przy zmianie domeny
 - [x] 79. `/owasp-security` i atak na wgrywanie zdjęcia oraz na wszystkie operacje API (cudze identyfikatory, cztery role; bez przecieków): limit wielkości żądania (S5), zdjęcie PNG bez profilu kolorów
+- [x] 80. Publiczna rejestracja (E11–E13): zaproszenie łączy konto z mieszkaniem dopiero po przyjęciu (`apps/accounts/joining.py`, migracja `accounts/0010`), limit zaproszeń, niepotwierdzone konta, przekazanie bez zdradzania kont
+- [x] 81. Były lokator przy publicznej rejestracji (E14), konta bez logowania 6 miesięcy (E13), uzupełniona polityka prywatności PL / EN i zdanie o zgodzie w panelu kanałów (E15); górny pasek stron publicznych mieści się od 320 px; `/review-ff`: E16, E17, w `deploy.sh` czyszczenie przed przypomnieniami
+- [x] 82. [user] limit logów na serwerze (README, krok 1; user ustawił 23.12.2026)
 - [ ] 77. [user] przełączenie domeny (Etap 13, „Zmiana domeny”)

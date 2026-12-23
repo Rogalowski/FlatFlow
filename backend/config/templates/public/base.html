@@ -41,7 +41,7 @@
             <path d="M9 19v-4a2 2 0 0 1 4 0v4zM27 19v-4a2 2 0 0 1 4 0v4z" fill="#ffd75e" />
             <path d="M20 22.41C21.48 20.68 25.12 20.01 27.92 22.02C30.06 23.75 33.37 24.33 36.5 21.26C36.17 26.54 31.38 29.8 26.77 29.61C23.46 29.32 21.16 28.17 20 26.06C18.84 28.17 16.54 29.32 13.23 29.61C8.62 29.8 3.83 26.54 3.5 21.26C6.63 24.33 9.94 23.75 12.08 22.02C14.88 20.01 18.52 20.68 20 22.41z" fill="#ffffff" />
           </svg>
-          <span translate="no">{{ app_name }}</span>
+          <span translate="no" class="{% if signed_in %}max-[430px]:sr-only{% else %}max-[375px]:sr-only{% endif %}">{{ app_name }}</span>
         </a>
         <nav class="ml-auto flex items-center gap-1 text-sm whitespace-nowrap sm:gap-2">
           {% block nav_links %}{% endblock %}

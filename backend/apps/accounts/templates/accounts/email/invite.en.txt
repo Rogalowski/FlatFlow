@@ -8,6 +8,9 @@ Click to join:
 
 {{ link }}
 
+Once you join, {{ apartment.owner.display_name }} sees the data of your account: name, last name, phone and e-mail.
+If you do not know this person, ignore this message.
+
 The link works once and expires in {{ ttl_hours }} h. Later you log in by entering your e-mail
 address on the login page.
 {% endautoescape %}

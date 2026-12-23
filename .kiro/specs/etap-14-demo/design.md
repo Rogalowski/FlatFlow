@@ -26,3 +26,10 @@ Status: **U** uzgodnione z userem, **P** propozycja do potwierdzenia.
 | E8 | Demo nie wchodzi do statystyk użytkowania | P |
 | E9 | Numery kont i telefonów w przykładach są nieistniejące (`PL04 0000…`, `+48 000…`), żeby nikt nie wysłał pieniędzy obcej osobie | P |
 | E10 | Logo: Mieszko z dwóch domków (D13 Etapu 13): oświetlone okna to oczy, korona stoi między dachami, a wąsy są wycięte w ścianach; osoba zalogowana w demo i w `seed_demo` ma na imię Mieszko | U |
+| E11 | Rejestracja zostaje publiczna (`ALLOW_PUBLIC_SIGNUP=True` na serwerze) | U |
+| E12 | Osoba dodana e-mailem jest rekordem bez konta (`User.invited_email`): właściciel widzi i poprawia to, co sam wpisał. Otwarcie linku z zaproszenia zakłada konto albo łączy z istniejącym (pobyty, dyżury, zakupy, dziennik). Kto był już w mieszkaniu tego właściciela, dołącza od razu. Wygasłe zaproszenie przychodzi ponownie po wpisaniu adresu na stronie logowania, jeśli adres nie ma konta; kto ma konto, prosi właściciela o nowe | P |
+| E13 | 20 zaproszeń na dobę na właściciela; konto bez pierwszego logowania znika po 6 miesiącach (user 23.12.2026; wcześniej 7 dni) | P / U |
+| E14 | Przy publicznej rejestracji były lokator z odciętym dostępem loguje się i może założyć własne mieszkanie; dawne odpowiada 403 i znika z list. Zaproszenie osoby usuniętej przed dołączeniem nadal nie działa. Bez publicznej rejestracji obowiązuje Test 5 (blokada linku) | U |
+| E15 | Polityka prywatności: operator Jacek Rogowski (Szczecin), poczta OVH, bez Cloudflare (domena wskazuje wprost na mikr.us); Telegram i CallMeBot poza EOG za wyraźną zgodą, o której mówi panel kanałów; logi do 12 miesięcy (`MaxRetentionSec` w journald) | U |
+| E16 | Odcięcie zamyka też boczne drogi (`cut_off`, `/review-ff` zadania 81): wszystkie zakończone pobyty tej osoby w mieszkaniu, czekającą propozycję przekazania, imiona przy kolorach, powiadomienia o zakupach, serwisie i sprzątaniu, prośby o zamianę. Wiadomości o własnym rachunku i wpłatach nadal wychodzą (H2 Etapu 10) | P |
+| E17 | Zakończony pobyt nie wznawia zaproszenia ze strony logowania; konto, na które nikt się nie zalogował, bierze imię i język z zaproszenia | P |
