@@ -276,9 +276,23 @@ def test_a_cut_off_tenant_no_longer_sees_the_swaps_of_that_apartment(
     swap = {"source_assignment_id": duty["id"], "target_user_id": house["ola"].pk}
     assert kamil.post("/api/cleaning-swaps/", swap, content_type=JSON).status_code == 201
 
+    # Closing his earlier stay changes nothing: he still lives there
+    stay = Tenancy.objects.get(apartment=apartment, user=house["kamil"])
+    earlier = Tenancy.objects.create(
+        apartment=apartment,
+        room=stay.room,
+        user=stay.user,
+        role=stay.role,
+        start_date=date(2025, 1, 1),
+        end_date=date(2025, 6, 30),
+        status=Tenancy.Status.ARCHIVED,
+    )
+    revoke = url(apartment, f"tenancies/{earlier.pk}/revoke-access/")
+    assert owner.post(revoke, {"revoked": True}, content_type=JSON).status_code == 200
+    assert [s["status"] for s in kamil.get("/api/cleaning-swaps/").json()] == ["PENDING"]
+
     # Kamil moves out, is cut off, and keeps a session through an apartment of his own
     Apartment.objects.create(owner=house["kamil"], name="Własne")
-    stay = Tenancy.objects.get(apartment=apartment, user=house["kamil"])
     Tenancy.objects.filter(pk=stay.pk).update(
         status=Tenancy.Status.ARCHIVED, end_date=date(2026, 6, 30)
     )

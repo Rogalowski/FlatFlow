@@ -65,6 +65,7 @@
 4. **Komendy pomocnicze (`config/management/commands/`):**
    - `runserver.py` — dedykowany domyślny port lokalny dla FlatFlow (np. `40088`, aby nie kolidował z `40077` Imponderium).
    - `backup_alert.py` — powiadomienie właściciela o nieudanym backupie bazy.
+   - `watch_log.py` — strażnik logów: mail przy błędach i podejrzanym ruchu (timer co 10 min) i raport dzienny (08:05).
    - `send_reminders.py` (wymagany w specyfikacji FlatFlow) — wywoływany cyklicznie przez timer `systemd --user`: zaległe wpłaty po `due_date`, harmonogram sprzątania (niedziela 18:00 + konkretny dzień 08:00), alerty serwisowe (7 dni przed i po terminie, max co 14 dni), wywóz śmieci (18:00 dnia poprzedniego).
 
 ### 2.4. Zarządzanie zależnościami, jakością i higieną gita

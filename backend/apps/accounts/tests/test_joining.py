@@ -3,6 +3,7 @@ anybody owns an apartment and may type any address (S1, S13 of docs/SECURITY_AUD
 
 from collections.abc import Callable
 from datetime import date, timedelta
+from itertools import count
 from typing import Any
 
 import pytest
@@ -12,8 +13,12 @@ from django.test import Client
 from django.utils import timezone
 from pytest_django import Settings
 
-from apps.accounts.models import InvitationSent, MagicLoginToken, User
-from apps.accounts.services import INVITATIONS_PER_DAY, UNCONFIRMED_ACCOUNT_TTL
+from apps.accounts.models import InvitationSent, LinkRequest, MagicLoginToken, User
+from apps.accounts.services import (
+    INVITATIONS_PER_DAY,
+    SIGNUPS_PER_WINDOW,
+    UNCONFIRMED_ACCOUNT_TTL,
+)
 from apps.apartments import services
 from apps.apartments.models import Apartment, ApartmentKind, Room, Tenancy
 from apps.audit.models import AuditEntry
@@ -392,6 +397,34 @@ def test_an_account_nobody_confirmed_does_not_stay(
     call_command("prune_auth")
     assert set(User.objects.all()) == {owner, account}
     assert not User.objects.filter(pk=unused.pk).exists()
+
+
+def test_the_server_takes_only_so_many_sign_ups_at_a_time(
+    settings: Settings, make_user: Callable[..., User]
+) -> None:
+    """Many addresses, also made-up ones, do not get around it. An address with an account uses
+    it up like a new one, so it does not tell them apart; logging in still works."""
+    settings.ALLOW_PUBLIC_SIGNUP = True
+    ola = make_user("ola@example.com", last_login=timezone.now())
+    known = [
+        make_user(f"known{i}@example.com", last_login=timezone.now()).email
+        for i in range(SIGNUPS_PER_WINDOW // 2)
+    ]
+    new = [f"bot{i}@example.com" for i in range(SIGNUPS_PER_WINDOW - len(known))]
+    addresses = (f"203.0.113.{i}" for i in count(1))
+
+    def sign_up(email: str) -> int:
+        body = {"email": email, "display_name": "X", "preferred_language": "pl"}
+        visitor = Client(REMOTE_ADDR=next(addresses))
+        return int(visitor.post("/api/auth/signup/", body, JSON).status_code)
+
+    assert {sign_up(email) for email in known + new} == {204}
+    assert (sign_up("new@example.com"), sign_up(ola.email)) == (429, 429)
+    assert not User.objects.filter(email="new@example.com").exists()
+    request_link(ola.email)
+    assert click()[0].status_code == 200
+    LinkRequest.objects.update(created_at=timezone.now() - timedelta(minutes=11))
+    assert sign_up("new@example.com") == 204
 
 
 def test_an_account_made_by_an_offer_goes_after_the_offer(

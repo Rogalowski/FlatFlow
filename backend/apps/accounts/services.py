@@ -3,7 +3,9 @@
 import hashlib
 import logging
 import secrets
+from contextlib import suppress
 from datetime import timedelta
+from ipaddress import ip_address
 from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 
@@ -30,6 +32,7 @@ logger = logging.getLogger(__name__)
 # Tokens that open a session; ``DELETE`` only confirms deleting the account (K6 of stage 7)
 LOGIN_PURPOSES = (MagicLoginToken.Purpose.LOGIN, MagicLoginToken.Purpose.INVITE)
 INVITATIONS_PER_DAY = 20
+SIGNUPS_PER_WINDOW = 20  # on the whole server, in the 10 minutes of the other limits
 UNCONFIRMED_ACCOUNT_TTL = timedelta(days=180)  # the privacy policy says six months
 
 
@@ -60,7 +63,8 @@ def refuse_demo(user: User) -> None:
 
 
 def client_ip(request: HttpRequest) -> str:
-    """Client address behind ``NUM_PROXIES`` reverse proxies (each appends to X-Forwarded-For)."""
+    """Client address behind ``NUM_PROXIES`` reverse proxies (each appends to X-Forwarded-For).
+    Whoever reaches the app past them writes the header himself: only an address counts."""
     proxies: int = settings.NUM_PROXIES
     forwarded = [
         part.strip()
@@ -68,7 +72,8 @@ def client_ip(request: HttpRequest) -> str:
         if part.strip()
     ]
     if proxies and len(forwarded) >= proxies:
-        return forwarded[-proxies]
+        with suppress(ValueError):
+            return str(ip_address(forwarded[-proxies].partition("%")[0]))
     return str(request.META.get("REMOTE_ADDR", ""))
 
 
@@ -240,6 +245,13 @@ def signup(email: str, display_name: str, language: str, ip: str) -> None:
     if not settings.ALLOW_PUBLIC_SIGNUP:
         raise ApiError(403, "signup_disabled", "Public signup is disabled")
     check_rate_limit(email, ip)
+    # Whatever address the requests claim to come from. Attempts, not accounts made: otherwise the
+    # limit would tell whether an e-mail had one
+    attempts = LinkRequest.objects.filter(email_hash=sha256("signup"))
+    if attempts.count() >= SIGNUPS_PER_WINDOW:  # ``check_rate_limit`` has just pruned the old ones
+        logger.warning("Security: sign-up limit of the server hit from %s", ip)
+        raise ApiError(429, "rate_limited", "Too many new accounts, try again later")
+    LinkRequest.objects.create(email_hash=sha256("signup"), ip="")
     unconfirmed_accounts().filter(email=email).update(
         display_name=display_name, preferred_language=language
     )

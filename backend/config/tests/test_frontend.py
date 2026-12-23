@@ -45,7 +45,16 @@ def test_every_client_route_gets_the_app_shell(
     client.logout()
     # Not the app: the other prefixes (APPEND_SLASH without the slash) and files in the root
     assert client.get("/admin").status_code == client.get("/api").status_code == 301
-    for path in ("/static/app.js", "/media/covers/x.png", "/apple-touch-icon.png"):
+    for path in (
+        "/static/app.js",
+        "/media/covers/x.png",
+        "/apple-touch-icon.png",
+        "/.env",
+        "/.git/config",
+        "/backend/.env",
+        "/backup/db.sql",
+        "/wp-admin/setup.php",
+    ):
         response = client.get(path)
         assert response.status_code == 404, path
         assert b'<div id="app">' not in response.content, path

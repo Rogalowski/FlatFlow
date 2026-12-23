@@ -672,10 +672,10 @@ def set_access_revoked(tenancy: Tenancy, revoked: bool) -> Tenancy:
             tenancy.apartment.tenancies.filter(
                 user=tenancy.user, status=Tenancy.Status.ARCHIVED, access_revoked=False
             ).update(access_revoked=True, access_revoked_at=tenancy.access_revoked_at)
+        if tenancy.user_id in cut_off(tenancy.apartment):
             # Waiting cleaning swaps of the person there end, as with a deleted account: the
             # other side must not accept a swap with someone who no longer sees the apartment
             end_swaps_of(tenancy.user, tenancy.apartment)
-        if tenancy.user_id in cut_off(tenancy.apartment):
             # A waiting offer would still let them take the apartment over
             tenancy.apartment.transfers.filter(
                 status=OwnershipTransfer.Status.PENDING, to_user__email=tenancy.user.mail_address

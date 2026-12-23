@@ -68,6 +68,8 @@
 # użytkowania starsze niż 180 dni, `prune_demo` — kopie demo po 24 godzinach): timer użytkownika systemd
 # (${SERVICE}-reminders.timer, co 15 min).
 # Wysyłka Telegram / WhatsApp (`deliver_notifications`): ${SERVICE}-deliver.timer, co minutę.
+# Mail do superusera, gdy w logu widać błędy albo atak (`watch_log`): ${SERVICE}-watch.timer, co
+# 10 min; codzienny raport „wszystko działa”: ${SERVICE}-report.timer, 08:05.
 #
 set -euo pipefail
 
@@ -451,8 +453,9 @@ mv .deploy_stage/frontend/dist .deploy_dist
 export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
 systemctl --user stop "${SERVICE}-reminders.timer" 2>/dev/null || true
 systemctl --user stop "${SERVICE}-deliver.timer" 2>/dev/null || true
+systemctl --user stop "${SERVICE}-watch.timer" "${SERVICE}-report.timer" 2>/dev/null || true
 trap 'echo "UWAGA: deploy przerwany po wgraniu nowego kodu. Działający proces ma starą wersję,"
-      echo "  ale restart (np. po awarii) uruchomi nowy kod; timery przypomnień i wysyłki wracają"
+      echo "  ale restart (np. po awarii) uruchomi nowy kod; timery przypomnień, wysyłki i strażnika logów wracają"
       echo "  dopiero pod koniec udanego deployu. Popraw przyczynę i uruchom deploy jeszcze raz."' ERR
 
 if command -v rsync >/dev/null 2>&1; then
@@ -611,6 +614,7 @@ Description=FlatFlow (${SERVICE}) — przypomnienia i zadania okresowe
 
 [Service]
 Type=oneshot
+TimeoutStartSec=10min
 WorkingDirectory=${APP_DIR}/backend
 ExecStart=/bin/sh -c './.venv/bin/python manage.py prune_demo && ./.venv/bin/python manage.py clearsessions && ./.venv/bin/python manage.py prune_auth && ./.venv/bin/python manage.py prune_usage && ./.venv/bin/python manage.py send_reminders'"
 
@@ -637,6 +641,7 @@ Description=FlatFlow (${SERVICE}) — wysyłka powiadomień Telegram / WhatsApp
 
 [Service]
 Type=oneshot
+TimeoutStartSec=10min
 WorkingDirectory=${APP_DIR}/backend
 ExecStart=${APP_DIR}/backend/.venv/bin/python manage.py deliver_notifications"
 
@@ -665,6 +670,7 @@ Description=FlatFlow (${SERVICE}) — kopia bazy danych
 
 [Service]
 Type=oneshot
+TimeoutStartSec=10min
 WorkingDirectory=${APP_DIR}/backend
 ExecStart=/bin/bash ${APP_DIR}/backend/scripts/backup_db.sh"
 
@@ -686,6 +692,55 @@ else
   echo "    UWAGA: brak pg_dump na serwerze - kopie bazy NIE dzialaja. Root musi zainstalowac klienta"
   echo "    PostgreSQL w wersji NIE NIZSZEJ niz serwer bazy (pg_dump odmawia zrzutu z nowszego serwera)."
 fi
+
+# --- Strażnik logów (E18 Etapu 14) ---
+# watch: co 10 min patrzy na ostatnią godzinę, mail tylko przy błędach albo podejrzanym ruchu.
+# report: codziennie; brak maila = padły timery, poczta albo serwer. TimeoutStartSec w każdym
+# zadaniu: zawieszone ma się skończyć błędem, który strażnik widzi.
+WATCH_SVC="${SERVICE}-watch"
+REPORT_SVC="${SERVICE}-report"
+write_unit "${WATCH_SVC}.service" "[Unit]
+Description=FlatFlow (${SERVICE}) — strażnik logów
+
+[Service]
+Type=oneshot
+TimeoutStartSec=10min
+WorkingDirectory=${APP_DIR}/backend
+ExecStart=${APP_DIR}/backend/.venv/bin/python manage.py watch_log --service ${SERVICE}"
+
+write_unit "${WATCH_SVC}.timer" "[Unit]
+Description=FlatFlow (${SERVICE}) — strażnik logów co 10 min
+
+[Timer]
+OnCalendar=*:0/10
+AccuracySec=1s
+Persistent=false
+
+[Install]
+WantedBy=timers.target"
+
+write_unit "${REPORT_SVC}.service" "[Unit]
+Description=FlatFlow (${SERVICE}) — raport dzienny
+
+[Service]
+Type=oneshot
+TimeoutStartSec=10min
+WorkingDirectory=${APP_DIR}/backend
+ExecStart=${APP_DIR}/backend/.venv/bin/python manage.py watch_log --service ${SERVICE} --daily"
+
+write_unit "${REPORT_SVC}.timer" "[Unit]
+Description=FlatFlow (${SERVICE}) — raport dzienny o 08:05
+
+[Timer]
+OnCalendar=*-*-* 08:05:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target"
+
+"${SCTL[@]}" daemon-reload
+"${SCTL[@]}" enable --quiet --now "${WATCH_SVC}.timer" "${REPORT_SVC}.timer"
+echo "    Strażnik logów: timery ${WATCH_SVC}.timer (co 10 min) i ${REPORT_SVC}.timer (raport o 08:05)"
 
 # --- Smoke test żywej usługi na prawdziwym backend/.env (tylko odczyt) ---
 # Błąd = deploy kończy się błędem. Brak automatycznego wycofania — sprawdź logi:

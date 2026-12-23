@@ -1,0 +1,15 @@
+{% autoescape off %}{{ app_name }}: something is happening on the server ({{ start|date:"H:i" }}–{{ end|date:"H:i" }})
+Hi {{ user.display_name }},
+
+in the log of the server {{ host }} of {{ start|date:"d.m.Y" }}, from {{ start|date:"H:i" }} to {{ end|date:"H:i" }}:
+
+{% include "ops/_counts.en.txt" %}
+Details (on the server, as the application user):
+  journalctl --user -u '{{ service }}*' --since @{{ start|date:"U" }} | grep -E 'Security|Forbidden|ERROR|CRITICAL|Traceback|Failed'
+
+If this is an attack: set ALLOW_PUBLIC_SIGNUP=False and ALLOW_DEMO=False in backend/.env, then
+  systemctl --user restart {{ service }}
+People with an account can still log in. More: README, „Gdy ktoś atakuje”.
+
+While it goes on, the next mail comes in an hour.
+{% endautoescape %}

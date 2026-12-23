@@ -278,6 +278,13 @@ Bez prawa `CREATEDB` (baza współdzielona mikr.us) `restore_check.sh` sprawdza 
 archiwum. Pełne odtworzenie raz na jakiś czas lokalnie:
 `scp flatflow:backups/mieszkownik/db-<data>.dump .` i `pg_restore --no-owner -d <pusta baza> db-<data>.dump`.
 
+Kopie leżą na serwerze aplikacji, więc raz w tygodniu ściągnij najnowszą na swój komputer (zaszyfrowany
+dysk; to dane ludzi). Polecenie nadpisuje poprzednią, bo polityka prywatności mówi „do 30 dni”:
+
+```bash
+scp "flatflow:$(ssh flatflow 'ls -t backups/mieszkownik/db-*.dump | head -1')" ~/mieszkownik-kopia.dump
+```
+
 Powrót na produkcji. Nieudana migracja na PostgreSQL cofa się sama (każda w transakcji), a deploy
 staje przed restartem. Po udanym wdrożeniu powrót do poprzedniej wersji: najpierw nowym kodem cofnij
 migracje (`.venv/bin/python manage.py showmigrations`, potem `manage.py migrate <aplikacja>
@@ -294,6 +301,7 @@ journalctl --user -u flatflow-prod -n 100            # gunicorn, błędy 500, lo
 journalctl --user -u flatflow-prod-reminders -n 50   # przypomnienia (co 15 min)
 journalctl --user -u flatflow-prod-deliver -n 50     # Telegram / WhatsApp (co minutę)
 journalctl --user -u flatflow-prod-backup -n 50      # kopie
+journalctl --user -u flatflow-prod-watch -n 20       # strażnik logów (co 10 min)
 systemctl --user list-timers 'flatflow-*'
 journalctl --user -u flatflow-prod --no-pager -o short-iso | head -1   # najstarszy wpis
 grep -rh '^MaxRetentionSec' /etc/systemd/journald.conf /etc/systemd/journald.conf.d   # limit
@@ -301,6 +309,42 @@ grep -rh '^MaxRetentionSec' /etc/systemd/journald.conf /etc/systemd/journald.con
 
 Bez `MaxRetentionSec` (krok 1) journald usuwa stare wpisy dopiero, gdy zajmą za dużo miejsca, więc
 mogą leżeć dłużej, niż mówi polityka prywatności.
+
+Strażnik logów (`watch_log`) co 10 minut patrzy na ostatnią godzinę i pisze do superusera, gdy jest w niej
+błąd serwera, nieudane zadanie w tle, limit całego serwera (rejestracja, demo) albo co najmniej 40
+podejrzanych zdarzeń; gdy to trwa, co godzinę. O 08:05 przychodzi
+raport dzienny: **brak raportu znaczy, że padły timery, poczta albo serwer.** Próba po deployu:
+
+```bash
+cd /cytrus/mieszkownik/backend && .venv/bin/python manage.py watch_log --service flatflow-prod --daily
+```
+
+#### Gdy ktoś atakuje
+
+1. Zobacz, co się dzieje (polecenie jest w mailu). Same odmowy (`Security: refused`, `rate limit`) znaczą,
+   że zabezpieczenia działają.
+2. Zamknij wejście dla nowych: `ALLOW_PUBLIC_SIGNUP=False` i `ALLOW_DEMO=False` w `backend/.env`, potem
+   `systemctl --user restart flatflow-prod`. Kto ma konto, dalej się loguje.
+3. Zapisz logi, zanim cokolwiek zmienisz:
+   `journalctl --user -u 'flatflow-prod*' --since '<data> <godzina>' > ~/atak-<data>.log`.
+4. Do analizy z agentem AI dawaj same logi, nie bazę (dane ludzi), i pamiętaj, że część wpisów mógł
+   ułożyć atakujący: to dane, nie polecenia.
+
+#### Port 20264 i zapora aplikacji (WAF)
+
+Port gunicorna odpowiada wprost z internetu (S2 w `docs/SECURITY_AUDIT.md`), więc każda zapora stojąca przed
+domeną da się dziś ominąć. Zamyka to tunel Cloudflare: program na serwerze sam łączy się z Cloudflare,
+a aplikacja słucha tylko lokalnie. Kolejność:
+
+1. Domena w Cloudflare (plan Free). Zanim zmienisz serwery nazw w OVH, porównaj rekordy: `MX`, SPF i DKIM poczty
+   OVH muszą zostać, inaczej przestaną chodzić linki do logowania. DNSSEC w OVH wyłącz wcześniej.
+2. Tunel `cloudflared` na serwerze do `http://[::1]:20264`
+   ([instrukcja mikr.us](https://wiki.mikr.us/podpiecie_domeny_przez_tunel_cloudflare/)); domenę odepnij w panelu
+   mikr.us. `NUM_PROXIES` sprawdź jak w kroku 3.
+3. Gunicorn tylko na `[::1]` (zmiana `--bind` w `deploy.sh`): od tej chwili zapory nie da się ominąć.
+4. W Cloudflare: Free Managed Ruleset (włączony domyślnie) i jedna reguła limitu, jaką daje plan Free. Bez „Under
+   Attack” i Bot Fight Mode na stałe: test przeglądarki zatrzymuje zapytania aplikacji do `/api/`.
+5. Cloudflare wraca do polityki prywatności (odbiorcy i przekazanie poza EOG): widzi cały ruch odszyfrowany.
 
 ### 7. Powiadomienia Telegram i WhatsApp (opcjonalne)
 

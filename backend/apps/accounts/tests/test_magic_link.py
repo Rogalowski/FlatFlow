@@ -152,6 +152,12 @@ def test_client_ip_behind_a_proxy(db: None, client: Client, settings: Settings) 
     settings.NUM_PROXIES = 1
     request_link(client, "a@example.com", HTTP_X_FORWARDED_FOR="6.6.6.6, 203.0.113.7")
     assert LinkRequest.objects.get().ip == "203.0.113.7"
+    # Past the proxy anyone may send anything as the header: not an error, not a new address
+    for header in ("x" * 5000, "nobody", "fe80::1%" + "x" * 90):
+        LinkRequest.objects.all().delete()
+        sent = request_link(client, "a@example.com", HTTP_X_FORWARDED_FOR=header)
+        assert sent.status_code == 204
+        assert LinkRequest.objects.get().ip in ("127.0.0.1", "fe80::1")
 
 
 def test_public_endpoints_require_csrf(owner: User) -> None:

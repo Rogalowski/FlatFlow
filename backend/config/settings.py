@@ -201,6 +201,7 @@ LOGGING = {
     "handlers": {"console": {"class": "logging.StreamHandler"}},
     "loggers": {
         "apps": {"handlers": ["console"], "level": "INFO"},
+        "config": {"handlers": ["console"], "level": "INFO"},
         "django": {"handlers": ["console"], "level": "INFO" if DEBUG else "ERROR"},
         # A refused CSRF check ("Forbidden (CSRF ...): <path>"), with session auth and without:
         # a security event (B17 of stage 9), through the "django" handler

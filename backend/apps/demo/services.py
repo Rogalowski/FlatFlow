@@ -58,6 +58,7 @@ def start(language: str, ip: str, now: datetime) -> User:
         if DemoCopy.objects.filter(network=network).count() > MAX_PER_NETWORK:
             raise ApiError(429, "demo_full", "Too many demos from this network")
         if DemoCopy.objects.count() > MAX_COPIES:
+            logger.warning("Security: demo limit of the server hit from %s", network)
             raise ApiError(503, "demo_full", "Too many demos at the moment")
         with transaction.atomic():
             visitor = _fill(copy, language, timezone.localdate(now))

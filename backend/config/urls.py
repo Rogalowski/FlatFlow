@@ -24,8 +24,10 @@ urlpatterns: list[URLPattern | URLResolver] = [
 ]
 # Every other path is a route of the Vue app (/login, /auth/magic, /apartments/1/billing, ...).
 # Not /api, /admin, /static, /media, /en (with or without the slash: APPEND_SLASH or a 404 there;
-# /en/ holds the English public pages) and not a file name with an extension in the root (a real
-# 404)
+# /en/ holds the English public pages), not a file name with an extension and nothing hidden
+# (/.env, /.git/config): scanners get a real 404
 urlpatterns.append(
-    re_path(r"^(?!(?:api|admin|static|media|en)(?:/|$))(?![^/]+\.\w+/?$).*$", spa, name="spa")
+    re_path(
+        r"^(?!(?:api|admin|static|media|en)(?:/|$))(?!(?:.*/)?\.)(?!.*\.\w+/?$).*$", spa, name="spa"
+    )
 )

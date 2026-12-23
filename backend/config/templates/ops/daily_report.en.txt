@@ -1,0 +1,14 @@
+{% autoescape off %}{{ app_name }}: {% if trouble %}running, but something needs attention{% else %}everything works{% endif %}
+Hi {{ user.display_name }},
+
+the last 24 hours on the server {{ host }}:
+
+- new accounts: {{ accounts }}{% if unconfirmed %} (not logged in yet: {{ unconfirmed }}){% endif %}
+- demos started (not deleted yet): {{ demos }}
+- last database backup: {% if backup %}{{ backup|date:"d.m.Y H:i" }}{% else %}none{% endif %}{% if backup_late %} – ATTENTION, it should be from last night{% endif %}
+{% if silent %}- ATTENTION: the server log is empty, so nothing is being watched
+{% endif %}{% include "ops/_counts.en.txt" %}{% if suspicious %}A few used links or limits a day are normal traffic.
+{% endif %}
+This mail comes every day. If it does not, look at the server:
+  systemctl --user list-timers '{{ service }}*'
+{% endautoescape %}

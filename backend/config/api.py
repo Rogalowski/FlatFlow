@@ -4,6 +4,7 @@ Every error leaves the API as ``{"code": ..., "detail": ...}`` (``apps/core/erro
 """
 
 import json
+import logging
 from decimal import Decimal
 from typing import Annotated, Any, NoReturn, cast
 
@@ -31,6 +32,11 @@ from apps.reports.api import router as reports_router
 from apps.usage.api import router as usage_router
 from apps.utilities.api import router as utilities_router
 from apps.waste.api import router as waste_router
+
+logger = logging.getLogger(__name__)
+# Refusals that say nothing about the visitor: switched off, or a button of the demo; a refused
+# CSRF check Django logs itself
+NOT_SUSPICIOUS = {"csrf_failed", "demo_unavailable", "demo_disabled", "signup_disabled"}
 
 
 def _reject_constant(name: str) -> NoReturn:
@@ -74,9 +80,19 @@ api.add_router("/notifications", notifications_router)
 api.add_router("/usage", usage_router)
 
 
+def _log_refusal(request: HttpRequest, status: int, code: str) -> None:
+    """Somebody trying other people's ids or functions leaves a trace, which ``watch_log`` counts.
+    The route, not the path: nothing of the visitor's own gets into the log."""
+    if status in (403, 404) and code not in NOT_SUSPICIOUS:
+        route = request.resolver_match.route if request.resolver_match else ""
+        user = getattr(request.user, "pk", None)
+        logger.warning("Security: refused %s %s (%s) to user %s", request.method, route, code, user)
+
+
 @api.exception_handler(HttpError)
 def on_http_error(request: HttpRequest, exc: HttpError) -> HttpResponse:
     body = {"code": error_code(exc), "detail": exc.message}
+    _log_refusal(request, exc.status_code, body["code"])
     return api.create_response(request, body, status=exc.status_code)
 
 
@@ -88,6 +104,7 @@ def on_validation_error(request: HttpRequest, exc: ValidationError) -> HttpRespo
 
 @api.exception_handler(Http404)
 def on_not_found(request: HttpRequest, exc: Http404) -> HttpResponse:
+    _log_refusal(request, 404, "not_found")
     return api.create_response(request, {"code": "not_found", "detail": "Not found"}, status=404)
 
 

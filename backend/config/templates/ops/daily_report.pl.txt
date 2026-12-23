@@ -1,0 +1,14 @@
+{% autoescape off %}{{ app_name }}: {% if trouble %}działa, ale coś wymaga uwagi{% else %}wszystko działa{% endif %}
+Cześć {{ user.display_name }},
+
+ostatnie 24 godziny na serwerze {{ host }}:
+
+- nowe konta: {{ accounts }}{% if unconfirmed %} (jeszcze bez logowania: {{ unconfirmed }}){% endif %}
+- uruchomione demo (jeszcze nieusunięte): {{ demos }}
+- ostatnia kopia bazy: {% if backup %}{{ backup|date:"d.m.Y H:i" }}{% else %}brak{% endif %}{% if backup_late %} – UWAGA, powinna być z tej nocy{% endif %}
+{% if silent %}- UWAGA: log serwera jest pusty, więc strażnik niczego nie widzi
+{% endif %}{% include "ops/_counts.pl.txt" %}{% if suspicious %}Kilka zużytych linków albo limitów dziennie to normalny ruch.
+{% endif %}
+Ta wiadomość przychodzi codziennie. Gdy jej nie dostaniesz, zajrzyj na serwer:
+  systemctl --user list-timers '{{ service }}*'
+{% endautoescape %}
