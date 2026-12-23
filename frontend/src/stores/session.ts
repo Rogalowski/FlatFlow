@@ -8,6 +8,8 @@ import { applyUserTheme } from '@/lib/theme'
 
 export type Me = Schemas['MeOut']
 export type Membership = Schemas['MembershipOut']
+export type Module = Schemas['ApartmentModule']
+export type Kind = Schemas['ApartmentKind']
 
 export const useSessionStore = defineStore('session', () => {
   const config = ref<Schemas['ConfigOut'] | null>(null)
@@ -19,9 +21,24 @@ export const useSessionStore = defineStore('session', () => {
   const membership = computed<Membership | null>(
     () => me.value?.apartments.find((a) => a.id === apartmentId.value) ?? null,
   )
+  /** Who runs the apartment: the settings, the people, the payment details. */
   const isOwner = computed(() => membership.value?.is_owner ?? false)
+  /** A family sees the costs of the home: no shares, rents, payment dates or payments. */
+  const isFamily = computed(() => membership.value?.kind === 'FAMILY')
+  const isRental = computed(() => membership.value?.kind === 'RENTAL')
+  /** The first day of a cleaning week, 0 = Monday. */
+  const weekStartsOn = computed(() => membership.value?.week_starts_on ?? 0)
   /** The backend decides (staff, existing owners, anyone with public signup: G1 of stage 6). */
   const canCreateApartment = computed(() => me.value?.can_create_apartment ?? false)
+
+  function uses(module: Module): boolean {
+    return membership.value?.modules.includes(module) ?? false
+  }
+
+  /** The owner, or a co-manager the owner gave this part of the app to (stage 13). */
+  function canManage(module: Module): boolean {
+    return membership.value?.manages.includes(module) ?? false
+  }
 
   async function refreshMe(): Promise<void> {
     try {
@@ -74,6 +91,11 @@ export const useSessionStore = defineStore('session', () => {
     profileVersion,
     membership,
     isOwner,
+    canManage,
+    isFamily,
+    isRental,
+    weekStartsOn,
+    uses,
     canCreateApartment,
     load,
     refreshMe,

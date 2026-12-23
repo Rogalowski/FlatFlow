@@ -1,4 +1,4 @@
-"""The bill PDF of a share: content in the reader's language, the QR code, who may download it."""
+"""The bill PDF of a share: content in the reader's language, who may download it."""
 
 from collections.abc import Callable
 from datetime import date
@@ -9,12 +9,11 @@ from typing import Any
 import pytest
 from django.test import Client
 from django.utils import timezone
-from reportlab.graphics.shapes import Rect
 
 from apps.accounts.models import User
 from apps.apartments.models import Apartment, Room, Tenancy
 from apps.utilities.models import TariffVersion, TenancyUtilityExclusion, UtilityParticipantShare
-from apps.utilities.services import bill_pdf, payment_qr
+from apps.utilities.services import bill_pdf
 from apps.utilities.tests.test_billing import add_entry, gas_reading, media, new_period, post
 from apps.utilities.tests.test_bills_out import tenant
 
@@ -50,14 +49,14 @@ def january(
     return dict(next(s for s in shares if s["display_name"] == "Ola"))
 
 
-def test_the_bill_in_the_tenants_language_with_the_breakdown_and_the_qr_code(
+def test_the_bill_in_the_tenants_language_with_the_breakdown(
     tenant: User, api: Callable[[User], Client], media: SimpleNamespace, january: dict[str, Any]
 ) -> None:
     response = api(tenant).get(pdf_url(january))
     assert response.status_code == 200
     assert response["Content-Type"] == "application/pdf"
     assert response["Content-Disposition"] == (
-        f'attachment; filename="kwaternik-2026-01-{january["id"]}.pdf"'
+        f'attachment; filename="mieszkownik-2026-01-{january["id"]}.pdf"'
     )
     assert response.content.startswith(b"%PDF-")
     assert b"Utility bill 01/2026" in response.content  # the document title, English for Ola
@@ -92,8 +91,7 @@ def test_the_bill_in_the_tenants_language_with_the_breakdown_and_the_qr_code(
         ("Recipient", "Jacek R."),
         ("Transfer title", share.transfer_title),
     ]
-    assert content.qr_payload == payment_qr.share_payload(share)
-    assert content.footer == "Kwaternik \N{MIDDLE DOT} generated 03.02.2026"
+    assert content.footer == "Mieszkownik \N{MIDDLE DOT} generated 03.02.2026"
 
 
 def test_the_bill_in_polish_and_paid_in_full(
@@ -116,7 +114,7 @@ def test_the_bill_in_polish_and_paid_in_full(
     assert utilities.rows[3][3:] == ["60,00 zł", "0,00 zł (wyłączone)"]
     assert tariffs.rows[2][2] == "30,00 zł / mies. (za dni okresu)"
     assert content.totals[-1] == ("Pozostało do zapłaty", "0,00 zł")
-    assert (content.payment, content.qr_payload) == ([("Status", "Opłacone w całości")], "")
+    assert content.payment == [("Status", "Opłacone w całości")]
     assert bill_pdf.render(content).startswith(b"%PDF-")
 
 
@@ -145,7 +143,6 @@ def test_who_may_download_a_bill(
     assert api(owner).get(f"/api/shares/{share.pk}/export-pdf/").status_code == 200
     content = bill_pdf.bill(share, "pl", date(2026, 3, 1))
     assert content.notice.startswith("PROJEKT")
-    assert content.qr_payload == ""  # not final: nothing to scan and pay yet
     assert b"Utility bill" in api(owner).get(pdf_url(january) + "?lang=en").content
 
     Tenancy.objects.filter(user=tenant).update(
@@ -190,23 +187,7 @@ def test_conversion_factor_rent_adjustment_and_no_bank_account(
     ]
     assert content.totals[1:3] == [("Rent", "1,200.00 PLN"), ("Adjustment", "-5.00 PLN")]
     assert [label for label, _ in content.payment] == ["Recipient", "Transfer title", "Amount"]
-    assert content.qr_payload == ""  # no bank account: no code
     assert bill_pdf.render(content).startswith(b"%PDF-")
-
-
-def test_the_drawn_qr_code_has_exactly_the_dark_modules_of_the_code() -> None:
-    payload = "|PL|61109010140000071219812874|014123|Jacek|Media 03/2026 - Kamil|||"
-    matrix = [list(row) for row in payment_qr.qr_code(payload).matrix_iter(border=4)]
-    drawing = bill_pdf._qr(payload)
-    module = bill_pdf.QR_SIZE / len(matrix)
-    drawn = set()
-    for rect in drawing.contents:
-        assert isinstance(rect, Rect)
-        y = len(matrix) - 1 - round(rect.y / module)
-        start, length = round(rect.x / module), round(rect.width / module)
-        drawn |= {(y, x) for x in range(start, start + length)}
-    dark = {(y, x) for y, row in enumerate(matrix) for x, cell in enumerate(row) if cell}
-    assert drawn == dark
 
 
 def test_markup_characters_in_names_are_printed_as_text(

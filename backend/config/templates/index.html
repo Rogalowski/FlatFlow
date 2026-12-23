@@ -3,9 +3,11 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="theme-color" content="#1B4332">
+    <meta name="theme-color" content="#3b0f1c">
     <meta name="robots" content="noindex">
     {% include "icons.html" %}
+    {# The dark theme before the first paint; the switch is in frontend/src/lib/theme.ts #}
+    <script nonce="{{ csp_nonce }}">try { if (localStorage.getItem("mieszkownik.theme") === "dark") document.documentElement.dataset.theme = "dark" } catch {}</script>
     <title>{{ app_name }}</title>
     <meta property="csp-nonce" nonce="{{ csp_nonce }}">
     {% vite_hmr_client nonce=csp_nonce %}

@@ -8,7 +8,8 @@ from django.http import HttpRequest
 from ninja import Router, Status
 
 from apps.accounts.services import current_user
-from apps.apartments.access import get_membership, require_owner
+from apps.apartments.access import get_membership, require_manager
+from apps.apartments.models import ApartmentModule
 from apps.cleaning import services
 from apps.cleaning.models import (
     CleaningDutyType,
@@ -32,9 +33,11 @@ from apps.cleaning.schemas import (
     StatusIn,
     SwapIn,
     SwapOut,
+    WeekIn,
 )
 
 router = Router(tags=["cleaning"])
+PART = ApartmentModule.CLEANING  # what a manager needs to change anything here
 APARTMENT = "/apartments/{apartment_id}"
 
 
@@ -50,7 +53,7 @@ def list_duties(request: HttpRequest, apartment_id: int) -> QuerySet[CleaningDut
 def create_duty(
     request: HttpRequest, apartment_id: int, payload: DutyIn
 ) -> Status[CleaningDutyType]:
-    apartment = require_owner(current_user(request), apartment_id)
+    apartment = require_manager(current_user(request), apartment_id, PART)
     return Status(201, CleaningDutyType.objects.create(apartment=apartment, **payload.model_dump()))
 
 
@@ -58,7 +61,7 @@ def create_duty(
 def update_duty(
     request: HttpRequest, apartment_id: int, duty_id: int, payload: DutyPatch
 ) -> CleaningDutyType:
-    duty = services.get_duty(require_owner(current_user(request), apartment_id), duty_id)
+    duty = services.get_duty(require_manager(current_user(request), apartment_id, PART), duty_id)
     changes = payload.changes()
     for field, value in changes.items():
         setattr(duty, field, value)
@@ -68,7 +71,7 @@ def update_duty(
 
 @router.delete(APARTMENT + "/cleaning-duties/{duty_id}/", response={204: None})
 def delete_duty(request: HttpRequest, apartment_id: int, duty_id: int) -> Status[None]:
-    apartment = require_owner(current_user(request), apartment_id)
+    apartment = require_manager(current_user(request), apartment_id, PART)
     services.delete_duty(services.get_duty(apartment, duty_id))
     return Status(204, None)
 
@@ -88,11 +91,20 @@ def list_slots(
     return services.weeks(apartment, date_from, date_to)
 
 
+@router.put(APARTMENT + "/cleaning-week/", response={204: None})
+def set_week_start(request: HttpRequest, apartment_id: int, payload: WeekIn) -> Status[None]:
+    """Another first day of the week; every week of the calendar moves to it."""
+    user = current_user(request)
+    apartment = require_manager(user, apartment_id, PART)
+    services.set_week_start(apartment, payload.week_starts_on, user)
+    return Status(204, None)
+
+
 @router.post(APARTMENT + "/cleaning-slots/", response={201: SlotOut})
 def create_slot(
     request: HttpRequest, apartment_id: int, payload: SlotIn
 ) -> Status[CleaningScheduleSlot]:
-    apartment = require_owner(current_user(request), apartment_id)
+    apartment = require_manager(current_user(request), apartment_id, PART)
     return Status(201, services.add_slot(apartment, payload))
 
 
@@ -100,8 +112,9 @@ def create_slot(
 def generate_rotation(
     request: HttpRequest, apartment_id: int, payload: RotationIn
 ) -> Status[list[CleaningScheduleSlot]]:
-    apartment = require_owner(current_user(request), apartment_id)
-    slots = services.generate_rotation(apartment, payload)
+    user = current_user(request)
+    apartment = require_manager(user, apartment_id, PART)
+    slots = services.generate_rotation(apartment, payload, user)
     return Status(
         201, list(services.weeks(apartment, None, None).filter(pk__in=[s.pk for s in slots]))
     )
@@ -111,13 +124,13 @@ def generate_rotation(
 def update_slot(
     request: HttpRequest, apartment_id: int, slot_id: int, payload: SlotPatch
 ) -> CleaningScheduleSlot:
-    slot = services.get_slot(require_owner(current_user(request), apartment_id), slot_id)
+    slot = services.get_slot(require_manager(current_user(request), apartment_id, PART), slot_id)
     return services.update_slot(slot, payload.changes())
 
 
 @router.delete(APARTMENT + "/cleaning-slots/{slot_id}/", response={204: None})
 def delete_slot(request: HttpRequest, apartment_id: int, slot_id: int) -> Status[None]:
-    apartment = require_owner(current_user(request), apartment_id)
+    apartment = require_manager(current_user(request), apartment_id, PART)
     services.delete_slot(services.get_slot(apartment, slot_id))
     return Status(204, None)
 
@@ -127,23 +140,25 @@ def create_assignment(
     request: HttpRequest, apartment_id: int, slot_id: int, payload: AssignmentIn
 ) -> Status[CleaningTaskAssignment]:
     """A duty for the whole week (``assigned_date`` omitted) or one day, for 1 or more people."""
-    slot = services.get_slot(require_owner(current_user(request), apartment_id), slot_id)
-    return Status(201, services.add_assignment(slot, payload))
+    user = current_user(request)
+    slot = services.get_slot(require_manager(user, apartment_id, PART), slot_id)
+    return Status(201, services.add_assignment(slot, payload, user))
 
 
 @router.patch(APARTMENT + "/cleaning-assignments/{assignment_id}/", response=AssignmentOut)
 def update_assignment(
     request: HttpRequest, apartment_id: int, assignment_id: int, payload: AssignmentPatch
 ) -> CleaningTaskAssignment:
-    apartment = require_owner(current_user(request), apartment_id)
+    user = current_user(request)
+    apartment = require_manager(user, apartment_id, PART)
     return services.update_assignment(
-        services.get_assignment(apartment, assignment_id), payload.changes()
+        services.get_assignment(apartment, assignment_id), payload.changes(), user
     )
 
 
 @router.delete(APARTMENT + "/cleaning-assignments/{assignment_id}/", response={204: None})
 def delete_assignment(request: HttpRequest, apartment_id: int, assignment_id: int) -> Status[None]:
-    apartment = require_owner(current_user(request), apartment_id)
+    apartment = require_manager(current_user(request), apartment_id, PART)
     services.delete_assignment(services.get_assignment(apartment, assignment_id))
     return Status(204, None)
 
@@ -152,7 +167,7 @@ def delete_assignment(request: HttpRequest, apartment_id: int, assignment_id: in
 def set_status(
     request: HttpRequest, assignment_id: int, payload: StatusIn
 ) -> CleaningTaskAssignment:
-    """Tick a duty off (DONE) - the assigned people or the owner."""
+    """Tick a duty off (DONE) - the assigned people or a manager."""
     return services.set_status(current_user(request), assignment_id, payload.status)
 
 
@@ -183,7 +198,7 @@ def list_swaps(
     apartment_id: int | None = None,
     status: Literal["PENDING", "ACCEPTED", "REJECTED", "CANCELLED"] | None = None,
 ) -> QuerySet[CleaningSwapRequest]:
-    """Swaps the user asked for, was asked about or owns the apartment of; optionally of one
+    """Swaps the user asked for, was asked about or manages the apartment of; optionally of one
     apartment and in one status (the calendar asks for its own)."""
     swaps = services.swaps_of(current_user(request))
     if apartment_id is not None:

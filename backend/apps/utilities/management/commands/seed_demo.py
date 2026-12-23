@@ -4,9 +4,10 @@ stage 9), never the real data of "Na Krzywka".
 "Słoneczna 12" with Anna (owner, living there), Bartek and Celina: four utilities, the six months
 before the current one published (before the 10th: before the previous one; the last one partly
 unpaid and overdue), purchases of the year, a cleaning schedule of the coming weeks, maintenance
-items and a few change-log entries. Dates are relative to today, so the dashboard looks lived-in
-whenever the screenshots are taken. Accounts use the reserved ``.invalid`` domain (no mail ever
-leaves). Runs once: an existing demo apartment is left as it is.
+items, half a year of waste collections and a few change-log entries. Dates are relative to
+today, so the dashboard looks lived-in whenever the screenshots are taken. Accounts use the
+reserved ``.invalid`` domain (no mail ever leaves). Runs once: an existing demo apartment is left
+as it is.
 """
 
 from datetime import date, datetime, time, timedelta
@@ -29,6 +30,7 @@ from apps.utilities.models import UtilityService as Service
 from apps.utilities.schemas import EntryIn, PaymentIn, PeriodIn, ReadingIn
 from apps.utilities.services import billing
 from apps.utilities.services.catalog import save_tariff
+from apps.waste.models import WasteFraction, WastePickup
 
 NAME = "Słoneczna 12"
 ADDRESS = "ul. Słoneczna 12, Kraków"
@@ -113,11 +115,18 @@ MAINTENANCE = [  # name, days since done, interval
     ("Przegląd pieca gazowego", 200, 365),
     ("Czujnik czadu: test", 30, 180),
 ]
+WASTE = [  # kind, days to the first collection, weeks between them
+    (WasteFraction.PLASTIC, 1, 2),
+    (WasteFraction.PAPER, 1, 4),
+    (WasteFraction.BIO, 8, 2),
+    (WasteFraction.MIXED, 8, 2),
+    (WasteFraction.GLASS, 15, 4),
+]
 # A bill is read on the 2nd of the next month and due 7 days later: overdue from the 10th
 BILL_DAYS = 9
 
 
-def _months_before(today: date, count: int) -> list[tuple[int, int]]:
+def months_before(today: date, count: int) -> list[tuple[int, int]]:
     """The ``count`` calendar months before the current one, oldest first."""
     found: list[tuple[int, int]] = []
     year, month = today.year, today.month
@@ -125,6 +134,42 @@ def _months_before(today: date, count: int) -> list[tuple[int, int]]:
         year, month = (year, month - 1) if month > 1 else (year - 1, 12)
         found.insert(0, (year, month))
     return found
+
+
+def add_utilities(apartment: Apartment, start: date) -> tuple[dict[str, Service], dict[str, Meter]]:
+    """``UTILITIES`` with their tariffs from ``start``, by code (also for ``seed_dev``)."""
+    services: dict[str, Service] = {}
+    meters: dict[str, Meter] = {}
+    for i, (code, name, unit, metered, opt_out, split, vat, factor, parts) in enumerate(UTILITIES):
+        service = Service.objects.create(
+            apartment=apartment,
+            code=code,
+            name=name,
+            unit=unit,
+            is_metered=metered,
+            allow_opt_out=opt_out,
+            sort_order=i,
+        )
+        services[code] = service
+        if metered:
+            meters[code] = Meter.objects.create(utility_service=service, name=f"Licznik: {name}")
+        save_tariff(
+            TariffVersion(
+                utility_service=service,
+                name=name,
+                valid_from=start,
+                vat_rate=Decimal(vat),
+                conversion_factor=Decimal(factor),
+                split_method=split,
+            ),
+            components=[
+                TariffComponent(
+                    name=label, component_type=kind, unit_price_net=Decimal(price), sort_order=j
+                )
+                for j, (kind, label, price) in enumerate(parts)
+            ],
+        )
+    return services, meters
 
 
 class Command(BaseCommand):
@@ -164,7 +209,7 @@ class Command(BaseCommand):
         ]
         # Before the 10th the bill of the last month would not be overdue yet (or not even
         # published): the months then end one earlier
-        months = _months_before(today - timedelta(days=BILL_DAYS), len(GAS))
+        months = months_before(today - timedelta(days=BILL_DAYS), len(GAS))
         start = date(*months[0], 1) - timedelta(days=90)
         for person, (_name, _last, _email, room, rent) in zip(people, PEOPLE, strict=True):
             save_tenancy(
@@ -179,7 +224,7 @@ class Command(BaseCommand):
                 ),
                 today,
             )
-        services, meters = self._utilities(apartment, start)
+        services, meters = add_utilities(apartment, start)
         readings: dict[str, Decimal] = {
             Service.Code.GAS: Decimal("4210.000"),
             Service.Code.ELECTRICITY: Decimal("9120.0"),
@@ -200,47 +245,14 @@ class Command(BaseCommand):
                 last_done_date=today - timedelta(days=days),
                 interval_days=interval,
             )
+        WastePickup.objects.bulk_create(
+            WastePickup(
+                apartment=apartment, fraction=fraction, date=today + timedelta(days=first + ahead)
+            )
+            for fraction, first, weeks in WASTE
+            for ahead in range(0, 180, weeks * 7)
+        )
         return apartment
-
-    def _utilities(
-        self, apartment: Apartment, start: date
-    ) -> tuple[dict[str, Service], dict[str, Meter]]:
-        services: dict[str, Service] = {}
-        meters: dict[str, Meter] = {}
-        for i, (code, name, unit, metered, opt_out, split, vat, factor, parts) in enumerate(
-            UTILITIES
-        ):
-            service = Service.objects.create(
-                apartment=apartment,
-                code=code,
-                name=name,
-                unit=unit,
-                is_metered=metered,
-                allow_opt_out=opt_out,
-                sort_order=i,
-            )
-            services[code] = service
-            if metered:
-                meters[code] = Meter.objects.create(
-                    utility_service=service, name=f"Licznik: {name}"
-                )
-            save_tariff(
-                TariffVersion(
-                    utility_service=service,
-                    name=name,
-                    valid_from=start,
-                    vat_rate=Decimal(vat),
-                    conversion_factor=Decimal(factor),
-                    split_method=split,
-                ),
-                components=[
-                    TariffComponent(
-                        name=label, component_type=kind, unit_price_net=Decimal(price), sort_order=j
-                    )
-                    for j, (kind, label, price) in enumerate(parts)
-                ],
-            )
-        return services, meters
 
     def _period(
         self,
@@ -293,7 +305,7 @@ class Command(BaseCommand):
 
     def _purchases(self, apartment: Apartment, people: list[User], today: date) -> None:
         for back, day, who, amount, what in PURCHASES:
-            year, month = (_months_before(today, back) or [(today.year, today.month)])[0]
+            year, month = (months_before(today, back) or [(today.year, today.month)])[0]
             bought = date(year, month, min(day, 28))
             if bought > today:
                 bought = today

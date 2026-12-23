@@ -7,11 +7,12 @@ from typing import TYPE_CHECKING, Any
 from django.db import transaction
 from django.db.models import Q, QuerySet
 from django.utils import timezone
+from django.utils.dates import WEEKDAYS
 
 from apps.accounts.models import User
 from apps.accounts.naming import person_name
-from apps.apartments.access import get_membership, member_apartments
-from apps.apartments.models import Apartment
+from apps.apartments.access import get_membership, managed_ids, member_apartments
+from apps.apartments.models import Apartment, ApartmentModule
 from apps.cleaning.models import (
     CleaningDutyType,
     CleaningScheduleSlot,
@@ -36,8 +37,18 @@ Swap = CleaningSwapRequest
 Event = Notification.Event
 # Words of the ACTIVITY details (G5 of stage 6)
 WORDS = {
-    "pl": {"who": "Kto", "when": "Kiedy", "weeks": "Tygodnie"},
-    "en": {"who": "Who", "when": "When", "weeks": "Weeks"},
+    "pl": {
+        "who": "Kto",
+        "when": "Kiedy",
+        "weeks": "Tygodnie",
+        "moved": "Tygodnie grafiku przesunęły się razem z dyżurami na cały tydzień.",
+    },
+    "en": {
+        "who": "Who",
+        "when": "When",
+        "weeks": "Weeks",
+        "moved": "The weeks of the rota moved together with their whole-week duties.",
+    },
 }
 
 
@@ -45,9 +56,14 @@ def _not_found() -> ApiError:
     return ApiError(404, "not_found", "Not found")
 
 
-def _monday(day: date) -> date:
-    if day.weekday() != 0:
-        raise ApiError(400, "not_a_monday", "A cleaning week starts on a Monday")
+def week_of(apartment: Apartment, day: date) -> date:
+    """The first day of the cleaning week with ``day`` in it."""
+    return day - timedelta(days=(day.weekday() - apartment.week_starts_on) % 7)
+
+
+def _week_start(apartment: Apartment, day: date) -> date:
+    if day != week_of(apartment, day):
+        raise ApiError(400, "not_a_week_start", "A cleaning week starts on another day")
     return day
 
 
@@ -98,13 +114,13 @@ def get_slot(apartment: Apartment, slot_id: int) -> CleaningScheduleSlot:
     return slot
 
 
-def _slot(apartment: Apartment, monday: date) -> CleaningScheduleSlot:
-    iso = monday.isocalendar()
+def _slot(apartment: Apartment, start: date) -> CleaningScheduleSlot:
+    iso = (start - timedelta(days=apartment.week_shift)).isocalendar()
     slot, _ = CleaningScheduleSlot.objects.get_or_create(
         apartment=apartment,
-        week_start=monday,
+        week_start=start,
         defaults={
-            "week_end": monday + timedelta(days=6),
+            "week_end": start + timedelta(days=6),
             "iso_year": iso.year,
             "iso_week": iso.week,
         },
@@ -112,14 +128,61 @@ def _slot(apartment: Apartment, monday: date) -> CleaningScheduleSlot:
     return slot
 
 
+@transaction.atomic
 def add_slot(apartment: Apartment, data: SlotIn) -> CleaningScheduleSlot:
-    monday = _monday(data.week_start)
-    if apartment.cleaning_slots.filter(week_start=monday).exists():
+    apartment = _lock(apartment)
+    start = _week_start(apartment, data.week_start)
+    if apartment.cleaning_slots.filter(week_start=start).exists():
         raise ApiError(409, "slot_exists", "The week is already in the calendar")
-    slot = _slot(apartment, monday)
+    slot = _slot(apartment, start)
     slot.is_skipped, slot.note = data.is_skipped, data.note
     slot.save()
     return slot
+
+
+def set_week_start(apartment: Apartment, weekday: int, actor: User) -> None:
+    """Another first day of the week (0 = Monday). Every week of the calendar moves, past ones too,
+    with its whole-week duties; a duty of a given day keeps its date and goes to the week that has
+    it now (a 'nobody' week that gets one loses the mark for good). The move is counted from the
+    Monday week, so changing back brings all duties back. The others are told In-App."""
+    with transaction.atomic():
+        apartment = _lock(apartment)
+        before = apartment.week_shift
+        apartment.week_starts_on = weekday
+        apartment.save(update_fields=["week_starts_on"])
+        move = timedelta(days=apartment.week_shift - before)
+        if not move:
+            return
+        slots = list(apartment.cleaning_slots.all())
+        for slot in slots:
+            slot.week_start += move
+            slot.week_end += move
+        # Every first day is another weekday than before: no clash with ``one_slot_per_week``
+        CleaningScheduleSlot.objects.bulk_update(slots, ["week_start", "week_end"])
+        day_duties = Assignment.objects.filter(schedule_slot__apartment=apartment)
+        for duty in day_duties.exclude(assigned_date=None).select_related("schedule_slot"):
+            start = week_of(apartment, duty.assigned_date or duty.schedule_slot.week_start)
+            if start == duty.schedule_slot.week_start:
+                continue
+            duty.schedule_slot = _slot(apartment, start)
+            duty.save(update_fields=["schedule_slot"])
+            if duty.schedule_slot.is_skipped:  # not a "nobody" week any more
+                duty.schedule_slot.is_skipped = False
+                duty.schedule_slot.save(update_fields=["is_skipped"])
+
+    def context(language: str) -> dict[str, str]:
+        day = str(WEEKDAYS[weekday])
+        words = WORDS.get(language, WORDS["pl"])
+        return {"label": day.lower() if language == "pl" else day, "details": words["moved"]}
+
+    notify_members(
+        apartment,
+        actor,
+        "CLEANING_WEEK_START",
+        context,
+        day=timezone.localdate(),
+        action_url=f"/apartments/{apartment.pk}/cleaning",
+    )
 
 
 def update_slot(slot: CleaningScheduleSlot, changes: dict[str, Any]) -> CleaningScheduleSlot:
@@ -127,7 +190,7 @@ def update_slot(slot: CleaningScheduleSlot, changes: dict[str, Any]) -> Cleaning
         raise ApiError(409, "slot_has_assignments", "Remove the assignments of a 'nobody' week")
     for field, value in changes.items():
         setattr(slot, field, value)
-    slot.save()
+    slot.save(update_fields=list(changes))
     return slot
 
 
@@ -162,7 +225,7 @@ def _check_assignment(assignment: Assignment) -> None:
         raise ApiError(400, "invalid_dates", "The day must lie in the week")
 
 
-def add_assignment(slot: CleaningScheduleSlot, data: AssignmentIn) -> Assignment:
+def add_assignment(slot: CleaningScheduleSlot, data: AssignmentIn, actor: User) -> Assignment:
     apartment = slot.apartment
     assignment = Assignment(
         schedule_slot=slot,
@@ -175,7 +238,7 @@ def add_assignment(slot: CleaningScheduleSlot, data: AssignmentIn) -> Assignment
     with transaction.atomic():
         assignment.save()
         assignment.assigned_users.set(users)
-    _tell(apartment.owner, "CLEANING_ASSIGNMENT", assignment)
+    _tell(actor, "CLEANING_ASSIGNMENT", assignment)
     return assignment
 
 
@@ -190,7 +253,7 @@ def get_assignment(apartment: Apartment, assignment_id: int) -> Assignment:
     return assignment
 
 
-def update_assignment(assignment: Assignment, changes: dict[str, Any]) -> Assignment:
+def update_assignment(assignment: Assignment, changes: dict[str, Any], actor: User) -> Assignment:
     """Change a duty; the others are told only when something changed. New people (the
     owner's override, H5 of stage 10) end the waiting swaps of the duty as they are."""
     apartment = assignment.schedule_slot.apartment
@@ -211,7 +274,7 @@ def update_assignment(assignment: Assignment, changes: dict[str, Any]) -> Assign
                     Q(source_assignment=assignment) | Q(target_assignment=assignment)
                 ).update(status=Swap.Status.CANCELLED, responded_at=timezone.now())
     if _state(assignment) != before:
-        _tell(apartment.owner, "CLEANING_ASSIGNMENT", assignment)
+        _tell(actor, "CLEANING_ASSIGNMENT", assignment)
     return assignment
 
 
@@ -231,9 +294,10 @@ def delete_slot(slot: CleaningScheduleSlot) -> None:
         slot.delete()
 
 
-def _lock(apartment: Apartment) -> None:
-    """One lock order for every change of the calendar: the apartment row first."""
-    Apartment.objects.select_for_update().filter(pk=apartment.pk).first()
+def _lock(apartment: Apartment) -> Apartment:
+    """One lock order for every change of the calendar: the apartment row first. Returns the row
+    as it is now: its first day of the week may have just changed."""
+    return Apartment.objects.select_for_update().get(pk=apartment.pk)
 
 
 def _state(assignment: Assignment) -> tuple[Any, ...]:
@@ -241,12 +305,16 @@ def _state(assignment: Assignment) -> tuple[Any, ...]:
     return (assignment.duty_type_id, assignment.assigned_date, assignment.note, people)
 
 
-def generate_rotation(apartment: Apartment, data: RotationIn) -> list[CleaningScheduleSlot]:
+@transaction.atomic
+def generate_rotation(
+    apartment: Apartment, data: RotationIn, actor: User
+) -> list[CleaningScheduleSlot]:
     """Whole-week assignments in turn from ``user_ids`` (default: everybody living here in
     these weeks, longest stay first). Each week takes the next people in line who live here
     that week. Weeks marked 'nobody' and weeks that already have this duty for the whole week
     are left as they are and use no turn."""
-    start = _monday(data.week_start)
+    apartment = _lock(apartment)
+    start = _week_start(apartment, data.week_start)
     end = start + timedelta(weeks=data.weeks, days=-1)
     duty = get_duty(apartment, data.duty_type_id)
     tenancies = (
@@ -262,30 +330,27 @@ def generate_rotation(apartment: Apartment, data: RotationIn) -> list[CleaningSc
         if missing:
             raise ApiError(400, "not_a_resident", f"Not living here in these weeks: {missing}")
         pool = [living_then[i] for i in dict.fromkeys(data.user_ids)]
-    with transaction.atomic():
-        slots, pointer, created = [], 0, 0
-        for k in range(data.weeks):
-            slot = _slot(apartment, start + timedelta(weeks=k))
-            slots.append(slot)
-            taken = slot.assignments.filter(duty_type=duty, assigned_date__isnull=True).exists()
-            if slot.is_skipped or taken:
-                continue
-            living = {u.pk for u in week_residents(apartment, slot)}
-            turn: list[User] = []
-            for step in range(len(pool)):
-                person = pool[(pointer + step) % len(pool)]
-                if person.pk in living:
-                    turn.append(person)
-                if len(turn) == data.people_per_week:
-                    pointer = (pointer + step + 1) % len(pool)
-                    break
-            else:
-                raise ApiError(
-                    400, "not_enough_people", f"{slot}: fewer people than people_per_week"
-                )
-            assignment = Assignment.objects.create(schedule_slot=slot, duty_type=duty)
-            assignment.assigned_users.set(turn)
-            created += 1
+    slots, pointer, created = [], 0, 0
+    for k in range(data.weeks):
+        slot = _slot(apartment, start + timedelta(weeks=k))
+        slots.append(slot)
+        taken = slot.assignments.filter(duty_type=duty, assigned_date__isnull=True).exists()
+        if slot.is_skipped or taken:
+            continue
+        living = {u.pk for u in week_residents(apartment, slot)}
+        turn: list[User] = []
+        for step in range(len(pool)):
+            person = pool[(pointer + step) % len(pool)]
+            if person.pk in living:
+                turn.append(person)
+            if len(turn) == data.people_per_week:
+                pointer = (pointer + step + 1) % len(pool)
+                break
+        else:
+            raise ApiError(400, "not_enough_people", f"{slot}: fewer people than people_per_week")
+        assignment = Assignment.objects.create(schedule_slot=slot, duty_type=duty)
+        assignment.assigned_users.set(turn)
+        created += 1
 
     def context(language: str) -> dict[str, str]:
         words = WORDS.get(language, WORDS["pl"])
@@ -297,7 +362,7 @@ def generate_rotation(apartment: Apartment, data: RotationIn) -> list[CleaningSc
     if created:  # every week taken or 'nobody': nothing new to tell
         notify_members(
             apartment,
-            apartment.owner,
+            actor,
             "CLEANING_ROTATION",
             context,
             day=max(timezone.localdate(), start),
@@ -310,7 +375,7 @@ def generate_rotation(apartment: Apartment, data: RotationIn) -> list[CleaningSc
 
 
 def member_assignment(user: User, assignment_id: int) -> tuple[Assignment, bool]:
-    """An assignment of an apartment the user belongs to, and whether he is its owner."""
+    """An assignment of an apartment the user belongs to, and whether he may edit the rota."""
     assignment = (
         Assignment.objects.select_related("schedule_slot__apartment", "duty_type")
         .filter(pk=assignment_id)
@@ -319,22 +384,22 @@ def member_assignment(user: User, assignment_id: int) -> tuple[Assignment, bool]
     if assignment is None:
         raise _not_found()
     membership = get_membership(user, assignment.schedule_slot.apartment_id)
-    return assignment, membership.is_owner
+    return assignment, membership.can_manage(ApartmentModule.CLEANING)
 
 
 def set_status(user: User, assignment_id: int, status: str) -> Assignment:
-    """The assigned people (or the owner) tick a duty off; the others are told In-App."""
-    assignment, is_owner = member_assignment(user, assignment_id)
+    """The assigned people (or a manager) tick a duty off; the others are told In-App."""
+    assignment, manages = member_assignment(user, assignment_id)
     with transaction.atomic():
         _lock(assignment.schedule_slot.apartment)
-        if not is_owner and not assignment.assigned_users.filter(pk=user.pk).exists():
+        if not manages and not assignment.assigned_users.filter(pk=user.pk).exists():
             raise ApiError(403, "not_assigned", "Only the assigned people can change this duty")
         changed = assignment.status != status
         assignment.status = status
         done = status == Assignment.Status.DONE
         assignment.completed_by = user if done else None
         assignment.completed_at = timezone.now() if done else None
-        assignment.save()
+        assignment.save(update_fields=["status", "completed_by", "completed_at"])
     if changed:
         kinds: dict[str, str] = {
             Assignment.Status.DONE: "CLEANING_DONE",
@@ -378,10 +443,14 @@ def _tell(actor: User, kind: str, assignment: Assignment, subject: User | None =
 
 def swaps_of(user: User) -> QuerySet[Swap]:
     """The user's swaps (asked, asked about, his duty handed over) and every swap of the
-    apartments he owns, in the apartments he still has access to (not after a cut-off)."""
+    apartments whose rota he manages, in the apartments he still has access to (not after a
+    cut-off)."""
     return (
         Swap.objects.filter(
-            Q(requester=user) | Q(target_user=user) | Q(from_user=user) | Q(apartment__owner=user)
+            Q(requester=user)
+            | Q(target_user=user)
+            | Q(from_user=user)
+            | Q(apartment__in=managed_ids(user, ApartmentModule.CLEANING))
         )
         .filter(apartment__in=member_apartments(user))
         .select_related(
@@ -401,15 +470,15 @@ def book(user: User, apartment_id: int, data: BookingIn) -> Assignment:
     """A resident takes a duty for himself; the calendar has it at once, the others are told.
     Not a duty out of use, not a week that is over."""
     apartment = get_membership(user, apartment_id).apartment
-    monday = _monday(data.week_start)
     duty = get_duty(apartment, data.duty_type_id)
     if not duty.is_active:
         raise ApiError(400, "duty_inactive", "The duty is not in use")
-    if monday + timedelta(days=6) < timezone.localdate():
-        raise ApiError(400, "invalid_dates", "The week is over")
     with transaction.atomic():
-        _lock(apartment)
-        slot = _slot(apartment, monday)
+        apartment = _lock(apartment)
+        start = _week_start(apartment, data.week_start)
+        if start + timedelta(days=6) < timezone.localdate():
+            raise ApiError(400, "invalid_dates", "The week is over")
+        slot = _slot(apartment, start)
         assignment = Assignment(
             schedule_slot=slot,
             duty_type=duty,
@@ -445,20 +514,20 @@ def unbook(user: User, assignment_id: int) -> None:
 
 def request_swap(user: User, data: SwapIn) -> Swap:
     """Hand a duty to a co-resident (optionally for one of his): the calendar takes it at once,
-    he confirms or rejects (the rejection brings the previous people back). The owner may hand
+    he confirms or rejects (the rejection brings the previous people back). A manager may hand
     over the duty of an assigned person (``from_user_id``) with a note. Only duties not ticked
     off yet (``duty_closed``); everything is checked under the apartment lock."""
-    source, is_owner = member_assignment(user, data.source_assignment_id)
+    source, manages = member_assignment(user, data.source_assignment_id)
     apartment = source.schedule_slot.apartment
     with transaction.atomic():
         _lock(apartment)
         source.refresh_from_db(fields=["status"])
         giver = user
         if data.from_user_id is not None and data.from_user_id != user.pk:
-            if not is_owner:
+            if not manages:
                 raise ApiError(403, "not_assigned", "You can swap only your own duty")
             if data.target_assignment_id is not None:
-                raise ApiError(400, "invalid_target", "The owner's request has no duty in return")
+                raise ApiError(400, "invalid_target", "A manager's request has no duty in return")
             giver = _people(apartment, source.schedule_slot, [data.from_user_id])[0]
         if not source.assigned_users.filter(pk=giver.pk).exists():
             if giver == user:
@@ -470,6 +539,8 @@ def request_swap(user: User, data: SwapIn) -> Swap:
         ):
             raise ApiError(400, "invalid_target", "The person already has this duty")
         target = _people(apartment, source.schedule_slot, [data.target_user_id])[0]
+        if not target.has_account:  # nobody could confirm; a manager edits the duty instead
+            raise ApiError(400, "invalid_target", "The person has no account to answer with")
         offer = None
         if data.target_assignment_id is not None:
             offer = get_assignment(apartment, data.target_assignment_id)
@@ -717,13 +788,14 @@ def respond(user: User, swap_id: int, accept: bool) -> Swap:
 
 
 def remind(now: datetime, run: Reminders) -> None:
-    """Sunday from 18:00: the plan of the coming week; from 08:00: the duties of the day.
-    Each (person, week or duty) once; one failing week or duty does not stop the others."""
+    """The evening before a week starts (from 18:00): its plan; from 08:00: the duties of the day.
+    Each (person, week or duty) once, a week that moved again; one failing week or duty does not
+    stop the others."""
     local = timezone.localtime(now)
     today = local.date()
-    if local.weekday() == 6 and local.hour >= 18:
-        monday = today + timedelta(days=1)
-        for slot in CleaningScheduleSlot.objects.filter(week_start=monday, is_skipped=False):
+    if local.hour >= 18:
+        tomorrow = today + timedelta(days=1)
+        for slot in CleaningScheduleSlot.objects.filter(week_start=tomorrow, is_skipped=False):
             run.attempt(f"cleaning week {slot.pk}", partial(_week_plan, slot, now))
     if local.hour >= REMINDER_HOUR:
         day_duties = (
@@ -752,8 +824,15 @@ def _week_plan(slot: CleaningScheduleSlot, now: datetime) -> int:
         for person in assignment.assigned_users.all():
             duties.setdefault(person.pk, (person, []))[1].append(label)
     sent = 0
+    if not slot.apartment.uses(ApartmentModule.CLEANING):
+        return 0
+    # Another first day of the week may move a week away from the stay of a person, or to other
+    # days than in the plan sent on an earlier evening
+    living = {u.pk for u in week_residents(slot.apartment, slot)}
     for person, labels in duties.values():
-        if last_notified(person, Event.CLEANING_WEEK, slot) is None:
+        last = last_notified(person, Event.CLEANING_WEEK, slot)
+        told = last is not None and timezone.localdate(last) >= timezone.localdate(now)
+        if person.pk in living and not told:
             context = {
                 "week_start": slot.week_start,
                 "week_end": slot.week_end,
@@ -775,6 +854,8 @@ def _week_plan(slot: CleaningScheduleSlot, now: datetime) -> int:
 
 def _day_duty(assignment: Assignment, now: datetime) -> int:
     apartment = assignment.schedule_slot.apartment
+    if not apartment.uses(ApartmentModule.CLEANING):
+        return 0
     sent = 0
     for person in assignment.assigned_users.all():
         if last_notified(person, Event.CLEANING_DAY, assignment) is None:

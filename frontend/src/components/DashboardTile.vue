@@ -1,36 +1,47 @@
 <script setup lang="ts">
-/** A dashboard tile: a heading (a link to the section when `to` is given), then the content.
- *  `strong`: the tile that matters most, on Forest. */
-import { ChevronRight, type LucideIcon } from '@lucide/vue'
-import { useI18n } from 'vue-i18n'
-
+/** A tile of the dashboard in the colour of its section: what it is about, the one thing to know
+ *  now, a few words more (the slot), and a drawing on the lower edge. The link covers the whole
+ *  tile; a link in the slot has to be `relative` to stay on top of it. */
+import TileArt, { type Art } from '@/components/TileArt.vue'
 import UiSkeleton from '@/components/ui/UiSkeleton.vue'
-import { errorMessage } from '@/lib/feedback'
 
-defineProps<{ title: string; icon: LucideIcon; to?: string; loading: boolean; error: unknown; strong?: boolean }>()
-const { t } = useI18n()
+defineProps<{ title: string; section: 'expenses' | 'cleaning' | 'waste' | 'maintenance'; headline: string; to: string; link: string; loading: boolean }>()
+
+/** Whole class names: Tailwind finds them in the source. */
+const LOOK: Record<string, { tile: string; art: Art }> = {
+  expenses: { tile: 'bg-tile-expenses', art: 'bag' },
+  cleaning: { tile: 'bg-tile-cleaning', art: 'bucket' },
+  waste: { tile: 'bg-tile-waste', art: 'bins' },
+  maintenance: { tile: 'bg-tile-maintenance', art: 'tap' },
+}
 </script>
 
 <template>
-  <section class="flex flex-col p-5" :class="strong ? 'card-strong' : 'card'">
-    <RouterLink v-if="to" :to="to" class="mb-4 flex items-center gap-2 font-semibold text-forest hover:text-sage">
-      <component :is="icon" class="size-5 text-sage" />
-      {{ title }}
-      <ChevronRight class="ml-auto size-4 text-muted" :aria-label="t('notifications.open')" />
-    </RouterLink>
-    <h2 v-else class="mb-4 flex items-center gap-2 font-semibold text-forest">
-      <component :is="icon" class="size-5 text-sage" />
+  <section class="card-fill relative flex min-h-44 flex-col items-start overflow-hidden p-5 sm:min-h-80" :class="LOOK[section]?.tile">
+    <h2 class="text-sm font-semibold">
       {{ title }}
     </h2>
-    <div v-if="loading" class="flex flex-col gap-2">
+    <div v-if="loading" class="mt-2 flex w-full flex-col gap-2">
       <UiSkeleton height="1.5rem" />
       <UiSkeleton width="60%" />
     </div>
-    <p v-else-if="error" class="text-sm text-alert">
-      {{ errorMessage(error) }}
-    </p>
-    <div v-else>
+    <div v-else class="flex w-full flex-col items-start gap-1.5 pr-28 text-sm sm:pr-0">
+      <p class="mt-0.5 text-xl leading-tight font-extrabold tracking-tight text-balance break-words first-letter:uppercase">
+        {{ headline }}
+      </p>
       <slot />
+      <RouterLink
+        :to="to"
+        class="mt-1 font-semibold underline underline-offset-4 after:absolute after:inset-0 after:rounded-2xl hover:decoration-2 focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-accent focus-visible:after:ring-inset"
+      >
+        {{ link }}
+      </RouterLink>
     </div>
+    <!-- The tap comes out of the wall: the left one, on a phone the right one -->
+    <TileArt
+      :art="LOOK[section]!.art"
+      class="pointer-events-none absolute bottom-0 h-24 w-auto sm:static sm:mt-auto sm:-mb-5 sm:h-36 sm:pt-4"
+      :class="section === 'maintenance' ? 'right-0 -scale-x-100 sm:-ml-5 sm:scale-x-100' : 'right-4 sm:self-center'"
+    />
   </section>
 </template>

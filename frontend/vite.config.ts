@@ -34,5 +34,7 @@ export default defineConfig({
     environment: 'jsdom',
     include: ['src/**/*.spec.ts'],
     setupFiles: ['src/test/setup.ts'],
+    // An imported style sheet is empty by default; theme.spec.ts reads the colours of this one
+    css: { include: /main\.css/ },
   },
 })

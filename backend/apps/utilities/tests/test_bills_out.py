@@ -1,7 +1,6 @@
-"""What leaves a published period: notifications, the ZBP QR code and the chart data."""
+"""What leaves a published period: notifications and the chart data."""
 
 from collections.abc import Callable
-from decimal import Decimal as D
 from types import SimpleNamespace
 from typing import Any
 
@@ -11,10 +10,8 @@ from django.test import Client
 
 from apps.accounts.models import User
 from apps.apartments.models import Apartment, Room, Tenancy
-from apps.core.errors import ApiError
 from apps.notifications.models import Notification
 from apps.utilities.models import TariffVersion
-from apps.utilities.services.payment_qr import zbp_payload
 from apps.utilities.tests.test_billing import (
     add_entry,
     gas_reading,
@@ -116,52 +113,6 @@ def test_a_new_tariff_version_and_a_payment_are_announced_in_app(
     )
 
 
-def test_zbp_payload_format() -> None:
-    payload = zbp_payload(
-        IBAN, "Jacek R. | Mieszkanie Na Krzywka", "Media 01/2026 - Ola Kowalska-Nowak", D("259.89")
-    )
-    assert payload == (
-        "|PL|61109010140000071219812874|025989|Jacek R. Mieszkanie"
-        "|Media 01/2026 - Ola Kowalska-Now|||"
-    )
-    for iban, amount, code in (
-        ("", D(1), "bank_account_missing"),
-        (IBAN, D(0), "nothing_to_pay"),
-        (IBAN, D("10000.00"), "amount_too_large"),
-    ):
-        with pytest.raises(ApiError) as error:
-            zbp_payload(iban, "x", "y", amount)
-        assert error.value.code == code
-
-
-def test_payment_qr_for_the_remaining_amount(
-    apartment: Apartment,
-    owner: User,
-    tenant: User,
-    api: Callable[[User], Client],
-    make_user: Callable[..., User],
-    media: SimpleNamespace,
-) -> None:
-    period = published(api(owner), apartment, media, 1)
-    share = next(s for s in period["shares"] if s["display_name"] == "Ola")
-    response = api(tenant).get(f"/api/shares/{share['id']}/payment-qr/")
-    assert response.status_code == 200
-    assert response["Content-Type"] == "image/svg+xml"
-    assert response.content.startswith(b"<?xml")
-    post(
-        api(owner),
-        f"/api/shares/{share['id']}/payments/",
-        {"amount": "30.00", "paid_at": "2026-02-05"},
-    )
-    assert (
-        api(tenant).get(f"/api/shares/{share['id']}/payment-qr/").json()["code"] == "nothing_to_pay"
-    )
-    assert (
-        api(make_user("obcy@example.com")).get(f"/api/shares/{share['id']}/payment-qr/").status_code
-        == 404
-    )
-
-
 def test_chart_data_per_utility_and_month(
     apartment: Apartment,
     owner: User,
@@ -187,20 +138,3 @@ def test_chart_data_per_utility_and_month(
         client.get(f"/api/apartments/{apartment.pk}/analytics/utilities/?years=x").status_code
         == 422
     )
-
-
-def test_a_co_tenants_qr_code_is_not_found(
-    apartment: Apartment,
-    rooms: list[Room],
-    owner: User,
-    tenant: User,
-    make_user: Callable[..., User],
-    make_tenancy: Callable[..., Tenancy],
-    api: Callable[[User], Client],
-    media: SimpleNamespace,
-) -> None:
-    other = make_user("piotr@example.com", "Piotr")
-    make_tenancy(other, rooms[2])
-    period = published(api(owner), apartment, media, 1)
-    share = next(s for s in period["shares"] if s["display_name"] == "Ola")
-    assert api(other).get(f"/api/shares/{share['id']}/payment-qr/").status_code == 404

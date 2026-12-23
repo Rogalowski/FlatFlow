@@ -14,6 +14,7 @@ from django.core.management.base import CommandError
 from apps.accounts.models import User
 from apps.apartments.models import Apartment, Room, Tenancy
 from apps.cleaning.models import CleaningDutyType, CleaningScheduleSlot, CleaningTaskAssignment
+from apps.cleaning.services import set_week_start
 from apps.maintenance.models import MaintenanceItem
 from apps.maintenance.services import mark_done
 from apps.notifications.models import Notification
@@ -110,7 +111,48 @@ def test_cleaning_plan_on_sunday_evening_and_day_duties_in_the_morning(
     assert "cleaning 0" in run("2026-06-10T07:30")
     assert "cleaning 2" in run("2026-06-10T08:00")
     assert "cleaning 0" in run("2026-06-10T12:00")
+
+    # A week from Saturday: the plan comes on Friday evening
+    CleaningScheduleSlot.objects.create(
+        apartment=apartment,
+        week_start=date(2026, 6, 20),
+        week_end=date(2026, 6, 26),
+        iso_year=2026,
+        iso_week=26,
+    ).assignments.create(duty_type=duty).assigned_users.add(ola)
+    assert "cleaning 0" in run("2026-06-18T18:05")
+    assert "cleaning 1" in run("2026-06-19T18:05")
     assert events(owner, "CLEANING_DAY") == 1
+
+
+def test_a_week_that_moved_gets_its_plan_again_but_only_for_who_lives_here_then(
+    apartment: Apartment,
+    rooms: list[Room],
+    owner: User,
+    make_user: Callable[..., User],
+    make_tenancy: Callable[..., Tenancy],
+) -> None:
+    ola, jan = make_user("ola@example.com", "Ola"), make_user("jan@example.com", "Jan")
+    make_tenancy(ola, rooms[0])
+    make_tenancy(jan, rooms[1], end=date(2026, 6, 9))
+    duty = CleaningDutyType.objects.create(apartment=apartment, name="Kuchnia")
+    slot = CleaningScheduleSlot.objects.create(
+        apartment=apartment,
+        week_start=date(2026, 6, 8),
+        week_end=date(2026, 6, 14),
+        iso_year=2026,
+        iso_week=24,
+    )
+    CleaningTaskAssignment.objects.create(schedule_slot=slot, duty_type=duty).assigned_users.set(
+        [ola, jan]
+    )
+    assert "cleaning 2" in run("2026-06-07T18:05")
+    set_week_start(apartment, 3, owner)  # Thursday 11.06 - 17.06, after the stay of Jan
+    assert "cleaning 1" in run("2026-06-10T18:05")
+    assert "cleaning 0" in run("2026-06-10T18:35")
+    plans = Notification.objects.filter(event_type="CLEANING_WEEK", recipient=ola)
+    assert plans.count() == 2
+    assert "11.06" in (newest := plans.order_by("-created_at")[0]).title + newest.body
 
 
 def test_maintenance_alert_from_a_week_before_at_most_every_two_weeks(

@@ -74,7 +74,7 @@ def test_a_former_tenant_deletes_the_account_and_history_stays(
     Notification.objects.create(recipient=kamil, event_type="ACTIVITY", title="x", body="x")
     assert client.post("/api/auth/me/delete-request/").status_code == 204
     token = token_of(mail.outbox[-1])
-    assert mail.outbox[-1].subject == "Kwaternik: potwierdź usunięcie konta"
+    assert mail.outbox[-1].subject == "Mieszkownik: potwierdź usunięcie konta"
 
     # The deletion link never logs in; a login link never deletes
     assert Client().post("/api/auth/verify-token/", {"token": token}, JSON).status_code == 400

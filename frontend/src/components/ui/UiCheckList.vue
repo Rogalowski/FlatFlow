@@ -12,7 +12,7 @@ const model = defineModel<number[]>({ required: true })
       v-for="option in options"
       :key="option.value"
       class="flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-1.5 text-sm font-normal"
-      :class="model.includes(option.value) ? 'border-sage bg-leaf text-forest' : 'border-line'"
+      :class="model.includes(option.value) ? 'border-accent bg-tint text-brand' : 'border-line'"
     >
       <input v-model="model" type="checkbox" class="check" :value="option.value">
       {{ option.label }}

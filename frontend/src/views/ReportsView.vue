@@ -53,9 +53,12 @@ const ranges = computed(() => [
   { value: 'month' as Range, label: t('reports.month') },
   { value: 'year' as Range, label: t('reports.year') },
 ])
-const scopes = computed(() =>
-  (['all', 'utilities', 'expenses'] as Scope[]).map((value) => ({ value, label: t(`reports.scopes.${value}`) })),
-)
+/** With one of the two modules there is nothing to choose. */
+const scopes = computed(() => {
+  const both: Scope[] = session.uses('BILLING') && session.uses('EXPENSES') ? ['all', 'utilities', 'expenses'] : []
+  return both.map((value) => ({ value, label: t(`reports.scopes.${value}`) }))
+})
+const scope = computed<Scope>(() => (scopes.value.length ? form.scope : session.uses('BILLING') ? 'utilities' : 'expenses'))
 const languages = computed(() => (['pl', 'en'] as Locale[]).map((value) => ({ value, label: t(`language.name.${value}`) })))
 const years = computed(() => {
   // The current year and the 4 before it, and the one from the address if it is older
@@ -66,7 +69,7 @@ const years = computed(() => {
 const months = computed(() => calendarNames(lang.value).months.map((name, i) => ({ value: i + 1, label: name })))
 
 const url = computed(() => {
-  const query = new URLSearchParams({ year: String(form.year), scope: form.scope, lang: form.lang })
+  const query = new URLSearchParams({ year: String(form.year), scope: scope.value, lang: form.lang })
   if (form.range === 'month') query.set('month', String(form.month))
   return `/api/apartments/${session.apartmentId}/reports/pdf/?${query}`
 })
@@ -90,7 +93,7 @@ const url = computed(() => {
           <UiSelect v-model="form.year" :options="years" />
         </label>
       </div>
-      <div class="flex flex-col items-start gap-1.5 text-sm font-medium">
+      <div v-if="scopes.length" class="flex flex-col items-start gap-1.5 text-sm font-medium">
         {{ t('reports.scope') }}
         <UiSegmented v-model="form.scope" :options="scopes" :label="t('reports.scope')" />
       </div>
@@ -101,7 +104,7 @@ const url = computed(() => {
       <div>
         <a
           :href="url"
-          class="inline-flex items-center gap-1.5 rounded-lg bg-forest px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-sage focus-visible:ring-2 focus-visible:ring-sage focus-visible:ring-offset-1 focus-visible:outline-none"
+          class="inline-flex items-center gap-1.5 rounded-lg bg-brand px-4 py-2 text-sm font-medium text-on-fill transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-1 focus-visible:ring-offset-surface focus-visible:outline-none"
         >
           <FileDown class="size-4" aria-hidden="true" />
           {{ t('reports.download') }}

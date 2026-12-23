@@ -1,4 +1,4 @@
-/** Calendar arithmetic on `YYYY-MM-DD` strings in local time (weeks run Monday to Sunday). */
+/** Calendar arithmetic on `YYYY-MM-DD` strings in local time. */
 import { isoDate } from '@/lib/format'
 
 export function parse(iso: string): Date {
@@ -12,10 +12,10 @@ export function addDays(iso: string, days: number): string {
   return isoDate(at)
 }
 
-/** The Monday of the week of a date. */
-export function mondayOf(iso: string): string {
-  const weekday = (parse(iso).getDay() + 6) % 7 // Monday 0 ... Sunday 6
-  return addDays(iso, -weekday)
+/** The first day of the week of a date; `startsOn`: 0 = Monday ... 6 = Sunday, as in the API. */
+export function weekOf(iso: string, startsOn: number): string {
+  const weekday = (parse(iso).getDay() + 6) % 7
+  return addDays(iso, -((weekday - startsOn + 7) % 7))
 }
 
 export function firstOfMonth(iso: string): string {

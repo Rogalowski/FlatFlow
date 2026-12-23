@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="theme-color" content="#1B4332">
+    <meta name="theme-color" content="#3b0f1c">
     <title>{{ title }} · {{ app_name }}</title>
     <meta name="description" content="{{ description }}">
     <link rel="canonical" href="{{ canonical }}">
@@ -30,21 +30,21 @@
   <body class="min-h-dvh bg-canvas text-ink">
     <header class="sticky top-0 z-20 border-b border-line bg-surface/95 backdrop-blur">
       <div class="mx-auto flex max-w-7xl items-center gap-3 px-4 py-3 sm:px-6">
-        <a href="{{ home_url }}" class="inline-flex items-center gap-2 text-xl font-bold tracking-tight text-forest">
-          <svg width="28" height="28" viewBox="0 0 32 32" class="size-7" aria-hidden="true">
-            <rect width="32" height="32" rx="8" fill="#1B4332" />
-            <path d="M13.5 16a10 10 0 0 1 10 10h-10z" fill="#74B091" />
-            <path d="M8.5 6h5v5a5 5 0 0 0 5-5h5a10 10 0 0 1-10 10v10h-5z" fill="#E8F3EE" />
+        <a href="{{ home_url }}" class="inline-flex items-center gap-2 text-xl font-extrabold tracking-tight text-brand">
+          <svg width="29" height="28" viewBox="0 0 40 39" class="h-7 w-auto" aria-hidden="true">
+            <path d="M0 12 9.5 0 19 12v27H0z" fill="#3b0f1c" />
+            <path d="M21 12 30.5 0 40 12v27H21z" fill="#ff5a3c" />
+            <path d="M5 23h9v9H5zM26 23h9v9h-9z" fill="#ffd75e" />
           </svg>
           <span translate="no">{{ app_name }}</span>
         </a>
         <nav class="ml-auto flex items-center gap-1 text-sm whitespace-nowrap sm:gap-2">
           {% block nav_links %}{% endblock %}
-          <a href="{{ other_url }}" class="rounded-lg px-2.5 py-1.5 font-medium text-sage hover:bg-leaf" hreflang="{% if language == 'pl' %}en{% else %}pl{% endif %}" lang="{% if language == 'pl' %}en{% else %}pl{% endif %}">{% if language == 'pl' %}English{% else %}Polski{% endif %}</a>
+          <a href="{{ other_url }}" class="rounded-lg px-2.5 py-1.5 font-medium text-accent hover:bg-tint" hreflang="{% if language == 'pl' %}en{% else %}pl{% endif %}" lang="{% if language == 'pl' %}en{% else %}pl{% endif %}">{% if language == 'pl' %}English{% else %}Polski{% endif %}</a>
           {% if signed_in %}
-          <a href="/" class="rounded-lg bg-forest px-3 py-2.5 sm:px-3.5 font-medium text-white hover:bg-sage">{% block open_app %}{% endblock %}</a>
+          <a href="/" class="rounded-lg bg-brand px-3 py-2.5 sm:px-3.5 font-medium text-white hover:bg-accent">{% block open_app %}{% endblock %}</a>
           {% else %}
-          <a href="/login" class="rounded-lg bg-forest px-3 py-2.5 sm:px-3.5 font-medium text-white hover:bg-sage">{% block log_in %}{% endblock %}</a>
+          <a href="/login" class="rounded-lg bg-brand px-3 py-2.5 sm:px-3.5 font-medium text-white hover:bg-accent">{% block log_in %}{% endblock %}</a>
           {% endif %}
         </nav>
       </div>
@@ -52,9 +52,10 @@
     <main>
       {% block content %}{% endblock %}
     </main>
-    <footer class="bg-forest text-white/80">
+    <footer class="bg-brand text-white/80">
       <div class="mx-auto flex max-w-7xl flex-wrap items-center gap-x-5 gap-y-2 px-4 py-6 text-sm sm:px-6">
         <a href="{{ privacy_url }}" class="hover:text-white">{% block privacy_label %}{% endblock %}</a>
+        {% if donate_url %}<a href="{{ donate_url }}" target="_blank" rel="noopener noreferrer" class="hover:text-white">{% block donate_label %}{% endblock %}</a>{% endif %}
         <a href="{{ paths.pl }}" lang="pl" hreflang="pl" class="hover:text-white">Polski</a>
         <a href="{{ paths.en }}" lang="en" hreflang="en" class="hover:text-white">English</a>
         <span class="ml-auto">© {{ app_name }}</span>

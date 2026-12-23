@@ -13,8 +13,8 @@ from django.utils import timezone
 
 from apps.accounts.models import MagicLoginToken, User
 from apps.accounts.services import check_rate_limit, consume_token, end_sessions, send_link
-from apps.apartments.models import Apartment, OwnershipTransfer, Tenancy
-from apps.apartments.services import delete_apartment
+from apps.apartments.models import OwnershipTransfer, Tenancy
+from apps.apartments.services import delete_apartment, is_kept
 from apps.cleaning.services import end_swaps_of
 from apps.core.errors import ApiError
 from apps.notifications.models import NotificationSettings
@@ -33,26 +33,22 @@ class Blocker:
     apartments: list[str]
 
 
-def _kept(apartment: Apartment) -> bool:
-    """An apartment with somebody else or with history must be handed over first."""
-    return (
-        apartment.tenancies.exists()
-        or apartment.billing_periods.exists()
-        or apartment.shared_expenses.exists()
-    )
-
-
 def blockers(user: User, today: date) -> list[Blocker]:
     found: list[Blocker] = []
-    living = user.tenancies.exclude(status=Tenancy.Status.ARCHIVED).filter(
-        Q(end_date__isnull=True) | Q(end_date__gte=today)
+    # An own apartment with somebody else or with history must be handed over first; the others
+    # go with the account, and so does the stay there
+    owned = list(user.owned_apartments.order_by("name"))
+    kept = [a for a in owned if is_kept(a)]
+    living = (
+        user.tenancies.exclude(status=Tenancy.Status.ARCHIVED)
+        .filter(Q(end_date__isnull=True) | Q(end_date__gte=today))
+        .exclude(apartment__in=[a for a in owned if a not in kept])
     )
     if living.exists():
         names = sorted(set(living.values_list("apartment__name", flat=True)))
         found.append(Blocker("account_has_tenancy", names))
-    owned = [a.name for a in user.owned_apartments.order_by("name") if _kept(a)]
-    if owned:
-        found.append(Blocker("account_owns_apartments", owned))
+    if kept:
+        found.append(Blocker("account_owns_apartments", [a.name for a in kept]))
     # The owner's claim stays (H2 of stage 10): published bills not paid in full
     unpaid = UtilityParticipantShare.objects.filter(
         tenancy__user=user,
@@ -104,7 +100,7 @@ def delete_account(user: User, today: date) -> None:
             Q(from_user=user) | Q(to_user=user), status=OwnershipTransfer.Status.PENDING
         ).update(status=OwnershipTransfer.Status.CANCELLED, responded_at=now)
         for apartment in user.owned_apartments.all():
-            delete_apartment(apartment)  # empty ones only: _kept ones were a blocker
+            delete_apartment(apartment)  # trial ones only: kept ones were a blocker
         user.notifications.all().delete()
         user.magic_tokens.all().delete()
         NotificationSettings.objects.filter(user=user).delete()

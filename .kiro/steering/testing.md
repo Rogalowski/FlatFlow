@@ -90,6 +90,10 @@ Przypomnienia (`send_reminders`) testuj przez `call_command("send_reminders", no
 (`apps/notifications/tests/test_reminders.py`): każdy przebieg z jawnym czasem, idempotencja =
 drugi przebieg w tym samym oknie wysyła 0.
 
+Rodzaje mieszkań, współprowadzący (każda część osobno) i osoby bez konta (Etap 13): `apps/apartments/tests/test_kinds.py`
+(uprawnienia każdego przełączonego endpointu), `apps/utilities/tests/test_family.py`; śmieci:
+`apps/waste/tests/test_waste.py`. Nowy endpoint zapisu dopisz do tabeli w `test_kinds.py`.
+
 Kalkulator (`services/calculator.py`) testuj bezpośrednio na dataclassach; przepływy okresów,
 udziałów i wpłat przez HTTP (fixture `media` w `test_billing.py`: gaz z licznikiem, śmieci,
 Internet, VAT 0 dla prostych liczb).

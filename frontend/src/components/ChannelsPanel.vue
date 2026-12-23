@@ -19,7 +19,7 @@ type Category = Schemas['Category']
 type Channel = 'email' | 'telegram' | 'whatsapp'
 
 /** Expenses carry no important events (no e-mail spam, spec), so they are not offered. */
-const CATEGORIES: Category[] = ['BILLS', 'CLEANING', 'MAINTENANCE', 'ACCOUNT']
+const CATEGORIES: Category[] = ['BILLS', 'CLEANING', 'MAINTENANCE', 'WASTE', 'ACCOUNT']
 
 const { t } = useI18n()
 const session = useSessionStore()
@@ -191,7 +191,7 @@ function disconnectTelegram() {
       <div v-if="data.data.value.telegram_available" class="mt-2 flex flex-wrap items-center gap-2 rounded-lg border border-line p-3 text-sm">
         <span class="mr-auto font-medium">{{ t('channels.channel.telegram') }}</span>
         <template v-if="data.data.value.telegram_connected">
-          <span class="text-sage">{{ t('channels.connected') }}</span>
+          <span class="text-ok">{{ t('channels.connected') }}</span>
           <UiButton size="sm" variant="ghost" @click="disconnectTelegram">
             {{ t('channels.disconnect') }}
           </UiButton>
@@ -213,7 +213,7 @@ function disconnectTelegram() {
         <div class="flex flex-wrap items-center gap-2">
           <span class="mr-auto font-medium">{{ t('channels.channel.whatsapp') }}</span>
           <template v-if="data.data.value.whatsapp_connected">
-            <span class="text-sage">{{ t('channels.whatsappConnected', { digits: data.data.value.whatsapp_hint }) }}</span>
+            <span class="text-ok">{{ t('channels.whatsappConnected', { digits: data.data.value.whatsapp_hint }) }}</span>
             <UiButton size="sm" variant="outline" :loading="linking" @click="testWhatsapp">
               {{ t('channels.whatsappTest') }}
             </UiButton>

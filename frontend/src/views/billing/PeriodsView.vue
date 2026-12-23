@@ -48,8 +48,8 @@ function open(id: number) {
 
 <template>
   <section class="flex flex-col gap-4">
-    <PageHeader :title="t('billing.periods')" :description="t('pages.billing')" photo="lamp">
-      <template v-if="session.isOwner" #default>
+    <PageHeader :title="t('billing.periods')" :description="t(session.isFamily ? 'pages.family.billing' : 'pages.billing')" photo="lamp">
+      <template v-if="session.canManage('BILLING')" #default>
         <UiButton @click="creating = true">
           <Plus class="size-4" />
           {{ t('billing.newPeriod') }}
@@ -64,7 +64,7 @@ function open(id: number) {
       {{ errorMessage(periods.error.value) }}
     </p>
     <div v-else-if="!years.length" class="card">
-      <EmptyState :title="session.isOwner ? t('billing.noPeriodsOwner') : t('billing.noPeriods')" />
+      <EmptyState :title="session.canManage('BILLING') ? t('billing.noPeriodsOwner') : t('billing.noPeriods')" />
     </div>
 
     <div v-for="[year, items] in years" :key="year" class="flex flex-col gap-2">

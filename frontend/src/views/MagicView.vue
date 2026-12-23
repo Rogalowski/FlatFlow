@@ -40,14 +40,14 @@ onMounted(async () => {
       {{ t('auth.logIn') }}
     </h1>
     <div v-if="!failed" class="flex items-center gap-3 text-muted">
-      <LoaderCircle class="size-6 animate-spin text-sage" aria-hidden="true" />
+      <LoaderCircle class="size-6 animate-spin text-accent" aria-hidden="true" />
       {{ t('auth.verifying') }}
     </div>
     <template v-else>
       <UiAlert severity="error">
         {{ failed }}
       </UiAlert>
-      <RouterLink :to="{ name: 'login' }" class="mt-4 inline-block font-medium text-sage hover:underline">
+      <RouterLink :to="{ name: 'login' }" class="mt-4 inline-block font-medium text-accent hover:underline">
         {{ t('auth.logIn') }}
       </RouterLink>
     </template>

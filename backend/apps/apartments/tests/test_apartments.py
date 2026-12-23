@@ -104,7 +104,17 @@ def test_participant_reads_but_cannot_change(
     assert (data["is_owner"], data["bank_account_iban"]) == (False, "PL61109010140000071219812874")
     assert [a["id"] for a in client.get("/api/apartments/").json()] == [apartment.pk]
     me = client.get("/api/auth/me/").json()
-    assert me["apartments"] == [{"id": apartment.pk, "name": "Na Krzywka", "is_owner": False}]
+    assert me["apartments"] == [
+        {
+            "id": apartment.pk,
+            "name": "Na Krzywka",
+            "is_owner": False,
+            "manages": [],
+            "kind": "RENTAL",
+            "modules": ["BILLING", "EXPENSES", "CLEANING", "MAINTENANCE", "WASTE"],
+            "week_starts_on": 0,
+        }
+    ]
 
     response = client.patch(f"/api/apartments/{apartment.pk}/", {"name": "X"}, content_type=JSON)
     assert response.status_code == 403
@@ -165,16 +175,18 @@ def test_apartment_with_tenancies_cannot_be_deleted(
     apartment: Apartment,
     rooms: list[Room],
     owner: User,
+    make_user: Callable[..., User],
     make_tenancy: Callable[..., Tenancy],
     api: Callable[[User], Client],
 ) -> None:
     client = api(owner)
-    tenancy = make_tenancy(owner, rooms[0])
+    tenancy = make_tenancy(make_user("kamil@example.com", "Kamil"), rooms[0])
+    make_tenancy(owner, rooms[1])
     response = client.delete(f"/api/apartments/{apartment.pk}/")
     assert response.status_code == 409
     assert response.json()["code"] == "apartment_has_tenancies"
 
-    tenancy.delete()
+    tenancy.delete()  # the owner's own stay goes with a trial apartment (stage 13)
     assert client.delete(f"/api/apartments/{apartment.pk}/").status_code == 204
     assert not Apartment.objects.exists()
     assert not Room.objects.exists()

@@ -13,7 +13,8 @@ from ninja import Router, Status
 
 from apps.accounts.models import Language
 from apps.accounts.services import current_user
-from apps.apartments.access import get_membership, require_owner
+from apps.apartments.access import get_membership, require_manager
+from apps.apartments.models import ApartmentModule
 from apps.core.errors import ApiError
 from apps.utilities.models import (
     BillingPeriod,
@@ -55,9 +56,9 @@ from apps.utilities.schemas import (
     UtilityPatch,
 )
 from apps.utilities.services import bill_pdf, billing, catalog, exclusions
-from apps.utilities.services import payment_qr as payment_qr_code
 
 router = Router(tags=["utilities"])
+PART = ApartmentModule.BILLING  # what a manager needs to change anything here
 APARTMENT = "/apartments/{apartment_id}"
 PERIOD = APARTMENT + "/billing-periods/{period_id}"
 
@@ -74,7 +75,7 @@ def list_utilities(request: HttpRequest, apartment_id: int) -> QuerySet[UtilityS
 def create_utility(
     request: HttpRequest, apartment_id: int, payload: UtilityIn
 ) -> Status[UtilityService]:
-    apartment = require_owner(current_user(request), apartment_id)
+    apartment = require_manager(current_user(request), apartment_id, PART)
     return Status(201, catalog.add_service(apartment, payload))
 
 
@@ -82,7 +83,9 @@ def create_utility(
 def update_utility(
     request: HttpRequest, apartment_id: int, service_id: int, payload: UtilityPatch
 ) -> UtilityService:
-    service = catalog.get_service(require_owner(current_user(request), apartment_id), service_id)
+    service = catalog.get_service(
+        require_manager(current_user(request), apartment_id, PART), service_id
+    )
     changes = payload.changes()
     for field, value in changes.items():
         setattr(service, field, value)
@@ -92,7 +95,7 @@ def update_utility(
 
 @router.delete(APARTMENT + "/utilities/{service_id}/", response={204: None})
 def delete_utility(request: HttpRequest, apartment_id: int, service_id: int) -> Status[None]:
-    apartment = require_owner(current_user(request), apartment_id)
+    apartment = require_manager(current_user(request), apartment_id, PART)
     catalog.delete_service(catalog.get_service(apartment, service_id))
     return Status(204, None)
 
@@ -108,7 +111,7 @@ def list_meters(request: HttpRequest, apartment_id: int) -> QuerySet[Meter]:
 
 @router.post(APARTMENT + "/meters/", response={201: MeterOut})
 def create_meter(request: HttpRequest, apartment_id: int, payload: MeterIn) -> Status[Meter]:
-    apartment = require_owner(current_user(request), apartment_id)
+    apartment = require_manager(current_user(request), apartment_id, PART)
     return Status(201, catalog.add_meter(apartment, payload))
 
 
@@ -117,7 +120,7 @@ def update_meter(
     request: HttpRequest, apartment_id: int, meter_id: int, payload: MeterPatch
 ) -> Meter:
     """Meter replacement: deactivate the old one (``replaced_at``), then add the new one."""
-    meter = catalog.get_meter(require_owner(current_user(request), apartment_id), meter_id)
+    meter = catalog.get_meter(require_manager(current_user(request), apartment_id, PART), meter_id)
     changes = payload.changes()
     for field, value in changes.items():
         setattr(meter, field, value)
@@ -127,7 +130,7 @@ def update_meter(
 
 @router.delete(APARTMENT + "/meters/{meter_id}/", response={204: None})
 def delete_meter(request: HttpRequest, apartment_id: int, meter_id: int) -> Status[None]:
-    apartment = require_owner(current_user(request), apartment_id)
+    apartment = require_manager(current_user(request), apartment_id, PART)
     catalog.delete_meter(catalog.get_meter(apartment, meter_id))
     return Status(204, None)
 
@@ -148,7 +151,7 @@ def list_tariffs(request: HttpRequest, apartment_id: int) -> QuerySet[TariffVers
 def create_tariff(
     request: HttpRequest, apartment_id: int, payload: TariffIn
 ) -> Status[TariffVersion]:
-    apartment = require_owner(current_user(request), apartment_id)
+    apartment = require_manager(current_user(request), apartment_id, PART)
     return Status(201, catalog.add_tariff(apartment, payload))
 
 
@@ -156,7 +159,9 @@ def create_tariff(
 def update_tariff(
     request: HttpRequest, apartment_id: int, tariff_id: int, payload: TariffPatch
 ) -> TariffVersion:
-    tariff = catalog.get_tariff(require_owner(current_user(request), apartment_id), tariff_id)
+    tariff = catalog.get_tariff(
+        require_manager(current_user(request), apartment_id, PART), tariff_id
+    )
     changes = payload.changes()
     changes.pop("components", None)
     return catalog.save_tariff(tariff, changes, payload.components)
@@ -164,7 +169,7 @@ def update_tariff(
 
 @router.delete(APARTMENT + "/tariffs/{tariff_id}/", response={204: None})
 def delete_tariff(request: HttpRequest, apartment_id: int, tariff_id: int) -> Status[None]:
-    apartment = require_owner(current_user(request), apartment_id)
+    apartment = require_manager(current_user(request), apartment_id, PART)
     catalog.delete_tariff(catalog.get_tariff(apartment, tariff_id))
     return Status(204, None)
 
@@ -174,15 +179,15 @@ def clone_tariff(
     request: HttpRequest, apartment_id: int, tariff_id: int, payload: CloneIn
 ) -> Status[TariffVersion]:
     user = current_user(request)
-    source = catalog.get_tariff(require_owner(user, apartment_id), tariff_id)
+    source = catalog.get_tariff(require_manager(user, apartment_id, PART), tariff_id)
     return Status(201, catalog.clone_tariff(user, source, payload))
 
 
 # --- Billing periods ---------------------------------------------------------------------------
 
 
-def _owner_period(request: HttpRequest, apartment_id: int, period_id: int) -> BillingPeriod:
-    return billing.get_period(require_owner(current_user(request), apartment_id), period_id)
+def _managed_period(request: HttpRequest, apartment_id: int, period_id: int) -> BillingPeriod:
+    return billing.get_period(require_manager(current_user(request), apartment_id, PART), period_id)
 
 
 @router.get(APARTMENT + "/billing-periods/", response=list[PeriodSummaryOut])
@@ -195,7 +200,7 @@ def list_periods(request: HttpRequest, apartment_id: int) -> QuerySet[BillingPer
 def create_period(
     request: HttpRequest, apartment_id: int, payload: PeriodIn
 ) -> Status[BillingPeriod]:
-    apartment = require_owner(current_user(request), apartment_id)
+    apartment = require_manager(current_user(request), apartment_id, PART)
     return Status(201, billing.create_period(apartment, payload))
 
 
@@ -209,13 +214,13 @@ def get_period(request: HttpRequest, apartment_id: int, period_id: int) -> Billi
 def update_period(
     request: HttpRequest, apartment_id: int, period_id: int, payload: PeriodPatch
 ) -> BillingPeriod:
-    period = _owner_period(request, apartment_id, period_id)
+    period = _managed_period(request, apartment_id, period_id)
     return billing.update_period(period, payload.changes())
 
 
 @router.delete(PERIOD + "/", response={204: None})
 def delete_period(request: HttpRequest, apartment_id: int, period_id: int) -> Status[None]:
-    billing.delete_period(_owner_period(request, apartment_id, period_id))
+    billing.delete_period(_managed_period(request, apartment_id, period_id))
     return Status(204, None)
 
 
@@ -224,25 +229,27 @@ def reading_suggestions(
     request: HttpRequest, apartment_id: int, period_id: int
 ) -> list[dict[str, Any]]:
     """Suggested ``value_before`` of the active meters (always editable)."""
-    return billing.reading_suggestions(_owner_period(request, apartment_id, period_id))
+    return billing.reading_suggestions(_managed_period(request, apartment_id, period_id))
 
 
 @router.post(PERIOD + "/recalculate/", response=PeriodOut)
 def recalculate(request: HttpRequest, apartment_id: int, period_id: int) -> BillingPeriod:
-    return billing.recalculate(_owner_period(request, apartment_id, period_id))
+    return billing.recalculate(_managed_period(request, apartment_id, period_id))
 
 
 @router.post(PERIOD + "/publish/", response=PeriodOut)
 def publish(
     request: HttpRequest, apartment_id: int, period_id: int, payload: PublishIn
 ) -> BillingPeriod:
-    period = _owner_period(request, apartment_id, period_id)
-    return billing.publish(period, payload.due_date, notify_tenants=payload.notify)
+    period = _managed_period(request, apartment_id, period_id)
+    return billing.publish(
+        period, payload.due_date, notify_tenants=payload.notify, author=current_user(request)
+    )
 
 
 @router.post(PERIOD + "/reopen/", response=PeriodOut)
 def reopen(request: HttpRequest, apartment_id: int, period_id: int) -> BillingPeriod:
-    return billing.reopen(_owner_period(request, apartment_id, period_id))
+    return billing.reopen(_managed_period(request, apartment_id, period_id))
 
 
 # --- Entries -----------------------------------------------------------------------------------
@@ -253,7 +260,7 @@ def create_entry(
     request: HttpRequest, apartment_id: int, period_id: int, payload: EntryIn
 ) -> Status[UtilityEntry]:
     """``value_before`` omitted = the last reading; a differing one only warns (``warnings``)."""
-    period = _owner_period(request, apartment_id, period_id)
+    period = _managed_period(request, apartment_id, period_id)
     return Status(201, billing.add_entry(period, payload))
 
 
@@ -261,7 +268,7 @@ def create_entry(
 def update_entry(
     request: HttpRequest, apartment_id: int, period_id: int, entry_id: int, payload: EntryPatch
 ) -> UtilityEntry:
-    entry = billing.get_entry(_owner_period(request, apartment_id, period_id), entry_id)
+    entry = billing.get_entry(_managed_period(request, apartment_id, period_id), entry_id)
     changes = payload.changes()
     changes.pop("readings", None)
     readings = payload.readings if "readings" in payload.model_fields_set else None
@@ -272,7 +279,7 @@ def update_entry(
 def delete_entry(
     request: HttpRequest, apartment_id: int, period_id: int, entry_id: int
 ) -> Status[None]:
-    period = _owner_period(request, apartment_id, period_id)
+    period = _managed_period(request, apartment_id, period_id)
     billing.delete_entry(billing.get_entry(period, entry_id))
     return Status(204, None)
 
@@ -283,14 +290,6 @@ def delete_entry(
 @router.get("/shares/{share_id}/", response=ShareOut)
 def get_share(request: HttpRequest, share_id: int) -> UtilityParticipantShare:
     return billing.get_share(current_user(request), share_id, write=False)
-
-
-@router.get("/shares/{share_id}/payment-qr/", response={200: None})
-def payment_qr(request: HttpRequest, share_id: int) -> HttpResponse:
-    """SVG of the ZBP bank-transfer QR code for the amount still to pay."""
-    share = billing.get_share(current_user(request), share_id, write=False)
-    payload = payment_qr_code.share_payload(share)
-    return HttpResponse(payment_qr_code.qr_svg(payload), content_type="image/svg+xml")
 
 
 @router.get("/shares/{share_id}/export-pdf/", response={200: None})

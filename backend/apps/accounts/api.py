@@ -50,8 +50,6 @@ def signup(request: HttpRequest, payload: SignupIn) -> Status[None]:
         payload.display_name,
         payload.preferred_language,
         services.client_ip(request),
-        payload.last_name,
-        payload.phone,
     )
     return Status(204, None)
 

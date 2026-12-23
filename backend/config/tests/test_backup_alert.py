@@ -22,8 +22,8 @@ def test_alert_goes_to_active_superusers_in_their_language(
 
     sent = {message.to[0]: message for message in mail.outbox}
     assert sorted(sent) == ["admin@example.com", "jacek@example.com"]
-    assert sent["jacek@example.com"].subject == "Kwaternik: kopia bazy danych nie powiodła się"
-    assert sent["admin@example.com"].subject == "Kwaternik: the database backup failed"
+    assert sent["jacek@example.com"].subject == "Mieszkownik: kopia bazy danych nie powiodła się"
+    assert sent["admin@example.com"].subject == "Mieszkownik: the database backup failed"
     assert sent["admin@example.com"].body.startswith("Hi O'Neil,")
     assert "journalctl --user -u 'flatflow-*-backup'" in sent["jacek@example.com"].body
 

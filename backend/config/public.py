@@ -24,26 +24,26 @@ PAGES: dict[tuple[str, str], str] = {
 # robots.txt: the app, its API and the admin are not for search engines. /login and /signup stay
 # open: the home page links them, and a crawler must be able to read their noindex
 PRIVATE = ("/apartments", "/api/", "/admin/", "/auth/", "/notifications")
-# The <title> (the template adds " · Kwaternik"; at most about 60 characters in all, or search
+# The <title> (the template adds " · Mieszkownik"; at most about 60 characters in all, or search
 # results cut the brand off) and the description of each page (also Open Graph)
 META: dict[tuple[str, str], tuple[str, str]] = {
     ("home", "pl"): (
-        "Rachunki, zakupy i sprzątanie we wspólnym mieszkaniu",
-        "Media podzielone co do grosza, kolejka wspólnych zakupów i grafik sprzątania: dla "
-        "studentów, współlokatorów i właścicieli mieszkań na wynajem.",
+        "Domowe rachunki, zakupy, sprzątanie i serwis",
+        "Darmowa aplikacja dla rodziny, współlokatorów i właścicieli mieszkań: koszty mediów, "
+        "wspólne zakupy, grafik sprzątania, serwis i terminy wywozu śmieci.",
     ),
     ("home", "en"): (
-        "Bills, shopping and cleaning for shared flats",
-        "Utilities split to the last grosz, a shared shopping queue and a cleaning rota: for "
-        "students, flatmates and landlords.",
+        "Home bills, shopping, cleaning and maintenance",
+        "A free app for families, flatmates and landlords: utility costs, shared shopping, a "
+        "cleaning rota, maintenance and waste collection dates.",
     ),
     ("privacy", "pl"): (
         "Polityka prywatności",
-        "Jakie dane przetwarza Kwaternik, w jakim celu, komu je przekazuje i jakie masz prawa.",
+        "Jakie dane przetwarza Mieszkownik, w jakim celu, komu je przekazuje i jakie masz prawa.",
     ),
     ("privacy", "en"): (
         "Privacy policy",
-        "What data Kwaternik processes, why, who receives it and what your rights are.",
+        "What data Mieszkownik processes, why, who receives it and what your rights are.",
     ),
 }
 
@@ -67,6 +67,7 @@ def _page(request: HttpRequest, page: str, language: str) -> HttpResponse:
         "other_url": PAGES[page, "en" if language == "pl" else "pl"],
         "signed_in": request.user.is_authenticated,
         "allow_signup": settings.ALLOW_PUBLIC_SIGNUP,
+        "donate_url": settings.DONATE_URL,
         "og_image": site + static("og-image.jpg"),
     }
     return render(request, f"public/{page}.{language}.html", context)

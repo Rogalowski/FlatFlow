@@ -32,12 +32,12 @@ FONTS = Path(__file__).resolve().parent / "fonts"
 DASH = "\N{EM DASH}"
 CURRENCY = {"pl": "zł", "en": "PLN"}
 
-INK = colors.HexColor("#111815")
-GRAY = colors.HexColor("#5C6B64")
-FOREST = colors.HexColor("#1B4332")
-BORDER = colors.HexColor("#E2E8E5")
-TINT = colors.HexColor("#E8F3EE")
-AMBER = colors.HexColor("#D97706")
+INK = colors.HexColor("#2B0B15")
+GRAY = colors.HexColor("#705860")
+BRAND = colors.HexColor("#3B0F1C")
+BORDER = colors.HexColor("#ECDFE0")
+TINT = colors.HexColor("#FDEAEE")
+AMBER = colors.HexColor("#A04A00")
 MARGIN = 18 * mm
 WIDTH = A4[0] - 2 * MARGIN - 12  # the frame keeps 6 pt of padding on each side
 
@@ -52,8 +52,8 @@ def style(size: float = 8.5, *, bold: bool = False, color: colors.Color = INK) -
     )
 
 
-TITLE = style(15, bold=True, color=FOREST)
-HEADING = ParagraphStyle("ff-heading", style(10, bold=True, color=FOREST), spaceBefore=10)
+TITLE = style(15, bold=True, color=BRAND)
+HEADING = ParagraphStyle("ff-heading", style(10, bold=True, color=BRAND), spaceBefore=10)
 NOTICE = style(9, bold=True, color=AMBER)
 BODY = style()
 LABEL = style(color=GRAY)
@@ -103,7 +103,7 @@ def grid(
         ]
     )
     if total and len(rows) > 1:
-        table_style.add("LINEABOVE", (0, -1), (-1, -1), 0.8, FOREST)
+        table_style.add("LINEABOVE", (0, -1), (-1, -1), 0.8, BRAND)
     table.setStyle(table_style)
     return table
 
@@ -136,7 +136,7 @@ def totals(rows: list[tuple[str, str]]) -> Table:
     table.setStyle(
         TableStyle(
             [
-                ("LINEABOVE", (0, -1), (-1, -1), 0.8, FOREST),
+                ("LINEABOVE", (0, -1), (-1, -1), 0.8, BRAND),
                 ("TOPPADDING", (0, 0), (-1, -1), 2),
                 ("BOTTOMPADDING", (0, 0), (-1, -1), 2),
             ]

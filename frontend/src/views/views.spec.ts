@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import type { Schemas } from '@/api/client'
 import { useNotificationsStore } from '@/stores/notifications'
 import { useSessionStore } from '@/stores/session'
+import { membership } from '@/test/fixtures'
 import { freshPinia, mountApp, settle } from '@/test/mount'
 import { answers, requests } from '@/test/setup'
 import SharePanel from '@/views/billing/SharePanel.vue'
@@ -20,7 +21,7 @@ const ME: Schemas['MeOut'] = {
   is_staff: false,
   is_superuser: false,
   can_create_apartment: false,
-  apartments: [{ id: 1, name: 'Na Krzywka', is_owner: false }],
+  apartments: [membership()],
   unread_notifications: 0,
 }
 
@@ -136,15 +137,15 @@ describe('the share panel', () => {
     blik_phone: '',
   } as Schemas['ApartmentOut']
 
-  async function mountPanel(owner: boolean) {
+  async function mountPanel(owner: boolean, onChanged: () => unknown = () => {}) {
     const pinia = freshPinia()
     const session = useSessionStore(pinia)
-    session.me = { ...ME, apartments: [{ id: 1, name: 'Na Krzywka', is_owner: owner }] }
+    session.me = { ...ME, apartments: [membership({ is_owner: owner })] }
     session.apartmentId = 1
-    return mountApp(SharePanel, { props: { share, period, apartment } }, pinia)
+    return mountApp(SharePanel, { props: { share, period, apartment, onChanged } }, pinia)
   }
 
-  it('shows the breakdown, what is left with the transfer data and the QR code', async () => {
+  it('shows the breakdown, what is left with the transfer data', async () => {
     const text = (await mountPanel(false)).text().replace(/\u00a0/g, ' ')
     expect(text).toContain('Gaz')
     expect(text).toContain('120,30 zł')
@@ -153,9 +154,6 @@ describe('the share panel', () => {
     expect(text).toContain('PL61 1090 1014 0000 0712 1981 2874')
     expect(text).toContain('Media 01/2026 - Ola')
     const wrapper = await mountPanel(false)
-    // `v`: only a new address after a payment, so the browser fetches the code again (the server
-    // always encodes what is left)
-    expect(wrapper.find('img').attributes('src')).toBe('/api/shares/5/payment-qr/?v=100.00')
     expect(wrapper.findAll('a').map((a) => a.attributes('href'))).toEqual([
       '/api/shares/5/export-pdf/?lang=pl',
       '/api/shares/5/export-pdf/?lang=en',
@@ -165,6 +163,19 @@ describe('the share panel', () => {
   it('lets only the owner record payments', async () => {
     expect((await mountPanel(false)).text()).not.toContain('Dodaj wpłatę')
     expect((await mountPanel(true)).text()).toContain('Dodaj wpłatę')
+  })
+
+  it('keeps the payment button busy until the new amounts are there', async () => {
+    let read = () => {}
+    const wrapper = await mountPanel(true, () => new Promise<void>((resolve) => (read = resolve)))
+    answers.set('POST /api/shares/5/payments/', {})
+    const pay = wrapper.findAll('button').find((b) => b.text() === 'Dodaj wpłatę')!
+    await wrapper.find('form').trigger('submit')
+    await settle()
+    expect(pay.attributes('disabled')).toBeDefined()
+    read()
+    await settle()
+    expect(pay.attributes('disabled')).toBeUndefined()
   })
 
   it('shows a resident the others the owner shares, with rents only when shared', async () => {
@@ -256,7 +267,7 @@ describe('the bell', () => {
     const notice = (related: number) => ({ related_object_type: 'apartments.ownershiptransfer', related_object_id: related }) as Schemas['NotificationOut']
     expect([4, 5].map((id) => store.canDecide(notice(id)))).toEqual([true, false])
     answers.set('POST /api/ownership-transfers/4/respond/', { ...offer(4, 7), status: 'ACCEPTED' })
-    answers.set('GET /api/auth/me/', { ...ME, apartments: [{ id: 2, name: 'Loft', is_owner: true }] })
+    answers.set('GET /api/auth/me/', { ...ME, apartments: [membership({ id: 2, name: 'Loft', is_owner: true })] })
     expect(await store.decide(notice(4), true)).toBe('transfer')
     expect(requests.find((r) => r.path === '/api/ownership-transfers/4/respond/')?.body).toEqual({ accept: true })
     expect(useSessionStore(pinia).me?.apartments[0]?.is_owner).toBe(true)
@@ -268,7 +279,7 @@ describe('a draft period for the owner', () => {
   it('warns about a reading gap and publishes with the chosen due date', async () => {
     const pinia = freshPinia()
     const session = useSessionStore(pinia)
-    session.me = { ...ME, apartments: [{ id: 1, name: 'Na Krzywka', is_owner: true }] }
+    session.me = { ...ME, apartments: [membership({ is_owner: true })] }
     session.apartmentId = 1
     const draft = {
       id: 3,
@@ -350,7 +361,7 @@ describe('a draft period for the owner', () => {
   it('shows no usage for a flat fee and adds up the shares exactly in the footer', async () => {
     const pinia = freshPinia()
     const session = useSessionStore(pinia)
-    session.me = { ...ME, apartments: [{ id: 1, name: 'Na Krzywka', is_owner: true }] }
+    session.me = { ...ME, apartments: [membership({ is_owner: true })] }
     session.apartmentId = 1
     const share = (id: number, name: string, total: string, left: string) => ({
       id,
@@ -431,7 +442,7 @@ describe('a new resident', () => {
   it('gets the room rent when the rent field is left empty (the field is not sent)', async () => {
     const pinia = freshPinia()
     const session = useSessionStore(pinia)
-    session.me = { ...ME, apartments: [{ id: 1, name: 'Na Krzywka', is_owner: true }] }
+    session.me = { ...ME, apartments: [membership({ is_owner: true })] }
     session.apartmentId = 1
     answers.set('POST /api/apartments/1/tenancies/', {})
     const rooms = [
@@ -533,15 +544,15 @@ describe('the account panel', () => {
       await wrapper.setProps({ visible: true })
       await settle()
 
-      expect(document.documentElement.style.getPropertyValue('--color-forest')).toBe('')
+      expect(document.documentElement.style.getPropertyValue('--color-brand')).toBe('')
 
       await wrapper.find('button[aria-label="#9333EA"]').trigger('click')
       const checkbox = wrapper.find('input[type="checkbox"]')
       await checkbox.setValue(true)
       await settle()
 
-      expect(document.documentElement.style.getPropertyValue('--color-forest')).toMatch(/^#[0-9a-f]{6}$/)
-      expect(document.documentElement.style.getPropertyValue('--color-leaf')).toMatch(/^#[0-9a-f]{6}$/)
+      expect(document.documentElement.style.getPropertyValue('--color-brand')).toMatch(/^#[0-9a-f]{6}$/)
+      expect(document.documentElement.style.getPropertyValue('--color-tint')).toMatch(/^#[0-9a-f]{6}$/)
 
       await wrapper.find('form').trigger('submit')
       await settle()
@@ -553,10 +564,10 @@ describe('the account panel', () => {
         theme_from_color: true,
       })
       expect(session.me?.theme_from_color).toBe(true)
-      expect(document.documentElement.style.getPropertyValue('--color-forest')).toMatch(/^#[0-9a-f]{6}$/)
+      expect(document.documentElement.style.getPropertyValue('--color-brand')).toMatch(/^#[0-9a-f]{6}$/)
 
       await session.logout()
-      expect(document.documentElement.style.getPropertyValue('--color-forest')).toBe('')
+      expect(document.documentElement.style.getPropertyValue('--color-brand')).toBe('')
     } finally {
       applyUserTheme(null, false)
     }

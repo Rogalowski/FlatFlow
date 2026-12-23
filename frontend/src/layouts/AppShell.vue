@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ChartColumn, Ellipsis, LogOut, Plus, User } from '@lucide/vue'
+import { ChartColumn, Coffee, Ellipsis, LogOut, Moon, Plus, Sun, User } from '@lucide/vue'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
@@ -10,10 +10,12 @@ import BrandMark from '@/components/BrandMark.vue'
 import LanguageSwitch from '@/components/LanguageSwitch.vue'
 import NewApartmentDialog from '@/components/NewApartmentDialog.vue'
 import NotificationBell from '@/components/NotificationBell.vue'
+import SectionIcon from '@/components/SectionIcon.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiMenu, { type MenuItem } from '@/components/ui/UiMenu.vue'
 import { useFeedback } from '@/lib/feedback'
-import { SECTIONS, type Section } from '@/navigation'
+import { isDark, setDark } from '@/lib/theme'
+import { sectionsOf, type Section } from '@/navigation'
 import { leaveToLogin } from '@/session-end'
 import { useApartmentStore } from '@/stores/apartment'
 import { useSessionStore } from '@/stores/session'
@@ -38,14 +40,22 @@ watch(
 )
 
 const apartments = computed(() => session.me?.apartments ?? [])
-const sections = computed(() => SECTIONS.filter((s) => !s.owner || session.isOwner))
-const barSections = computed(() => sections.value.filter((s) => !s.more))
+const sections = computed(() => sectionsOf(session.membership))
+/** Only the owner of a rental needs the last name and phone of the tenants (D6 of stage 13). */
+const incomplete = computed(
+  () => !!session.me && (!session.me.last_name || !session.me.phone) && apartments.value.some((a) => a.kind === 'RENTAL' && !a.is_owner),
+)
+/** Voluntary donations (stage 13): a plain link, only when the server has one. */
+const donateUrl = computed(() => session.config?.donate_url ?? '')
+const themeLabel = computed(() => t(isDark.value ? 'nav.light' : 'nav.dark'))
 const moreItems = computed<MenuItem[]>(() => [
-  ...sections.value.filter((s) => s.more).map((s) => ({ label: t(`nav.${s.name}`), command: () => go(s) })),
+  ...sections.value.more.map((s) => ({ label: t(`nav.${s.name}`), command: () => go(s) })),
   // On a phone the top bar has no room for the plus button
   ...(session.canCreateApartment ? [{ label: t('shell.newApartment'), command: () => (creating.value = true) }] : []),
   ...(session.me?.is_superuser ? [{ label: t('nav.usage'), command: () => void router.push({ name: 'usage' }) }] : []),
   ...(session.me ? [{ label: t('account.title'), command: () => (accountOpen.value = true) }] : []),
+  { label: themeLabel.value, command: () => setDark(!isDark.value) },
+  ...(donateUrl.value ? [{ label: t('nav.donate'), command: () => void window.open(donateUrl.value, '_blank', 'noopener,noreferrer') }] : []),
   { label: t('nav.logout'), command: logout },
 ])
 
@@ -93,18 +103,18 @@ onBeforeUnmount(() => {
   <div class="min-h-dvh bg-canvas lg:pl-60">
     <!-- Side bar (desktop) -->
     <aside class="fixed inset-y-0 left-0 hidden w-60 flex-col border-r border-line bg-surface px-4 py-5 lg:flex">
-      <RouterLink :to="{ name: 'home' }" class="mb-8 rounded-lg px-2 focus-visible:ring-2 focus-visible:ring-sage focus-visible:outline-none">
+      <RouterLink :to="{ name: 'home' }" class="mb-8 rounded-lg px-2 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none">
         <BrandMark />
       </RouterLink>
       <nav v-if="session.apartmentId" class="flex min-h-0 flex-col gap-1 overflow-y-auto p-0.5">
         <RouterLink
-          v-for="section in sections"
+          v-for="section in sections.all"
           :key="section.name"
           :to="{ name: section.name, params: { apartmentId: session.apartmentId } }"
-          class="flex items-center gap-3 rounded-lg px-3 py-2.5 font-medium transition-colors focus-visible:ring-2 focus-visible:ring-sage focus-visible:outline-none"
-          :class="isActive(section) ? 'bg-forest text-white' : 'text-ink/75 hover:bg-leaf hover:text-forest'"
+          class="flex items-center gap-3 rounded-lg px-3 py-2.5 font-medium transition-colors focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
+          :class="isActive(section) ? 'bg-brand text-on-fill' : 'text-ink/75 hover:bg-tint hover:text-brand'"
         >
-          <component :is="section.icon" class="size-5" />
+          <SectionIcon :icon="section.icon" :tone="section.tone" />
           {{ t(`nav.${section.name}`) }}
         </RouterLink>
       </nav>
@@ -114,16 +124,34 @@ onBeforeUnmount(() => {
         </p>
         <RouterLink
           :to="{ name: 'usage' }"
-          class="flex items-center gap-3 rounded-lg px-3 py-2.5 font-medium transition-colors focus-visible:ring-2 focus-visible:ring-sage focus-visible:outline-none"
-          :class="route.name === 'usage' ? 'bg-forest text-white' : 'text-ink/75 hover:bg-leaf hover:text-forest'"
+          class="flex items-center gap-3 rounded-lg px-3 py-2.5 font-medium transition-colors focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
+          :class="route.name === 'usage' ? 'bg-brand text-on-fill' : 'text-ink/75 hover:bg-tint hover:text-brand'"
         >
-          <ChartColumn class="size-5" />
+          <SectionIcon :icon="ChartColumn" tone="other" />
           {{ t('nav.usage') }}
         </RouterLink>
       </nav>
       <button
         type="button"
-        class="mx-0.5 mt-auto flex items-center gap-3 rounded-lg px-3 py-2.5 font-medium text-ink/75 transition-colors hover:bg-leaf hover:text-forest focus-visible:ring-2 focus-visible:ring-sage focus-visible:outline-none"
+        class="mx-0.5 mt-auto flex items-center gap-3 rounded-lg px-3 py-2.5 font-medium text-ink/75 transition-colors hover:bg-tint hover:text-brand focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
+        @click="setDark(!isDark)"
+      >
+        <component :is="isDark ? Sun : Moon" class="size-5" />
+        {{ themeLabel }}
+      </button>
+      <a
+        v-if="donateUrl"
+        :href="donateUrl"
+        target="_blank"
+        rel="noopener noreferrer"
+        class="mx-0.5 flex items-center gap-3 rounded-lg px-3 py-2.5 font-medium text-ink/75 transition-colors hover:bg-tint hover:text-brand focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
+      >
+        <Coffee class="size-5" />
+        {{ t('nav.donate') }}
+      </a>
+      <button
+        type="button"
+        class="mx-0.5 flex items-center gap-3 rounded-lg px-3 py-2.5 font-medium text-ink/75 transition-colors hover:bg-tint hover:text-brand focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
         @click="logout"
       >
         <LogOut class="size-5" />
@@ -142,7 +170,7 @@ onBeforeUnmount(() => {
           <button
             v-if="session.canCreateApartment"
             type="button"
-            class="hidden shrink-0 rounded-lg p-2 text-sage hover:bg-leaf sm:block"
+            class="hidden shrink-0 rounded-lg p-2 text-accent hover:bg-tint sm:block"
             :aria-label="t('shell.newApartment')"
             :title="t('shell.newApartment')"
             @click="creating = true"
@@ -160,7 +188,7 @@ onBeforeUnmount(() => {
             @click="accountOpen = true"
           >
             <span
-              class="size-2.5 shrink-0 rounded-full ring-1 ring-black/10"
+              class="size-2.5 shrink-0 rounded-full ring-1 ring-ink/25"
               aria-hidden="true"
               :style="{ backgroundColor: session.me.color_hex }"
             />
@@ -175,7 +203,7 @@ onBeforeUnmount(() => {
 
     <main class="mx-auto max-w-6xl px-3 pt-2 pb-24 sm:px-5 lg:pb-10">
       <!-- K9 of stage 7: an older account without last name or phone, not blocked -->
-      <div v-if="session.me && (!session.me.last_name || !session.me.phone)" class="mb-4 flex flex-wrap items-center gap-2 rounded-lg bg-warn-tint px-4 py-2.5 text-sm">
+      <div v-if="incomplete" class="mb-4 flex flex-wrap items-center gap-2 rounded-lg bg-warn-tint px-4 py-2.5 text-sm">
         <span class="mr-auto">{{ t('shell.completeProfile') }}</span>
         <UiButton size="sm" variant="outline" @click="accountOpen = true">
           {{ t('shell.completeProfileButton') }}
@@ -190,25 +218,28 @@ onBeforeUnmount(() => {
       class="fixed inset-x-0 bottom-0 z-20 flex border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] lg:hidden"
     >
       <RouterLink
-        v-for="section in barSections"
+        v-for="section in sections.bar"
         :key="section.name"
         :to="{ name: section.name, params: { apartmentId: session.apartmentId } }"
-        class="flex flex-1 flex-col items-center gap-0.5 py-2 text-[11px] font-medium"
-        :class="isActive(section) ? 'text-forest' : 'text-muted'"
+        class="flex flex-1 flex-col items-center gap-0.5 pt-1.5 pb-2 text-xs"
+        :class="isActive(section) ? 'font-semibold text-brand' : 'font-medium text-muted'"
       >
-        <component :is="section.icon" class="size-5" />
+        <span v-if="isActive(section)" class="grid h-8 w-12 place-items-center rounded-full bg-brand text-on-fill">
+          <component :is="section.icon" class="size-5" />
+        </span>
+        <SectionIcon v-else :icon="section.icon" :tone="section.tone" />
         {{ t(`nav.${section.name}`) }}
       </RouterLink>
       <UiMenu :items="moreItems" up class="flex flex-1">
         <template #trigger="{ toggle, open }">
           <button
             type="button"
-            class="flex w-full flex-col items-center gap-0.5 py-2 text-[11px] font-medium text-muted"
+            class="flex w-full flex-col items-center gap-0.5 pt-1.5 pb-2 text-xs font-medium text-muted"
             aria-haspopup="menu"
             :aria-expanded="open"
             @click="toggle"
           >
-            <Ellipsis class="size-5" />
+            <span class="grid size-8 place-items-center"><Ellipsis class="size-5" /></span>
             {{ t('nav.more') }}
           </button>
         </template>

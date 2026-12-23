@@ -46,7 +46,9 @@ def list_apartments(request: HttpRequest) -> QuerySet[Apartment]:
 @router.post("/", response={201: ApartmentOut})
 def create_apartment(request: HttpRequest, payload: ApartmentIn) -> Status[Apartment]:
     """The creator becomes the owner (D12: in private mode only staff and existing owners)."""
-    return Status(201, services.create_apartment(current_user(request), payload))
+    return Status(
+        201, services.create_apartment(current_user(request), payload, timezone.localdate())
+    )
 
 
 @router.get("/{apartment_id}/", response=ApartmentOut)
@@ -57,11 +59,7 @@ def get_apartment(request: HttpRequest, apartment_id: int) -> Apartment:
 @router.patch("/{apartment_id}/", response=ApartmentOut)
 def update_apartment(request: HttpRequest, apartment_id: int, payload: ApartmentPatch) -> Apartment:
     apartment = require_owner(current_user(request), apartment_id)
-    changes = payload.changes()
-    for field, value in changes.items():
-        setattr(apartment, field, value)
-    apartment.save(update_fields=list(changes))
-    return apartment
+    return services.update_apartment(apartment, payload.changes())
 
 
 @router.delete("/{apartment_id}/", response={204: None})
@@ -135,7 +133,8 @@ def list_tenancies(request: HttpRequest, apartment_id: int) -> QuerySet[Tenancy]
 def create_tenancy(
     request: HttpRequest, apartment_id: int, payload: TenancyCreateIn
 ) -> Status[Tenancy]:
-    """New stay; mails an invitation (``send_invite``) unless the person is the owner."""
+    """New stay; mails an invitation (``send_invite``) unless the person is the owner or has no
+    e-mail address (only in a family)."""
     apartment = require_owner(current_user(request), apartment_id)
     return Status(201, services.add_tenancy(apartment, payload, timezone.localdate()))
 
@@ -146,7 +145,9 @@ def update_tenancy(
 ) -> Tenancy:
     apartment = require_owner(current_user(request), apartment_id)
     tenancy = services.get_tenancy(apartment, tenancy_id)
-    return services.update_tenancy(tenancy, payload.changes(), timezone.localdate())
+    return services.update_tenancy(
+        tenancy, payload.changes(), timezone.localdate(), client_ip(request)
+    )
 
 
 @router.post("/{apartment_id}/tenancies/{tenancy_id}/archive/", response=TenancyOut)

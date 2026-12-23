@@ -34,7 +34,7 @@ def test_rendered_in_the_recipients_language_with_local_numbers(
     assert polish.email_sent is False
     assert english.title == "Bill 01/2026: 459.89 PLN to pay"
     assert english.email_sent and english.email_sent_at is not None
-    assert mail.outbox[0].subject == "Kwaternik: Bill 01/2026: 459.89 PLN to pay"
+    assert mail.outbox[0].subject == "Mieszkownik: Bill 01/2026: 459.89 PLN to pay"
     assert "http://testserver/apartments/1/billing/2" in str(mail.outbox[0].body)
 
 
@@ -136,7 +136,7 @@ def test_each_user_chooses_the_categories_of_e_mail(
     """K1 of stage 7: by default as before; a category off = no mail, the bell still has it."""
     jan, ann = make_user("jan@example.com", "Jan"), make_user("ann@example.com", "Ann")
     client = api(jan)
-    every = ["BILLS", "EXPENSES", "CLEANING", "MAINTENANCE", "ACCOUNT"]
+    every = ["BILLS", "EXPENSES", "CLEANING", "MAINTENANCE", "WASTE", "ACCOUNT"]
     defaults = client.get("/api/notifications/settings/").json()
     assert [defaults[f"{c}_categories"] for c in ("email", "telegram", "whatsapp")] == [every] * 3
     changed = client.patch(

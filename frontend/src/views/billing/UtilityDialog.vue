@@ -102,7 +102,7 @@ async function save() {
         <input v-model="form.is_metered" type="checkbox" class="check">
         {{ t('tariffs.metered') }}
       </label>
-      <label class="flex items-center gap-2 text-sm">
+      <label v-if="!session.isFamily" class="flex items-center gap-2 text-sm">
         <input v-model="form.allow_opt_out" type="checkbox" class="check">
         {{ t('tariffs.optOut') }}
       </label>

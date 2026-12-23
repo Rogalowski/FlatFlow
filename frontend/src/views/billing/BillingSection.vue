@@ -25,7 +25,7 @@ const tabs = computed(() => [
         :key="tab.name"
         :to="{ name: tab.name, params: { apartmentId: session.apartmentId } }"
         class="-mb-px border-b-2 px-3 py-2 text-sm font-medium whitespace-nowrap"
-        :class="tab.active ? 'border-forest text-forest' : 'border-transparent text-muted hover:text-ink'"
+        :class="tab.active ? 'border-brand text-brand' : 'border-transparent text-muted hover:text-ink'"
       >
         {{ tab.label }}
       </RouterLink>

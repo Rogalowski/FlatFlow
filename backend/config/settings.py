@@ -25,7 +25,7 @@ DEBUG = env.bool("DEBUG", default=False)
 ALLOWED_HOSTS = env.list("ALLOWED_HOSTS", default=[])
 CSRF_TRUSTED_ORIGINS = env.list("CSRF_TRUSTED_ORIGINS", default=[])
 SITE_URL = env("SITE_URL").rstrip("/")
-APP_NAME = env("APP_NAME", default="Kwaternik")
+APP_NAME = env("APP_NAME", default="Mieszkownik")
 
 INSTALLED_APPS = [
     "django.contrib.admin",
@@ -43,6 +43,7 @@ INSTALLED_APPS = [
     "apps.expenses",
     "apps.cleaning",
     "apps.maintenance",
+    "apps.waste",
     "apps.audit",
     "apps.usage",
 ]
@@ -186,7 +187,7 @@ MAILERS = {
         },
     }
 }
-DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", default="Kwaternik <noreply@localhost>")
+DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", default="Mieszkownik <noreply@localhost>")
 
 # Logs to stderr: the runserver console, journald behind gunicorn. Without DEBUG Django's default
 # sends the traceback of a 500 only by mail to ADMINS (none here), so the "django" logger is routed
@@ -224,6 +225,9 @@ MAGIC_LINK_IN_RESPONSE = DEBUG and urlsplit(SITE_URL).hostname in ("localhost", 
 # from the right (0: REMOTE_ADDR)
 NUM_PROXIES = env.int("NUM_PROXIES", default=0)
 COVER_IMAGE_MAX_BYTES = 5 * 1024 * 1024
+# Voluntary donations (stage 13): a plain link in the app and on the public pages, https only
+# (check --deploy E009); empty = no link
+DONATE_URL = env("DONATE_URL", default="").strip()
 
 # Telegram bot of the notifications (K3 of stage 7): both empty = the channel is off
 TELEGRAM_BOT_TOKEN = env("TELEGRAM_BOT_TOKEN", default="")

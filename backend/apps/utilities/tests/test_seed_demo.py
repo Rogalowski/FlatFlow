@@ -1,5 +1,6 @@
 """``seed_demo`` (B10 of stage 9): the fictional apartment behind the public screenshots."""
 
+from datetime import timedelta
 from decimal import Decimal
 
 from django.core.management import call_command
@@ -29,6 +30,9 @@ def test_the_demo_apartment_is_complete_fictional_and_seeded_once(db: None) -> N
     assert apartment.shared_expenses.aggregate(t=Sum("amount"))["t"] == Decimal("307.70")
     assert apartment.cleaning_slots.count() == 4
     assert apartment.maintenance_items.count() == 3
+    tomorrow = timezone.localdate() + timedelta(days=1)
+    first = apartment.waste_pickups.filter(date=tomorrow).values_list("fraction", flat=True)
+    assert list(first) == ["PAPER", "PLASTIC"]
 
     call_command("seed_demo", verbosity=0)
     assert Apartment.objects.filter(name="Słoneczna 12").count() == 1

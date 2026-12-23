@@ -29,11 +29,11 @@ const target = computed(() => overlays.dialogs.at(-1) ?? 'body')
         v-for="toast in overlays.toasts"
         :key="toast.id"
         class="pointer-events-auto flex max-w-md items-start gap-2 rounded-xl border bg-surface px-4 py-3 text-sm shadow-lg"
-        :class="toast.severity === 'error' ? 'border-alert/40' : 'border-sage/40'"
+        :class="toast.severity === 'error' ? 'border-alert/40' : 'border-ok/40'"
         :role="toast.severity === 'error' ? 'alert' : 'status'"
       >
         <CircleAlert v-if="toast.severity === 'error'" class="mt-0.5 size-4 shrink-0 text-alert" />
-        <CircleCheck v-else class="mt-0.5 size-4 shrink-0 text-sage" />
+        <CircleCheck v-else class="mt-0.5 size-4 shrink-0 text-ok" />
         <span class="min-w-0">{{ toast.text }}</span>
         <button type="button" class="ml-2 text-muted hover:text-ink" :aria-label="t('common.close')" @click="overlays.dismiss(toast.id)">
           <X class="size-4" />

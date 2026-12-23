@@ -69,7 +69,7 @@ async function readAll() {
     <template #trigger="{ toggle, open: isOpen }">
       <button
         type="button"
-        class="relative rounded-full p-2 text-forest hover:bg-leaf"
+        class="relative rounded-full p-2 text-brand hover:bg-tint"
         :aria-label="t('notifications.title')"
         :aria-expanded="isOpen"
         @click="toggle"
@@ -77,14 +77,14 @@ async function readAll() {
         <Bell class="size-5" />
         <span
           v-if="unread"
-          class="absolute -top-0.5 -right-0.5 min-w-5 rounded-full bg-alert px-1 text-center text-[11px] leading-5 font-semibold text-white"
+          class="absolute -top-0.5 -right-0.5 min-w-5 rounded-full bg-alert px-1 text-center text-xs leading-5 font-semibold text-on-fill"
           :aria-label="t('notifications.unread', { count: unread })"
         >{{ unread > 99 ? '99+' : unread }}</span>
       </button>
     </template>
     <div class="w-[min(24rem,calc(100vw-2rem))] p-2">
       <div class="mb-2 flex items-center justify-between gap-2">
-        <h2 class="font-semibold text-forest">
+        <h2 class="font-semibold text-brand">
           {{ t('notifications.title') }}
         </h2>
         <UiButton v-if="unread" variant="ghost" size="sm" @click="readAll">
@@ -107,7 +107,7 @@ async function readAll() {
         />
       </ul>
       <div class="mt-1 border-t border-line pt-2 text-center">
-        <RouterLink :to="{ name: 'notifications' }" class="text-sm font-medium text-sage hover:underline" @click="panel?.close()">
+        <RouterLink :to="{ name: 'notifications' }" class="text-sm font-medium text-accent hover:underline" @click="panel?.close()">
           {{ t('notifications.showAll') }}
         </RouterLink>
       </div>

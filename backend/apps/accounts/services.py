@@ -5,10 +5,11 @@ import logging
 import secrets
 from datetime import timedelta
 from typing import Any
+from uuid import uuid4
 
 from django.conf import settings
 from django.core.mail import send_mail
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.db.models import Q
 from django.http import HttpRequest
 from django.template.loader import render_to_string
@@ -100,6 +101,29 @@ def get_or_create_user(
     return user
 
 
+def create_person(display_name: str, language: str) -> User:
+    """Somebody without an account (a child in a family, D5 of stage 13): a name with a reserved
+    address, to which no mail goes; login, sign-up and invitations leave them out."""
+    return User.objects.create_user(
+        f"person-{uuid4().hex}@no-account.invalid",
+        display_name=display_name,
+        preferred_language=language,
+        has_account=False,
+    )
+
+
+def give_account(user: User, email: str) -> None:
+    """The person without an account gets a real address: from now on an account like any other.
+    What the bell collected while nobody could read it goes away (old duties, not news)."""
+    user.email, user.has_account = email, True
+    try:
+        with transaction.atomic():
+            user.save(update_fields=["email", "has_account"])
+            user.notifications.all().delete()
+    except IntegrityError as exc:
+        raise ApiError(409, "email_taken", "The address already has an account") from exc
+
+
 def send_link(user: User, purpose: str, apartment: Apartment | None = None) -> str:
     """Create a one-time token and mail its link to the user, in the user's language; returns
     the link. ``DELETE``: the confirmation of deleting the account (its own page and mail)."""
@@ -143,25 +167,23 @@ def request_login_link(email: str, ip: str) -> str | None:
     """Mail a login link if the account exists and may log in; the caller cannot tell which.
     Returns the link only with ``MAGIC_LINK_IN_RESPONSE`` (development)."""
     check_rate_limit(email, ip)
-    user = User.objects.filter(email=email, is_active=True).first()
+    user = User.objects.filter(email=email, is_active=True, has_account=True).first()
     if user is None or is_locked_out(user):
         return None
     link = send_link(user, MagicLoginToken.Purpose.LOGIN)
     return link if settings.MAGIC_LINK_IN_RESPONSE else None
 
 
-def signup(
-    email: str, display_name: str, language: str, ip: str, last_name: str = "", phone: str = ""
-) -> None:
-    """Public owner signup (``ALLOW_PUBLIC_SIGNUP``): new account if needed, then a login link.
+def signup(email: str, display_name: str, language: str, ip: str) -> None:
+    """Public signup (``ALLOW_PUBLIC_SIGNUP``): new account if needed, then a login link.
     An existing account is never changed: the caller does not prove he owns the address."""
     if not settings.ALLOW_PUBLIC_SIGNUP:
         raise ApiError(403, "signup_disabled", "Public signup is disabled")
     check_rate_limit(email, ip)
     user = User.objects.filter(email=email).first() or get_or_create_user(
-        email, display_name, language, last_name, phone
+        email, display_name, language
     )
-    if user.is_active and not is_locked_out(user):
+    if user.is_active and user.has_account and not is_locked_out(user):
         send_link(user, MagicLoginToken.Purpose.LOGIN)
 
 

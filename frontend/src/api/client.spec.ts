@@ -4,7 +4,7 @@ import { answers, Reply, requests } from '@/test/setup'
 
 import { ApiFailure, api, call, handleSignedOut } from './client'
 
-const CONFIG = { app_name: 'Kwaternik', allow_public_signup: false, languages: ['pl', 'en'] }
+const CONFIG = { app_name: 'Mieszkownik', allow_public_signup: false, languages: ['pl', 'en'], donate_url: '' }
 
 beforeEach(() => {
   answers.clear()

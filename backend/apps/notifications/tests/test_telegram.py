@@ -79,7 +79,7 @@ def test_the_bot_link_connects_the_chat_and_important_notices_follow(
     state = client.post("/api/notifications/telegram/check/").json()
     assert state["telegram_connected"] is True
     assert bot.sent[0]["chat_id"] == "777"
-    assert bot.sent[0]["text"].startswith("Połączono z aplikacją Kwaternik")
+    assert bot.sent[0]["text"].startswith("Połączono z aplikacją Mieszkownik")
 
     # The same code once more (another chat): nothing, it was used
     bot.inbox.append({"update_id": 99, "message": {"text": f"/start {code}", "chat": {"id": 5}}})

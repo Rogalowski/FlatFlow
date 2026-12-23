@@ -15,8 +15,6 @@ const session = useSessionStore()
 
 const email = ref('')
 const displayName = ref('')
-const lastName = ref('')
-const phone = ref('')
 const sentTo = ref('')
 const problem = ref('')
 const busy = ref(false)
@@ -28,8 +26,6 @@ async function signUp() {
     const body = {
       email: email.value.trim(),
       display_name: displayName.value.trim(),
-      last_name: lastName.value.trim(),
-      phone: phone.value.trim(),
       preferred_language: isLocale(locale.value) ? locale.value : 'pl',
     }
     await call(api.POST('/api/auth/signup/', { body }))
@@ -44,7 +40,7 @@ async function signUp() {
 
 <template>
   <PublicCard>
-    <h1 class="mb-6 text-3xl font-bold tracking-tight text-forest">
+    <h1 class="mb-6 text-3xl font-extrabold tracking-tight text-brand">
       {{ t('auth.signUpTitle') }}
     </h1>
     <UiAlert v-if="!session.config?.allow_public_signup" severity="warn">
@@ -59,14 +55,6 @@ async function signUp() {
         <input v-model="displayName" class="field" autocomplete="given-name" required maxlength="80">
       </label>
       <label class="flex flex-col gap-1.5 text-sm font-medium">
-        {{ t('auth.lastName') }}
-        <input v-model="lastName" class="field" autocomplete="family-name" required maxlength="100">
-      </label>
-      <label class="flex flex-col gap-1.5 text-sm font-medium">
-        {{ t('auth.phone') }}
-        <input v-model="phone" type="tel" class="field" autocomplete="tel" required maxlength="30" :placeholder="t('auth.phoneHint')">
-      </label>
-      <label class="flex flex-col gap-1.5 text-sm font-medium">
         {{ t('auth.email') }}
         <input v-model="email" type="email" class="field" autocomplete="email" required>
       </label>
@@ -79,7 +67,7 @@ async function signUp() {
     </form>
     <p class="mt-6 text-center text-sm text-muted">
       {{ t('auth.haveAccount') }}
-      <RouterLink :to="{ name: 'login' }" class="font-medium text-sage hover:underline">
+      <RouterLink :to="{ name: 'login' }" class="font-medium text-accent hover:underline">
         {{ t('auth.logIn') }}
       </RouterLink>
     </p>

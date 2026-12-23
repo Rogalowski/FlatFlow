@@ -104,11 +104,11 @@ def test_shares_show_the_others_utilities_without_their_rents(
         assert {key: share[key] for key in RENTS} == dict.fromkeys(RENTS)
     rents = {t["display_name"]: t["monthly_rent"] for t in tenancies(kamil, apartment)}
     assert rents["Ola"] is None
-    # The others' bills stay private: share, QR code and PDF
+    # The others' bills stay private: share and PDF
     ola_share = next(
         s for s in detail(jacek, apartment, house["august"])["shares"] if s["display_name"] == "Ola"
     )
-    for path in ("", "payment-qr/", "export-pdf/"):
+    for path in ("", "export-pdf/"):
         assert kamil.get(f"/api/shares/{ola_share['id']}/{path}").status_code == 404
 
 

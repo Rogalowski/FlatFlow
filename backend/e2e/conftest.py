@@ -25,7 +25,7 @@ def _database_calls_beside_playwright() -> Iterator[None]:
 
 @pytest.fixture
 def site(live_server: LiveServer, settings: Settings) -> str:
-    """Na Krzywka with January-November 2026 and a bank account (the QR code needs one)."""
+    """Na Krzywka with January-November 2026 and a bank account (the transfer details)."""
     call_command("seed_2026", owner_email=OWNER, verbosity=0)
     Apartment.objects.update(
         bank_account_iban="PL61109010140000071219812874", bank_recipient_name="Jacek"

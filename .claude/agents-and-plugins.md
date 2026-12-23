@@ -28,7 +28,7 @@ Projektowanie interfejsu:
 | `frontend-design` | 1.1.1 | `claude-plugins-official` | Kierunek estetyczny, unikanie „AI slopu” |
 | `ui-ux-pro-max` | 2.15.0 | `ui-ux-pro-max-skill` (GitHub: `nextlevelbuilder/ui-ux-pro-max-skill`) | Lokalna baza stylów, zasad UX i wskazówek dla Vue |
 
-- Tokeny kolorów, fonty i Light Mode z `CLAUDE.md` §3 pkt 7 mają pierwszeństwo przed ich propozycjami.
+- Tokeny kolorów, font i oba motywy z `CLAUDE.md` §3 pkt 7 mają pierwszeństwo przed ich propozycjami.
   Google Fonts nie zadziałają: CSP (`backend/config/settings.py`) dopuszcza tylko własne fonty i obrazy.
 - `ui-ux-pro-max` wnosi też 6 skilli, których nie używamy (`design`, `design-system`, `brand`, `slides`,
   `banner-design`, `ui-styling`). `design` generuje grafikę przez zewnętrzne API i wymaga do tego osobnych

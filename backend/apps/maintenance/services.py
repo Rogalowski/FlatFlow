@@ -9,7 +9,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from apps.accounts.models import User
-from apps.apartments.models import Apartment
+from apps.apartments.models import Apartment, ApartmentModule
 from apps.apartments.services import residents
 from apps.audit.services import Action, Module, diff, record, snapshot
 from apps.core.errors import ApiError
@@ -111,6 +111,8 @@ def remind(now: datetime, run: Reminders) -> None:
     if timezone.localtime(now).hour < REMINDER_HOUR:
         return
     for item in MaintenanceItem.objects.select_related("apartment__owner"):
+        if not item.apartment.uses(ApartmentModule.MAINTENANCE):
+            continue
         run.attempt(f"maintenance {item.pk}", partial(_alert, item, now))
 
 

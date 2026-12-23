@@ -9,13 +9,13 @@ import { useI18n } from 'vue-i18n'
 
 import { api, call } from '@/api/client'
 import { isLocale } from '@/i18n'
-import { calendarNames } from '@/i18n/calendar'
+import { weekdaysFrom } from '@/i18n/calendar'
 import { useFeedback } from '@/lib/feedback'
 import { day } from '@/lib/format'
 import { useSessionStore } from '@/stores/session'
 import { weekDays, type Duty } from '@/views/cleaning/cleaning'
 
-const props = defineProps<{ monday: string; date: string | null; duties: Duty[] }>()
+const props = defineProps<{ start: string; date: string | null; duties: Duty[] }>()
 const emit = defineEmits<{ saved: [] }>()
 const visible = defineModel<boolean>('visible', { required: true })
 
@@ -27,10 +27,10 @@ const form = reactive({ duty_type_id: null as number | null, assigned_date: null
 
 const dutyOptions = computed(() => props.duties.filter((d) => d.is_active).map((d) => ({ value: d.id, label: d.name })))
 const dayOptions = computed(() => {
-  const names = calendarNames(isLocale(locale.value) ? locale.value : 'pl').weekdaysShort
+  const names = weekdaysFrom(isLocale(locale.value) ? locale.value : 'pl', session.weekStartsOn)
   return [
     { value: null, label: t('cleaning.wholeWeek') },
-    ...weekDays(props.monday).map((date, i) => ({ value: date, label: `${names[i]} ${day(date)}` })),
+    ...weekDays(props.start).map((date, i) => ({ value: date, label: `${names[i]} ${day(date)}` })),
   ]
 })
 
@@ -44,7 +44,7 @@ async function save() {
     await call(
       api.POST('/api/apartments/{apartment_id}/cleaning-bookings/', {
         params: { path: { apartment_id: session.apartmentId! } },
-        body: { week_start: props.monday, duty_type_id: form.duty_type_id!, assigned_date: form.assigned_date, note: form.note.trim() },
+        body: { week_start: props.start, duty_type_id: form.duty_type_id!, assigned_date: form.assigned_date, note: form.note.trim() },
       }),
     )
     visible.value = false

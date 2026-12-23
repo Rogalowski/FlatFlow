@@ -11,7 +11,14 @@ from apps.accounts.models import Language
 from apps.accounts.naming import person_name, viewer_language
 from apps.accounts.schemas import DisplayName, Email, LastName
 from apps.accounts.schemas import Phone as PersonPhone
-from apps.apartments.models import Apartment, OwnershipTransfer, Tenancy
+from apps.apartments.models import (
+    Apartment,
+    ApartmentKind,
+    ApartmentModule,
+    OwnershipTransfer,
+    Room,
+    Tenancy,
+)
 from apps.core.schemas import AreaM2, Money, PatchSchema, Weight
 
 
@@ -50,10 +57,18 @@ Phone = Annotated[str, AfterValidator(_phone)]
 TitleTemplate = Annotated[str, _text(140)]
 RoomName = Annotated[str, _text(80, 1)]
 SortOrder = Annotated[int, Field(ge=0, le=1000)]
+# In the app's order, each once. ``Parts``: what a manager edits (none: an ordinary resident)
+Parts = Annotated[
+    list[ApartmentModule],
+    AfterValidator(lambda chosen: [m for m in ApartmentModule if m in chosen]),
+]
+Modules = Annotated[Parts, Field(min_length=1)]
 
 
 class ApartmentIn(Schema):
     name: ApartmentName
+    kind: ApartmentKind = ApartmentKind.RENTAL
+    modules: Modules = Field(default_factory=lambda: list(ApartmentModule))
     address: Address = ""
     billing_day: BillingDay = 2
     default_payment_due_days: DueDays = 7
@@ -68,6 +83,8 @@ class ApartmentIn(Schema):
 
 class ApartmentPatch(PatchSchema):
     name: ApartmentName | None = None
+    kind: ApartmentKind | None = None
+    modules: Modules | None = None
     address: Address | None = None
     billing_day: BillingDay | None = None
     default_payment_due_days: DueDays | None = None
@@ -83,6 +100,8 @@ class ApartmentPatch(PatchSchema):
 class ApartmentOut(Schema):
     id: int
     name: str
+    kind: ApartmentKind
+    modules: list[ApartmentModule]
     address: str
     billing_day: int
     default_payment_due_days: int
@@ -144,31 +163,44 @@ class RoomOut(Schema):
     sort_order: int
     is_active: bool
 
+    @staticmethod
+    def resolve_base_rent_monthly(obj: Room, context: dict[str, Any]) -> Decimal | None:
+        """A family has no rents: one left from before the change of the kind is the owner's."""
+        hidden = obj.apartment.is_family and context["request"].user.pk != obj.apartment.owner_id
+        return None if hidden else obj.base_rent_monthly
+
 
 class TenancyCreateIn(Schema):
-    """New stay; ``monthly_rent`` omitted = the room's base rent, ``null`` = no rent. Last name
-    and phone are required (K7 of stage 7); an existing account keeps what it has."""
+    """New stay; ``monthly_rent`` omitted = the room's base rent, ``null`` = no rent. A tenant of
+    a rental needs a last name and a phone, everybody outside a family an e-mail (D5, D6 of stage
+    13); an existing account keeps what it has."""
 
     room_id: int
-    email: Email
+    email: Email | None = None
     display_name: DisplayName
-    last_name: LastName
-    phone: PersonPhone
+    last_name: LastName | None = None
+    phone: PersonPhone | None = None
     preferred_language: Language = Language.PL
     start_date: date
     end_date: date | None = None
     monthly_rent: Money | None = None
     send_invite: bool = True
+    manages: Parts = []
 
 
 class TenancyPatch(PatchSchema):
-    """``last_name`` / ``phone``: the owner fills an empty field of the person (K9)."""
+    """``last_name`` / ``phone``: the owner fills an empty field of the person (K9); ``email``:
+    a person without an account gets one and an invitation; ``display_name``: only of a person
+    without an account (nobody else can correct it)."""
 
     NULLABLE: ClassVar[frozenset[str]] = frozenset({"end_date", "monthly_rent"})
 
     start_date: date | None = None
     end_date: date | None = None
     monthly_rent: Money | None = None
+    manages: Parts | None = None
+    display_name: DisplayName | None = None
+    email: Email | None = None
     last_name: LastName | None = None
     phone: PersonPhone | None = None
 
@@ -182,10 +214,10 @@ class ReplaceIn(Schema):
     on ``start_date`` (default: the next day). ``monthly_rent`` as in ``TenancyCreateIn``."""
 
     end_date: date
-    email: Email
+    email: Email | None = None
     display_name: DisplayName
-    last_name: LastName
-    phone: PersonPhone
+    last_name: LastName | None = None
+    phone: PersonPhone | None = None
     preferred_language: Language = Language.PL
     start_date: date | None = None
     monthly_rent: Money | None = None
@@ -210,8 +242,9 @@ def _sees_private(obj: Tenancy, context: dict[str, Any]) -> bool:
 
 def _sees_contact(obj: Tenancy, context: dict[str, Any]) -> bool:
     """E-mail, last name, phone: as ``_sees_private``, but a deleted account is anonymous
-    (H7 of stage 10)."""
-    return obj.user.removed_at is None and _sees_private(obj, context)
+    (H7 of stage 10) and a person without an account has only a name."""
+    user = obj.user
+    return user.removed_at is None and user.has_account and _sees_private(obj, context)
 
 
 def _is_owner(obj: Tenancy, context: dict[str, Any]) -> bool:
@@ -222,7 +255,8 @@ class TenancyOut(Schema):
     """A stay. For a co-tenant the private fields are ``null``: e-mail, last name, phone and rent
     are visible to the owner and to the person themselves (the rent also when the owner shares
     rents with the residents, R1 of stage 8), the access flags only to the owner. A deleted
-    account (``account_removed``) has no contact data for anybody."""
+    account (``account_removed``) has no contact data for anybody, nor has a person without an
+    account (``has_account``)."""
 
     id: int
     room_id: int
@@ -234,6 +268,8 @@ class TenancyOut(Schema):
     last_name: str | None
     phone: str | None
     role: str
+    manages: list[ApartmentModule]
+    has_account: bool
     start_date: date
     end_date: date | None
     monthly_rent: Decimal | None
@@ -245,6 +281,10 @@ class TenancyOut(Schema):
     @staticmethod
     def resolve_account_removed(obj: Tenancy) -> bool:
         return obj.user.removed_at is not None
+
+    @staticmethod
+    def resolve_has_account(obj: Tenancy) -> bool:
+        return obj.user.has_account
 
     @staticmethod
     def resolve_room_name(obj: Tenancy) -> str:
@@ -295,8 +335,8 @@ class ReplaceOut(Schema):
 
 
 class TransferIn(Schema):
-    """The next owner by e-mail. An address without an account needs the person's name, last
-    name and phone (K5, K7 of stage 7); an existing account keeps its data."""
+    """The next owner by e-mail. An address without an account needs the person's name (K5 of
+    stage 7, D6 of stage 13); an existing account keeps its data."""
 
     email: Email
     display_name: DisplayName | None = None

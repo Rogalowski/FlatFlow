@@ -1,11 +1,15 @@
-/** Derive accessible Light-Mode CSS theme tokens from a user's chosen palette color. */
+/** The light or dark theme of this device, and accessible CSS tokens derived from the palette colour a
+ *  user picked. */
+
+import { ref } from 'vue'
 
 export const USER_THEME_CSS_VARS = [
-  '--color-forest',
-  '--color-sage',
-  '--color-leaf',
+  '--color-brand',
+  '--color-accent',
+  '--color-tint',
   '--color-canvas',
   '--color-line',
+  '--color-strong',
 ] as const
 
 interface Rgb {
@@ -16,8 +20,13 @@ interface Rgb {
 
 const WHITE: Rgb = { r: 255, g: 255, b: 255 }
 const DARK_NEUTRAL: Rgb = { r: 17, g: 17, b: 17 }
-const BORDER_BASE: Rgb = { r: 226, g: 232, b: 229 }
-const DEFAULT_FOREST_HEX = '#1B4332'
+const BORDER_BASE: Rgb = { r: 230, g: 228, b: 229 }
+// The dark theme of main.css: the canvas, the surface and the lines the user's colour is mixed into
+const DARK_CANVAS: Rgb = { r: 26, g: 11, b: 17 }
+const DARK_SURFACE: Rgb = { r: 38, g: 18, b: 25 }
+const DARK_LINE: Rgb = { r: 71, g: 48, b: 58 }
+
+const STORAGE_KEY = 'mieszkownik.theme' // also read by the script in backend/config/templates/index.html
 
 function parseHex(hex: string): Rgb | null {
   const cleaned = hex.trim().replace(/^#/, '')
@@ -70,7 +79,7 @@ function darkenToContrast(
   base: Rgb,
   minWeight: number,
   minContrastVsWhite: number,
-  leaf?: Rgb,
+  tint?: Rgb,
 ): Rgb {
   let lo = minWeight
   let hi = 0.9
@@ -78,7 +87,7 @@ function darkenToContrast(
     const quantized = roundRgb(c)
     return (
       contrastRatio(quantized, WHITE) >= minContrastVsWhite &&
-      (!leaf || contrastRatio(quantized, leaf) >= 4.65)
+      (!tint || contrastRatio(quantized, tint) >= 4.65)
     )
   }
   const start = mixRgb(base, DARK_NEUTRAL, lo)
@@ -91,60 +100,105 @@ function darkenToContrast(
   return mixRgb(base, DARK_NEUTRAL, hi)
 }
 
-export interface DerivedUserTheme {
-  '--color-forest': string
-  '--color-sage': string
-  '--color-leaf': string
-  '--color-canvas': string
-  '--color-line': string
+/** The colour, lightened until it reads on both backgrounds. */
+function lightenToContrast(base: Rgb, minimum: number, backgrounds: Rgb[]): Rgb {
+  let weight = 0
+  let color = roundRgb(base)
+  while (weight < 1 && backgrounds.some((b) => contrastRatio(color, b) < minimum)) {
+    weight += 0.02
+    color = roundRgb(mixRgb(base, WHITE, weight))
+  }
+  return color
 }
 
-/** Derive cohesive Light-Mode UI tokens from `colorHex`, returning `null` for invalid hexes. */
-export function deriveUserTheme(colorHex: string): DerivedUserTheme | null {
+/** Black or white, whichever reads better on a colour picked by a user (4.5:1 on any). */
+export function textOn(colorHex: string): '#000000' | '#ffffff' {
+  const base = parseHex(colorHex) ?? WHITE
+  return contrastRatio(base, WHITE) >= contrastRatio(base, { r: 0, g: 0, b: 0 }) ? '#ffffff' : '#000000'
+}
+
+export interface DerivedUserTheme {
+  '--color-brand': string
+  '--color-accent': string
+  '--color-tint': string
+  '--color-canvas': string
+  '--color-line': string
+  '--color-strong': string
+}
+
+/** Derive cohesive UI tokens from `colorHex` for the light or the dark theme, returning `null` for
+ *  invalid hexes. */
+export function deriveUserTheme(colorHex: string, dark = false): DerivedUserTheme | null {
   const base = parseHex(colorHex)
   if (!base) return null
+  if (dark) {
+    const tint = roundRgb(mixRgb(DARK_SURFACE, base, 0.22))
+    return {
+      '--color-brand': toHex(lightenToContrast(base, 9, [DARK_SURFACE, tint])),
+      '--color-accent': toHex(lightenToContrast(base, 5.5, [DARK_SURFACE, tint])),
+      '--color-tint': toHex(tint),
+      '--color-canvas': toHex(mixRgb(DARK_CANVAS, base, 0.04)),
+      '--color-line': toHex(mixRgb(DARK_LINE, base, 0.14)),
+      '--color-strong': deriveUserTheme(colorHex)!['--color-brand'],
+    }
+  }
 
   const canvas = roundRgb(mixRgb(WHITE, base, 0.035))
-  const leaf = roundRgb(mixRgb(WHITE, base, 0.1))
+  const tint = roundRgb(mixRgb(WHITE, base, 0.1))
   const line = roundRgb(mixRgb(BORDER_BASE, base, 0.14))
 
   const baseLum = relativeLuminance(base)
-  let forest: Rgb
-  let sage: Rgb
+  let brand: Rgb
+  let accent: Rgb
 
   if (baseLum < 0.07) {
-    forest = mixRgb(base, DARK_NEUTRAL, 0.04)
+    brand = mixRgb(base, DARK_NEUTRAL, 0.04)
     const lifted = roundRgb(mixRgb(base, WHITE, 0.14))
-    sage =
-      contrastRatio(lifted, WHITE) >= 4.8 && contrastRatio(lifted, leaf) >= 4.65
+    accent =
+      contrastRatio(lifted, WHITE) >= 4.8 && contrastRatio(lifted, tint) >= 4.65
         ? lifted
-        : darkenToContrast(base, 0.0, 4.8, leaf)
+        : darkenToContrast(base, 0.0, 4.8, tint)
   } else {
-    forest = darkenToContrast(base, 0.28, 6.2, leaf)
-    sage = darkenToContrast(base, 0.08, 4.8, leaf)
+    brand = darkenToContrast(base, 0.28, 6.2, tint)
+    accent = darkenToContrast(base, 0.08, 4.8, tint)
   }
 
   return {
-    '--color-forest': toHex(forest),
-    '--color-sage': toHex(sage),
-    '--color-leaf': toHex(leaf),
+    '--color-brand': toHex(brand),
+    '--color-accent': toHex(accent),
+    '--color-tint': toHex(tint),
     '--color-canvas': toHex(canvas),
     '--color-line': toHex(line),
+    '--color-strong': toHex(brand),
   }
 }
 
-/** Apply the user-derived theme to `:root`, or clear overrides back to Biophilic Forest defaults. */
-export function applyUserTheme(colorHex: string | null | undefined, enabled: boolean): void {
-  const root = document.documentElement
-  if (!enabled || !colorHex || colorHex.toUpperCase() === DEFAULT_FOREST_HEX) {
-    for (const key of USER_THEME_CSS_VARS) {
-      root.style.removeProperty(key)
-    }
-    return
+/** Whether this device uses the dark theme. The page starts with it: `index.html` sets the attribute
+ *  before the first paint. */
+export const isDark = ref(document.documentElement.dataset.theme === 'dark')
+let own: { color: string | null | undefined; enabled: boolean } = { color: null, enabled: false }
+
+export function setDark(dark: boolean): void {
+  isDark.value = dark
+  if (dark) document.documentElement.dataset.theme = 'dark'
+  else delete document.documentElement.dataset.theme
+  try {
+    localStorage.setItem(STORAGE_KEY, dark ? 'dark' : 'light')
+  } catch {
+    // Storage blocked by the browser: the choice lasts until the page is closed
   }
-  const tokens = deriveUserTheme(colorHex)
-  if (!tokens) return
+  applyUserTheme(own.color, own.enabled)
+}
+
+/** Apply the user-derived theme to `:root`, or clear the overrides back to the colours of the app. */
+export function applyUserTheme(colorHex: string | null | undefined, enabled: boolean): void {
+  own = { color: colorHex, enabled }
+  const root = document.documentElement
+  const custom = enabled && colorHex
+  const tokens = custom ? deriveUserTheme(colorHex, isDark.value) : null
+  if (custom && !tokens) return
   for (const key of USER_THEME_CSS_VARS) {
-    root.style.setProperty(key, tokens[key])
+    if (tokens) root.style.setProperty(key, tokens[key])
+    else root.style.removeProperty(key)
   }
 }

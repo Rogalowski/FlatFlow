@@ -23,7 +23,7 @@ defineProps<{ items: MenuItem[]; align?: 'left' | 'right'; up?: boolean }>()
         <li v-for="item in items" :key="item.label">
           <button
             type="button"
-            class="w-full rounded-lg px-3 py-2 text-left text-sm whitespace-nowrap hover:bg-leaf hover:text-forest focus-visible:bg-leaf focus-visible:outline-none"
+            class="w-full rounded-lg px-3 py-2 text-left text-sm whitespace-nowrap hover:bg-tint hover:text-brand focus-visible:bg-tint focus-visible:outline-none"
             @click="close(); item.command()"
           >
             {{ item.label }}

@@ -6,12 +6,14 @@ from django.utils import timezone
 from ninja import Router, Status
 
 from apps.accounts.services import current_user
-from apps.apartments.access import get_membership, require_owner
+from apps.apartments.access import get_membership, require_manager
+from apps.apartments.models import ApartmentModule
 from apps.maintenance import services
 from apps.maintenance.models import MaintenanceItem
 from apps.maintenance.schemas import ItemIn, ItemOut, ItemPatch, MarkDoneIn
 
 router = Router(tags=["maintenance"])
+PART = ApartmentModule.MAINTENANCE  # what a manager needs to change anything here
 BASE = "/apartments/{apartment_id}/maintenance"
 
 
@@ -24,29 +26,31 @@ def list_items(request: HttpRequest, apartment_id: int) -> QuerySet[MaintenanceI
 def create_item(
     request: HttpRequest, apartment_id: int, payload: ItemIn
 ) -> Status[MaintenanceItem]:
-    owner = current_user(request)
-    apartment = require_owner(owner, apartment_id)
+    user = current_user(request)
+    apartment = require_manager(user, apartment_id, PART)
     fields = payload.model_dump()
     fields["purchase_url"] = str(fields["purchase_url"] or "")
-    return Status(201, services.add_item(apartment, owner, fields))
+    return Status(201, services.add_item(apartment, user, fields))
 
 
 @router.patch(BASE + "/{item_id}/", response=ItemOut)
 def update_item(
     request: HttpRequest, apartment_id: int, item_id: int, payload: ItemPatch
 ) -> MaintenanceItem:
-    owner = current_user(request)
-    item = services.get_item(require_owner(owner, apartment_id), item_id)
+    user = current_user(request)
+    item = services.get_item(require_manager(user, apartment_id, PART), item_id)
     changes = payload.changes()
     if "purchase_url" in changes:
         changes["purchase_url"] = str(changes["purchase_url"] or "")
-    return services.update_item(item, owner, changes)
+    return services.update_item(item, user, changes)
 
 
 @router.delete(BASE + "/{item_id}/", response={204: None})
 def delete_item(request: HttpRequest, apartment_id: int, item_id: int) -> Status[None]:
-    owner = current_user(request)
-    services.delete_item(services.get_item(require_owner(owner, apartment_id), item_id), owner)
+    user = current_user(request)
+    services.delete_item(
+        services.get_item(require_manager(user, apartment_id, PART), item_id), user
+    )
     return Status(204, None)
 
 

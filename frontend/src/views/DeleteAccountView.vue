@@ -43,7 +43,7 @@ async function remove() {
 
 <template>
   <PublicCard>
-    <h1 class="mb-4 text-3xl font-bold tracking-tight text-forest">
+    <h1 class="mb-4 text-3xl font-extrabold tracking-tight text-brand">
       {{ t('account.delete') }}
     </h1>
     <UiAlert v-if="done" severity="success">
@@ -60,7 +60,7 @@ async function remove() {
         {{ t('account.deleteButton') }}
       </UiButton>
     </template>
-    <RouterLink :to="{ name: 'login' }" class="mt-6 inline-block text-sm font-medium text-sage hover:underline">
+    <RouterLink :to="{ name: 'login' }" class="mt-6 inline-block text-sm font-medium text-accent hover:underline">
       {{ done ? t('auth.logIn') : t('common.back') }}
     </RouterLink>
   </PublicCard>

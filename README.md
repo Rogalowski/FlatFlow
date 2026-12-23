@@ -1,14 +1,14 @@
-# Kwaternik
+# Mieszkownik
 
-Nazwa kodowa w repozytorium, bazie i na serwerze: FlatFlow. Dwujęzyczna (PL/EN) aplikacja do rozliczania mediów i najmu, wspólnych zakupów, sprzątania i serwisu
-w mieszkaniach. Specyfikacja: `FlatFlow_Specyfikacja_Final.docx` (kopia: `docs/FlatFlow_Specyfikacja.md`),
+Nazwa kodowa w repozytorium, bazie i na serwerze: FlatFlow. Dwujęzyczna (PL/EN), darmowa aplikacja do
+rozliczania mediów i najmu, wspólnych zakupów, sprzątania, serwisu i wywozu śmieci: dla rodzin,
+współlokatorów i wynajmujących. Specyfikacja: `FlatFlow_Specyfikacja_Final.docx` (kopia: `docs/FlatFlow_Specyfikacja.md`),
 plan etapów i decyzje: `.kiro/specs/`.
 
-Stan: backend (API + panel admina), frontend Vue 3 i publiczna strona główna (Etapy 1–12). `prod`
+Stan: backend (API + panel admina), frontend Vue 3 i publiczna strona główna (Etapy 1–13). `prod`
 działa pod https://flatflow.mikrus.dev (sekcja „Serwer (mikr.us)”); na serwerze jest wersja z Etapów
-1–11 (sprawdzone 22.12.2026). Etap 12 czeka na deploy, razem z nowym adresem
-`https://kwaternik.mikrus.dev`: ruch już dochodzi do aplikacji, ale ta odrzuca domenę (400), dopóki nie
-ma jej w `ALLOWED_HOSTS` (kroki: `.kiro/specs/etap-12-kwaternik/design.md`, „Zmiana domeny”).
+1–11 (sprawdzone 22.12.2026). Etapy 12 i 13 czekają na deploy, razem z nową nazwą i adresem
+`https://mieszkownik.mikrus.dev` (kroki: `.kiro/specs/etap-13-dla-kogo/design.md`, „Zmiana domeny”).
 
 ## Wymagane wersje
 
@@ -47,6 +47,17 @@ Sprawdzenie: `python --version`, `node -v`, `pnpm -v`. Nowsze poprawki zgłasza
    .venv\Scripts\python.exe manage.py seed_history   # opcjonalnie: --year 2024 / --year 2025
    .venv\Scripts\python.exe manage.py reset_seed     # czyści zmiany testowe i odtwarza seed (gdy DEBUG=False: --force)
    ```
+5. Opcjonalnie fikcyjne mieszkania do testowania (tylko przy `DEBUG=True`): dom rodzinny, który
+   prowadzisz, mieszkanie współlokatorów, w którym współprowadzisz media i śmieci, oraz mieszkanie na
+   wynajem. Nie zmieniają niczego w „Na Krzywka” ani w Twoim koncie i nie wysyłają maili:
+   ```powershell
+   .venv\Scripts\python.exe manage.py seed_dev            # dodaje trzy mieszkania
+   .venv\Scripts\python.exe manage.py seed_dev --reset    # zakłada je od nowa, z datami od dziś
+   .venv\Scripts\python.exe manage.py seed_dev --remove   # usuwa tylko te trzy
+   ```
+   Zmian w tych mieszkaniach `--reset` nie zachowuje. Widok innych osób: zaloguj się w oknie prywatnym jako
+   `marta`, `daria`, `liam` (po angielsku), `nina` albo `pawel` (odcięty dostęp) z końcówką `@dev.invalid`;
+   link pokaże się na stronie logowania. `reset_seed` usuwa **wszystkie** mieszkania, także te.
 
 ## Frontend — pierwsze uruchomienie (katalog `frontend`)
 
@@ -75,7 +86,8 @@ Bez `pnpm dev` (albo z `DEBUG=False`) Django bierze skrypty z `frontend/dist`: z
 
 ## Przypomnienia
 
-Zaległe wpłaty, plan sprzątania w niedzielę od 18:00, dyżury i serwis od 08:00:
+Zaległe wpłaty, plan sprzątania w niedzielę od 18:00, wywóz śmieci od 18:00 dnia poprzedniego, dyżury i
+serwis od 08:00:
 `.venv\Scripts\python.exe manage.py send_reminders` (opcjonalnie `--now 2026-12-20T18:05`).
 Każde przypomnienie wychodzi raz w swoim oknie, więc komendę można puszczać dowolnie często; na
 serwerze uruchamia ją co 15 min timer `systemd --user` (sekcja „Serwer”). Z `DEBUG=True` maile
@@ -88,7 +100,7 @@ Po zmianie schematów API: `manage.py export_openapi` (cwd `backend`) i `pnpm ap
 (cwd `frontend`), inaczej test schematu w pytest i `pnpm api:check` w `pnpm check` są czerwone.
 
 Test E2E w przeglądarce (Playwright, `backend/e2e/`): Owner dodaje Grudzień 2026 przez UI, lokator
-widzi rachunek, QR i PDF, Owner księguje wpłatę. Raz pobierz przeglądarkę, potem uruchamiaj po
+widzi rachunek, numer konta i PDF, Owner księguje wpłatę; drugi test zakłada Rodzinę. Raz pobierz przeglądarkę, potem uruchamiaj po
 `pnpm build` (cwd `backend`; serwer testowy startuje sam):
 
 ```powershell
@@ -134,7 +146,7 @@ SkillSpectorem i Snykiem (`snyk agent-scan`). Lista, wersje, instalacja i audyt:
 `srv57.mikr.us:20264`). Baza: PostgreSQL mikr.us `mws03.mikr.us:53337` (baza i użytkownik
 `flatflow`). Poczta: `mail.zack264.mikr.dev:587` (STARTTLS). HTTPS: `https://flatflow.mikrus.dev`
 (Cloudflare i proxy mikr.us przed portem 20264; ta domena idzie do `SITE_URL`; po zmianie nazwy
-`https://kwaternik.mikrus.dev`, Etap 12). Na razie tylko
+`https://mieszkownik.mikrus.dev`, Etap 13). Na razie tylko
 `prod`, bez `test`.
 
 ### 1. Raz, jako root na VPS
@@ -186,7 +198,7 @@ nowe migracje: `backup_db.sh` do `~/backups/flatflow`; nieudana przerywa deploy 
 migracje, build, restart gunicorna, timery, smoke test (`smoke_live`: strona, API, statyka, SMTP,
 `SITE_URL` po HTTPS).
 
-Nowe klucze `backend/.env` od pierwszego deployu (Etapy 6–12), dopisz przed `./deploy.sh prod`:
+Nowe klucze `backend/.env` od pierwszego deployu (Etapy 6–13), dopisz przed `./deploy.sh prod`:
 
 - `FIELD_ENCRYPTION_KEYS=<nowy klucz Fernet>` — wymagany, bez niego `check --deploy` zatrzymuje
   deploy (`flatflow.E008`); wygenerowanie w kroku 7;
@@ -197,9 +209,10 @@ Nowe klucze `backend/.env` od pierwszego deployu (Etapy 6–12), dopisz przed `.
   Odpowiedź `on` = dopisz; `server does not support SSL, but SSL was required` = zostaw
   `DATABASE_URL` bez zmian i daj znać;
 - opcjonalnie `TELEGRAM_BOT_TOKEN` i `TELEGRAM_BOT_NAME` (krok 7);
-- zmiana istniejących: `APP_NAME=Kwaternik`, nadawca w `DEFAULT_FROM_EMAIL`, nowa domena w `SITE_URL`,
-  `ALLOWED_HOSTS` i `CSRF_TRUSTED_ORIGINS` (`.kiro/specs/etap-12-kwaternik/design.md`, „Zmiana domeny”).
-  Bez `APP_NAME` strona główna mówi „Kwaternik”, a logo, maile i PDF dalej „FlatFlow”.
+- opcjonalnie `DONATE_URL=https://…` — link „Postaw kawę” w aplikacji i na stronie głównej (puste = ukryty);
+- zmiana istniejących: `APP_NAME=Mieszkownik`, nadawca w `DEFAULT_FROM_EMAIL`, nowa domena w `SITE_URL`,
+  `ALLOWED_HOSTS` i `CSRF_TRUSTED_ORIGINS` (`.kiro/specs/etap-13-dla-kogo/design.md`, „Zmiana domeny”).
+  Bez `APP_NAME` strona główna mówi „Mieszkownik”, a logo, maile i PDF dalej „FlatFlow”.
 
 Pierwszy deploy z nowym kodem wylogowuje wszystkich raz (ciasteczko sesji `__Host-sessionid`).
 Przed deployem z migracjami uruchom test kopii z kroku 5: sprawdza `pg_dump` (i jego wersję
@@ -287,12 +300,12 @@ curl -6 -sS -o /dev/null -w 'telegram ipv6 %{http_code}\n' https://api.telegram.
 ```
 
 **Telegram (bot, raz):** w Telegramie napisz do `@BotFather` → `/newbot` → nazwa (np.
-„Kwaternik Na Krzywka”) i nazwa użytkownika kończąca się na `bot` (np. `KwaternikNaKrzywkaBot`).
+„Mieszkownik Na Krzywka”) i nazwa użytkownika kończąca się na `bot` (np. `MieszkownikNaKrzywkaBot`).
 BotFather poda token. W `backend/.env` na serwerze:
 
 ```
 TELEGRAM_BOT_TOKEN=<token od BotFather>
-TELEGRAM_BOT_NAME=KwaternikNaKrzywkaBot
+TELEGRAM_BOT_NAME=MieszkownikNaKrzywkaBot
 ```
 
 Potem `./deploy.sh prod`. Użytkownik: „Moje konto” → „Połącz z Telegramem” → w Telegramie „Start”

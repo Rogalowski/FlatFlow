@@ -12,8 +12,8 @@ from django.db.models.functions import Coalesce
 from django.utils import timezone
 
 from apps.accounts.models import User
-from apps.apartments.access import Membership, get_membership, require_owner
-from apps.apartments.models import Apartment, Tenancy
+from apps.apartments.access import Membership, can_manage, get_membership
+from apps.apartments.models import Apartment, ApartmentKind, ApartmentModule, Tenancy
 from apps.core.errors import ApiError
 from apps.notifications.models import Notification
 from apps.notifications.services import REMINDER_HOUR, Reminders, last_notified, notify
@@ -66,7 +66,7 @@ def create_period(apartment: Apartment, data: PeriodIn) -> BillingPeriod:
         date_to=data.date_to or last,
         days_in_month=days,
         reading_date=data.reading_date,
-        include_rent=data.include_rent,
+        include_rent=data.include_rent and not apartment.is_family,
         label=data.label,
         notes=data.notes,
     )
@@ -115,6 +115,7 @@ def update_period(period: BillingPeriod, changes: dict[str, Any]) -> BillingPeri
     automatic_label = period.label == _label(period)
     for field, value in changes.items():
         setattr(period, field, value)
+    period.include_rent = period.include_rent and not period.apartment.is_family
     _check_dates(period)
     if automatic_label and "label" not in changes:
         period.label = _label(period)
@@ -144,7 +145,8 @@ def get_period(apartment: Apartment, period_id: int) -> BillingPeriod:
 
 
 def visible_periods(membership: Membership, user: User) -> QuerySet[BillingPeriod]:
-    """All periods for the owner; published periods with an own share for a participant.
+    """All periods for the owner and the managers. A participant sees the published ones with a
+    share of his own; in a family, which has no shares, all of them.
 
     Annotated with ``billed_total`` (one query for the list instead of one per period).
     """
@@ -157,9 +159,12 @@ def visible_periods(membership: Membership, user: User) -> QuerySet[BillingPerio
     periods = membership.apartment.billing_periods.select_related("apartment").annotate(
         billed_total=Coalesce(Subquery(billed, output_field=MONEY), Value(ZERO), output_field=MONEY)
     )
-    if membership.is_owner:
+    if membership.can_manage(ApartmentModule.BILLING):
         return periods
-    return periods.filter(status__in=PUBLISHED_STATES, shares__tenancy__user=user).distinct()
+    published = periods.filter(status__in=PUBLISHED_STATES)
+    if membership.apartment.is_family:
+        return published
+    return published.filter(shares__tenancy__user=user).distinct()
 
 
 def get_visible_period(membership: Membership, user: User, period_id: int) -> BillingPeriod:
@@ -170,16 +175,23 @@ def get_visible_period(membership: Membership, user: User, period_id: int) -> Bi
 
 
 def visible_shares(period: BillingPeriod, user: User) -> QuerySet[Share]:
-    """Every share for the owner, only the own one for a participant (rents are private)."""
+    """Every share for the owner and the managers, only the own one for a participant (rents are
+    private); none in a family (it may have old ones, from before the change of the kind)."""
+    if period.apartment.is_family:
+        return period.shares.none()
     shares = period.shares.select_related("tenancy__user").prefetch_related("payments")
-    return shares if period.apartment.owner_id == user.pk else shares.filter(tenancy__user=user)
+    if can_manage(user, period.apartment, ApartmentModule.BILLING):
+        return shares
+    return shares.filter(tenancy__user=user)
 
 
 def other_shares(period: BillingPeriod, user: User) -> list[Share]:
     """The others' shares a participant may see (``Apartment.residents_see``, R1 of stage 8);
-    nothing for the owner, who has them all in ``visible_shares``."""
+    nothing for the owner and the managers, who have them all in ``visible_shares``."""
     apartment = period.apartment
-    if apartment.owner_id == user.pk or apartment.residents_see == Apartment.ResidentsSee.NONE:
+    if apartment.is_family or apartment.residents_see == Apartment.ResidentsSee.NONE:
+        return []
+    if can_manage(user, apartment, ApartmentModule.BILLING):
         return []
     shares = period.shares.select_related("tenancy__user").exclude(tenancy__user=user)
     for share in shares:
@@ -442,7 +454,8 @@ def recalculate(period: BillingPeriod, reset_due_dates: bool = False) -> Billing
     """Compute the entries and rebuild the shares from the current tenancies, rooms and opt-outs.
 
     Manual adjustments, payments, transfer titles and per-share due dates stay (a new share gets
-    the period's due date; ``reset_due_dates`` gives it to all).
+    the period's due date; ``reset_due_dates`` gives it to all). A family has costs only: no new
+    shares, and of the old ones (from before the change of the kind) those with payments stay.
     """
     require_draft(period)
     entries = list(
@@ -459,10 +472,10 @@ def recalculate(period: BillingPeriod, reset_due_dates: bool = False) -> Billing
         include_rent=period.include_rent,
         rent_mode=period.apartment.rent_proration_mode,
     )
+    family = period.apartment.is_family
+    calculate = calculator.costs if family else calculator.calculate
     try:
-        result = calculator.calculate(
-            calc_period, [_calc_stay(t) for t in tenancies.values()], charges
-        )
+        result = calculate(calc_period, [_calc_stay(t) for t in tenancies.values()], charges)
     except calculator.NoParticipants as exc:
         raise ApiError(400, "no_participants", str(exc)) from exc
     with transaction.atomic():
@@ -471,6 +484,9 @@ def recalculate(period: BillingPeriod, reset_due_dates: bool = False) -> Billing
             entry.calculated_usage = charge.usage
             entry.calculated_cost_gross = result.calculated[entry.utility_service_id]
             entry.save()
+        if family:
+            period.shares.filter(payments__isnull=True).delete()
+            return period
         existing = {s.tenancy_id: s for s in period.shares.all()}
         for calc in result.shares:
             share = existing.pop(calc.tenancy_id, None) or Share(
@@ -505,37 +521,49 @@ def publish(
     due_date: date | None = None,
     now: datetime | None = None,
     notify_tenants: bool = True,
+    author: User | None = None,
 ) -> BillingPeriod:
-    """Recalculate and publish; the due date defaults to publication + the apartment's days.
+    """Recalculate and publish; the due date defaults to publication + the apartment's days (a
+    family has no due date and no shares, so nobody is billed or told).
 
-    Tenants are told (In-App + e-mail): a bill, or a correction when it was published before;
-    on the first publication also about new tariff versions it uses (In-App).
+    Tenants but ``author`` (default: the owner) are told (In-App + e-mail): a bill, or a
+    correction when it was published before; on the first publication also about new tariff
+    versions it uses (In-App).
     """
     require_draft(period)
     if not period.entries.exists():
         raise ApiError(400, "no_entries", "The period has no utilities")
-    weights = period.apartment.rooms.filter(is_active=True).aggregate(total=Sum("cost_weight"))
-    if weights["total"] != 1:
-        raise ApiError(400, "room_weights_not_one", "Room weights must add up to 1.0000")
     now = now or timezone.now()
-    correction = period.published_at is not None
+    # A month published in a family (no due date) billed nobody: after a change of the kind its
+    # first bill is not a correction
+    correction = period.published_at is not None and period.due_date is not None
     with transaction.atomic():
-        period.due_date = (
-            due_date
-            or period.due_date
-            or timezone.localdate(now) + timedelta(days=period.apartment.default_payment_due_days)
-        )
+        # A change to a family (``update_apartment``) looks for unpaid shares: one waits for the
+        # other, and the kind is read after the wait
+        apartment = Apartment.objects.select_for_update().get(pk=period.apartment_id)
+        period.apartment = apartment
+        weights = apartment.rooms.filter(is_active=True).aggregate(total=Sum("cost_weight"))
+        if weights["total"] != 1 and not apartment.is_family:
+            raise ApiError(400, "room_weights_not_one", "Room weights must add up to 1.0000")
+        if apartment.is_family:
+            period.due_date = None
+        else:
+            period.due_date = (
+                due_date
+                or period.due_date
+                or timezone.localdate(now) + timedelta(days=apartment.default_payment_due_days)
+            )
         recalculate(period, reset_due_dates=due_date is not None)
         period.status = BillingPeriod.Status.PUBLISHED
         period.published_at = now
         period.save()
-    if notify_tenants:
-        _tell_tenants(period, correction)
+    if notify_tenants and not apartment.is_family:
+        _tell_tenants(period, correction, author or apartment.owner)
     return period
 
 
-def _tell_tenants(period: BillingPeriod, correction: bool) -> None:
-    """The owner published it himself: only the other residents are told."""
+def _tell_tenants(period: BillingPeriod, correction: bool, author: User) -> None:
+    """The author published it himself: only the other residents are told."""
     apartment = period.apartment
     url = f"/apartments/{apartment.pk}/billing/{period.pk}"
     # The month's report (R9 of stage 8): a full address, the text also goes out by e-mail
@@ -543,9 +571,7 @@ def _tell_tenants(period: BillingPeriod, correction: bool) -> None:
         f"{settings.SITE_URL}/apartments/{apartment.pk}/reports"
         f"?year={period.year}&month={period.month}"
     )
-    shares = list(
-        period.shares.select_related("tenancy__user").exclude(tenancy__user=apartment.owner)
-    )
+    shares = list(period.shares.select_related("tenancy__user").exclude(tenancy__user=author))
     for share in shares:
         notify(
             share.tenancy.user,
@@ -606,7 +632,9 @@ def reopen(period: BillingPeriod) -> BillingPeriod:
 
 
 def get_share(user: User, share_id: int, *, write: bool) -> Share:
-    """The owner sees and changes every share; a participant only reads his own, published one."""
+    """The owner and the managers see and change every share; a participant only reads his own,
+    published one. In a family the old shares (with rents, from before the change of the kind)
+    are the owner's alone, as ``visible_shares`` shows them to nobody."""
     share = (
         Share.objects.select_related("billing_period__apartment", "tenancy__user")
         .filter(pk=share_id)
@@ -614,10 +642,12 @@ def get_share(user: User, share_id: int, *, write: bool) -> Share:
     )
     if share is None:
         raise ApiError(404, "not_found", "Not found")
-    if get_membership(user, share.billing_period.apartment_id).is_owner:
+    membership = get_membership(user, share.billing_period.apartment_id)
+    manages = membership.can_manage(ApartmentModule.BILLING)
+    if membership.is_owner or (manages and not membership.apartment.is_family):
         return share
     if write:
-        raise ApiError(403, "owner_required", "Only the apartment owner can do this")
+        raise ApiError(403, "manager_required", "Only the owner or a manager can do this")
     if share.tenancy.user_id != user.pk or share.billing_period.status not in PUBLISHED_STATES:
         raise ApiError(404, "not_found", "Not found")
     return share
@@ -678,7 +708,7 @@ def get_payment(user: User, payment_id: int) -> SharePayment:
     )
     if payment is None:
         raise ApiError(404, "not_found", "Not found")
-    require_owner(user, payment.share.billing_period.apartment_id)
+    get_share(user, payment.share_id, write=True)  # the rule of the share itself
     return payment
 
 
@@ -693,9 +723,11 @@ def delete_payment(payment: SharePayment) -> None:
 
 def overdue_shares(today: date) -> QuerySet[Share]:
     """Shares of published periods past their due date and not paid in full (reminders)."""
-    return Share.objects.filter(
-        billing_period__status__in=PUBLISHED_STATES, due_date__lt=today
-    ).exclude(payment_status=Share.PaymentStatus.PAID)
+    return (
+        Share.objects.filter(billing_period__status__in=PUBLISHED_STATES, due_date__lt=today)
+        .exclude(payment_status=Share.PaymentStatus.PAID)
+        .exclude(billing_period__apartment__kind=ApartmentKind.FAMILY)
+    )
 
 
 def remind_overdue(now: datetime, run: Reminders) -> None:
@@ -708,7 +740,8 @@ def remind_overdue(now: datetime, run: Reminders) -> None:
         "tenancy__user", "billing_period__apartment"
     )
     for share in shares:
-        run.attempt(f"payment {share.pk}", partial(_remind_share, share, now))
+        if share.billing_period.apartment.uses(ApartmentModule.BILLING):
+            run.attempt(f"payment {share.pk}", partial(_remind_share, share, now))
 
 
 def _remind_share(share: Share, now: datetime) -> int:

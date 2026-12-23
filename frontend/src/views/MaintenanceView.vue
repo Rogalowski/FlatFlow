@@ -40,7 +40,7 @@ function elapsed(item: Item): number {
   return Math.min(1, Math.max(0, (item.interval_days - item.days_left) / item.interval_days))
 }
 
-const BAR: Record<string, string> = { OVERDUE: 'bg-alert', DUE_SOON: 'bg-warn', OK: 'bg-sage' }
+const BAR: Record<string, string> = { OVERDUE: 'bg-alert', DUE_SOON: 'bg-warn', OK: 'bg-ok' }
 
 /** "Done today" asks first (G2 of stage 6); one request at a time. */
 const marking = ref<number | null>(null)
@@ -131,7 +131,7 @@ function remove(i: Item) {
 <template>
   <section class="flex flex-col gap-4">
     <PageHeader :title="t('maintenance.title')" :description="t('pages.maintenance')" photo="laundry">
-      <template v-if="session.isOwner" #default>
+      <template v-if="session.canManage('MAINTENANCE')" #default>
         <UiButton @click="edit(null)">
           <Plus class="size-4" />
           {{ t('maintenance.add') }}
@@ -157,7 +157,7 @@ function remove(i: Item) {
         </div>
         <div v-if="i.interval_days">
           <div class="h-2 overflow-hidden rounded-full bg-line">
-            <div class="h-full rounded-full" :class="BAR[i.state] ?? 'bg-sage'" :style="{ width: `${elapsed(i) * 100}%` }" />
+            <div class="h-full rounded-full" :class="BAR[i.state] ?? 'bg-accent'" :style="{ width: `${elapsed(i) * 100}%` }" />
           </div>
           <p class="mt-1.5 text-sm text-muted">
             {{ t('maintenance.next', { date: day(i.next_due_date) }) }} ·
@@ -172,7 +172,7 @@ function remove(i: Item) {
         <p v-if="i.vendor_info" class="text-sm whitespace-pre-line">
           {{ i.vendor_info }}
         </p>
-        <a v-if="i.purchase_url" :href="i.purchase_url" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-sm font-medium text-sage hover:underline">
+        <a v-if="i.purchase_url" :href="i.purchase_url" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-sm font-medium text-accent hover:underline">
           <ExternalLink class="size-4" />
           {{ t('maintenance.buy') }}
         </a>
@@ -180,7 +180,7 @@ function remove(i: Item) {
           <UiButton size="sm" :loading="marking === i.id" :disabled="marking !== null" @click="done(i)">
             {{ t('maintenance.doneToday') }}
           </UiButton>
-          <template v-if="session.isOwner">
+          <template v-if="session.canManage('MAINTENANCE')">
             <UiButton variant="ghost" size="sm" icon :aria-label="t('common.edit')" class="ml-auto" @click="edit(i)">
               <Pencil class="size-4" />
             </UiButton>

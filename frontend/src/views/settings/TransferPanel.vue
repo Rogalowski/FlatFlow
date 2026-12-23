@@ -21,7 +21,7 @@ const session = useSessionStore()
 const feedback = useFeedback()
 const confirm = useConfirm()
 const busy = ref(false)
-const form = reactive({ email: '', display_name: '', last_name: '', phone: '', preferred_language: 'pl' as 'pl' | 'en' })
+const form = reactive({ email: '', display_name: '', preferred_language: 'pl' as 'pl' | 'en' })
 const languages = computed(() => [
   { value: 'pl', label: t('language.name.pl') },
   { value: 'en', label: t('language.name.en') },
@@ -39,11 +39,7 @@ function offer() {
     accept: async () => {
       busy.value = true
       try {
-        const person = {
-          ...(form.display_name.trim() ? { display_name: form.display_name.trim() } : {}),
-          ...(form.last_name.trim() ? { last_name: form.last_name.trim() } : {}),
-          ...(form.phone.trim() ? { phone: form.phone.trim() } : {}),
-        }
+        const person = form.display_name.trim() ? { display_name: form.display_name.trim() } : {}
         await call(
           api.POST('/api/apartments/{apartment_id}/transfer/', {
             params: { path: { apartment_id: session.apartmentId! } },
@@ -96,14 +92,6 @@ async function withdraw(id: number) {
       <label class="flex flex-col gap-1.5 text-sm font-medium">
         {{ t('auth.displayName') }}
         <input v-model="form.display_name" maxlength="100" class="field">
-      </label>
-      <label class="flex flex-col gap-1.5 text-sm font-medium">
-        {{ t('auth.lastName') }}
-        <input v-model="form.last_name" maxlength="100" class="field">
-      </label>
-      <label class="flex flex-col gap-1.5 text-sm font-medium">
-        {{ t('auth.phone') }}
-        <input v-model="form.phone" type="tel" maxlength="30" :placeholder="t('auth.phoneHint')" class="field">
       </label>
       <label class="flex flex-col gap-1.5 text-sm font-medium">
         {{ t('language.label') }}

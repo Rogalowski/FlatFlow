@@ -1,6 +1,6 @@
 """The acceptance test of stage 5 in a browser: the owner enters December 2026 by hand (the seed
-ends with November), a tenant sees the bill with the QR code and the PDF, the owner records the
-payment.
+ends with November), a tenant sees the bill with the account to pay to and the PDF, the owner
+records the payment.
 
 Runs against the frontend build (``pnpm build``) on a live server started by pytest (the
 ``live_server`` fixture); the login takes the link from the page (``MAGIC_LINK_IN_RESPONSE``).
@@ -90,7 +90,7 @@ def test_owner_enters_december_and_the_tenant_pays(site: str, page: Page, browse
     told = Notification.objects.filter(event_type=Notification.Event.BILL_PUBLISHED)
     assert sorted(told.values_list("recipient__display_name", flat=True)) == ["Przemek", "Remik"]
 
-    # The tenant sees his share with the QR code for the transfer and gets the PDF
+    # The tenant sees his share with the account to pay to and gets the PDF
     context = browser.new_context()
     try:
         tenant = context.new_page()
@@ -102,16 +102,14 @@ def test_owner_enters_december_and_the_tenant_pays(site: str, page: Page, browse
         expect(tenant.get_by_role("heading", name="Przemek")).to_be_visible()
         expect(tenant.get_by_text("Remik")).to_have_count(0)
         expect(tenant.get_by_text("Udziały lokatorów")).to_have_count(0)
-        qr = tenant.get_by_role("img", name="Kod QR do przelewu")
-        expect(qr).to_be_visible()
-        # decode() waits for the image and rejects a broken one
-        assert qr.evaluate("img => img.decode().then(() => img.naturalWidth)") > 0
+        account = tenant.get_by_text("PL61 1090 1014 0000 0712 1981 2874")
+        expect(account).to_be_visible()
         with tenant.expect_download() as download:
             tenant.locator("a[href*='/export-pdf/?lang=pl']").click()
         assert download.value.suggested_filename.endswith(".pdf")
         assert Path(download.value.path()).read_bytes().startswith(b"%PDF-")
 
-        # The owner records the whole payment; the tenant sees the share paid, without a QR
+        # The owner records the whole payment; the tenant sees the share paid, nothing to transfer
         page.locator("tbody tr", has_text="Przemek").click()
         panel = page.get_by_role("dialog", name="Udział")
         panel.get_by_role("button", name="Dodaj wpłatę").click()
@@ -121,6 +119,6 @@ def test_owner_enters_december_and_the_tenant_pays(site: str, page: Page, browse
 
         tenant.reload()
         expect(tenant.get_by_text("Opłacone", exact=True)).to_be_visible()
-        expect(qr).to_have_count(0)
+        expect(account).to_have_count(0)
     finally:
         context.close()

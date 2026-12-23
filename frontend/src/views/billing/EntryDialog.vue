@@ -222,7 +222,7 @@ async function save() {
           {{ t('billing.tariff') }}
           <UiSelect v-model="form.tariff_version_id" :options="tariffChoices.map((o) => ({ value: o.id, label: o.name }))" :placeholder="t('billing.tariffAuto')" :clearable="!entry" />
         </label>
-        <label class="flex flex-col gap-1.5 text-sm font-medium">
+        <label v-if="!session.isFamily" class="flex flex-col gap-1.5 text-sm font-medium">
           {{ t('billing.splitOverride') }}
           <UiSelect v-model="form.split_method_override" :options="splits" :placeholder="t('billing.splitFromTariff')" />
         </label>

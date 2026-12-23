@@ -9,7 +9,7 @@ import { computed, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { api, call } from '@/api/client'
-import { mondayOf } from '@/lib/dates'
+import { weekOf } from '@/lib/dates'
 import { useFeedback } from '@/lib/feedback'
 import { today } from '@/lib/format'
 import { useSessionStore } from '@/stores/session'
@@ -24,16 +24,18 @@ const session = useSessionStore()
 const feedback = useFeedback()
 const busy = ref(false)
 const form = reactive({
-  week_start: mondayOf(today()),
+  week_start: today(),
   weeks: 8 as number | null,
   duty_type_id: null as number | null,
   people_per_week: 1 as number | null,
   user_ids: [] as number[],
 })
-const people = computed(() => residentsOfWeek(props.tenancies, form.week_start))
+const people = computed(() => residentsOfWeek(props.tenancies, weekOf(form.week_start, session.weekStartsOn)))
 
 watch(visible, (open) => {
-  if (open) form.duty_type_id = props.duties.find((d) => d.is_default)?.id ?? props.duties[0]?.id ?? null
+  if (!open) return
+  form.week_start = weekOf(today(), session.weekStartsOn)
+  form.duty_type_id = props.duties.find((d) => d.is_default)?.id ?? props.duties[0]?.id ?? null
 })
 
 async function generate() {
@@ -43,7 +45,7 @@ async function generate() {
       api.POST('/api/apartments/{apartment_id}/cleaning-slots/generate-rotation/', {
         params: { path: { apartment_id: session.apartmentId! } },
         body: {
-          week_start: mondayOf(form.week_start),
+          week_start: weekOf(form.week_start, session.weekStartsOn),
           weeks: form.weeks ?? 1,
           duty_type_id: form.duty_type_id!,
           people_per_week: form.people_per_week ?? 1,

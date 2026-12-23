@@ -1,6 +1,6 @@
 """A share's bill as a PDF in Polish or English (design N25): the period and the meter reading
-date, the utilities with their tariffs and readings, the totals, the transfer data and the ZBP
-QR code for what is left to pay.
+date, the utilities with their tariffs and readings, the totals and the transfer data for what is
+left to pay.
 
 ``bill()`` gathers the translated, formatted texts (tested directly); ``render()`` lays them out
 with the shared blocks of ``apps/core/pdf.py`` (ReportLab, DejaVu Sans for the Polish letters).
@@ -14,16 +14,13 @@ from decimal import Decimal
 from django.conf import settings
 from django.utils import translation
 from django.utils.text import slugify
-from reportlab.graphics.shapes import Drawing, Rect
-from reportlab.lib import colors
 from reportlab.lib.units import mm
-from reportlab.platypus import Flowable, Spacer, Table, TableStyle
+from reportlab.platypus import Flowable, Spacer
 
 from apps.accounts.naming import person_name
+from apps.apartments.models import Apartment
 from apps.core import pdf
-from apps.core.errors import ApiError
 from apps.utilities.models import BillingPeriod, TariffComponent, UtilityParticipantShare
-from apps.utilities.services import payment_qr
 
 ZERO = Decimal(0)
 DASH = pdf.DASH
@@ -77,7 +74,6 @@ TEXT: dict[str, dict[str, str]] = {
         "blik": "BLIK na telefon",
         "status": "Status",
         "paid_in_full": "Opłacone w całości",
-        "scan": "Zeskanuj kod w aplikacji banku",
         "footer": "{app} \N{MIDDLE DOT} wygenerowano {today}",
         "currency": "zł",
     },
@@ -128,7 +124,6 @@ TEXT: dict[str, dict[str, str]] = {
         "blik": "BLIK to phone",
         "status": "Status",
         "paid_in_full": "Paid in full",
-        "scan": "Scan the code in your banking app",
         "footer": "{app} \N{MIDDLE DOT} generated {today}",
         "currency": "PLN",
     },
@@ -155,9 +150,12 @@ class Bill:
     totals: list[tuple[str, str]]
     payment_heading: str
     payment: list[tuple[str, str]]
-    qr_payload: str
-    qr_caption: str
     footer: str
+
+
+def recipient(apartment: Apartment) -> str:
+    """Whom the tenants pay: the configured recipient, else the owner."""
+    return apartment.bank_recipient_name or apartment.owner.display_name
 
 
 def _grouped(iban: str) -> str:
@@ -244,21 +242,16 @@ def bill(share: UtilityParticipantShare, language: str, today: date) -> Bill:
         ]
 
         payment: list[tuple[str, str]] = []
-        qr = ""
         if share.remaining_amount > 0:
             if apartment.bank_account_iban:
                 payment.append((t["account"], _grouped(apartment.bank_account_iban)))
             payment += [
-                (t["recipient"], payment_qr.recipient(apartment)),
+                (t["recipient"], recipient(apartment)),
                 (t["transfer_title"], share.transfer_title or DASH),
                 (t["amount"], money(share.remaining_amount)),
             ]
             if apartment.blik_phone:
                 payment.append((t["blik"], apartment.blik_phone))
-            try:
-                qr = "" if draft else payment_qr.share_payload(share)
-            except ApiError:  # no Polish account, or more than a ZBP code holds
-                qr = ""
         else:
             payment.append((t["status"], t["paid_in_full"]))
 
@@ -286,8 +279,6 @@ def bill(share: UtilityParticipantShare, language: str, today: date) -> Bill:
         totals=totals,
         payment_heading=t["payment"],
         payment=payment,
-        qr_payload=qr,
-        qr_caption=t["scan"],
         footer=t["footer"].format(app=settings.APP_NAME, today=pdf.day(today)),
     )
 
@@ -299,50 +290,12 @@ def filename(share: UtilityParticipantShare) -> str:
 
 # --- Layout (the shared blocks of apps/core/pdf.py) -------------------------------------------
 
-QR_SIZE = 38 * mm
 # Column widths (shares of pdf.WIDTH) and the right-aligned (number) columns of each section
 LAYOUT: dict[str, tuple[list[float], set[int]]] = {
     "utilities": ([0.21, 0.23, 0.15, 0.22, 0.19], {2, 3, 4}),
     "readings": ([0.40, 0.20, 0.20, 0.20], {1, 2, 3}),
     "tariffs": ([0.24, 0.30, 0.36, 0.10], {2, 3}),
 }
-
-
-def _qr(payload: str) -> Drawing:
-    """The QR code as vector rectangles (one per run of dark modules in a row)."""
-    rows = [list(row) for row in payment_qr.qr_code(payload).matrix_iter(border=4)]
-    module = QR_SIZE / len(rows)
-    drawing = Drawing(QR_SIZE, QR_SIZE)
-    for y, row in enumerate(rows):
-        top = QR_SIZE - (y + 1) * module
-        x = 0
-        while x < len(row):
-            if not row[x]:
-                x += 1
-                continue
-            start = x
-            while x < len(row) and row[x]:
-                x += 1
-            run = Rect(start * module, top, (x - start) * module, module)
-            run.fillColor, run.strokeColor = colors.black, None
-            drawing.add(run)
-    return drawing
-
-
-def _payment(content: Bill) -> Table:
-    label = 35 * mm
-    cell = pdf.WIDTH - QR_SIZE - 4 * mm if content.qr_payload else pdf.WIDTH
-    # The details sit in the first cell, which keeps 6 pt of right padding
-    cells: list[object] = [pdf.pairs(content.payment, (label, cell - label - 6), pdf.BODY)]
-    widths = [cell]
-    if content.qr_payload:
-        cells.append([_qr(content.qr_payload), pdf.p(content.qr_caption, pdf.CAPTION)])
-        widths.append(QR_SIZE + 4 * mm)
-    table = Table([cells], colWidths=widths, hAlign="LEFT")
-    table.setStyle(
-        TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"), ("LEFTPADDING", (0, 0), (0, 0), 0)])
-    )
-    return table
 
 
 def render(content: Bill) -> bytes:
@@ -367,7 +320,8 @@ def render(content: Bill) -> bytes:
         else:
             details += flowables
     story += [Spacer(1, 4 * mm), pdf.totals(content.totals)]
-    story += [pdf.p(content.payment_heading, pdf.HEADING), _payment(content), *details]
+    payment = pdf.pairs(content.payment, (35 * mm, pdf.WIDTH - 35 * mm), pdf.BODY)
+    story += [pdf.p(content.payment_heading, pdf.HEADING), payment, *details]
     footer = pdf.footer(content.footer)
     document.build(story, onFirstPage=footer, onLaterPages=footer)
     return buffer.getvalue()

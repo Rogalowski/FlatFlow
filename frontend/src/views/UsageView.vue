@@ -16,7 +16,7 @@ import PageHeader from '@/components/PageHeader.vue'
 import UiSegmented from '@/components/ui/UiSegmented.vue'
 import UiSkeleton from '@/components/ui/UiSkeleton.vue'
 import { isLocale } from '@/i18n'
-import '@/lib/chart'
+import { chartColors, chartKey } from '@/lib/chart'
 import { errorMessage } from '@/lib/feedback'
 import { ago, day } from '@/lib/format'
 import { useLoad } from '@/lib/useLoad'
@@ -62,7 +62,7 @@ function messageOf(key: string): unknown {
 // Chart.js needs numbers: counts, nothing else
 const chartData = computed<ChartData<'bar'>>(() => ({
   labels: (data.value?.per_day ?? []).map((d) => day(d.day).slice(0, 5)),
-  datasets: [{ data: (data.value?.per_day ?? []).map((d) => d.events), backgroundColor: '#2D6A4F', borderRadius: 4 }],
+  datasets: [{ data: (data.value?.per_day ?? []).map((d) => d.events), backgroundColor: chartColors.value.strong, borderRadius: 4 }],
 }))
 const chartOptions: ChartOptions<'bar'> = {
   responsive: true,
@@ -86,7 +86,7 @@ const chartOptions: ChartOptions<'bar'> = {
     <template v-else-if="data">
       <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <div v-for="k in kpis" :key="k.label" class="card flex items-start gap-3 p-4">
-          <span class="rounded-lg bg-leaf p-2 text-sage"><component :is="k.icon" class="size-5" /></span>
+          <span class="rounded-lg bg-tint p-2 text-accent"><component :is="k.icon" class="size-5" /></span>
           <div>
             <p class="text-xs font-medium text-muted">
               {{ k.label }}
@@ -102,20 +102,20 @@ const chartOptions: ChartOptions<'bar'> = {
       </div>
 
       <section class="card p-5">
-        <h2 class="mb-3 text-sm font-semibold text-forest">
+        <h2 class="mb-3 text-sm font-semibold text-brand">
           {{ t('usage.perDay') }}
         </h2>
         <p v-if="!data.per_day.length" class="text-sm text-muted">
           {{ t('usage.empty') }}
         </p>
         <div v-else class="h-48" role="img" :aria-label="t('usage.perDay')">
-          <Bar :data="chartData" :options="chartOptions" />
+          <Bar :key="chartKey" :data="chartData" :options="chartOptions" />
         </div>
       </section>
 
       <div class="grid gap-4 lg:grid-cols-2">
         <section v-for="list in [{ title: t('usage.pages'), rows: data.pages }, { title: t('usage.actions'), rows: data.actions }]" :key="list.title" class="card p-5">
-          <h2 class="mb-2 text-sm font-semibold text-forest">
+          <h2 class="mb-2 text-sm font-semibold text-brand">
             {{ list.title }}
           </h2>
           <p v-if="!list.rows.length" class="text-sm text-muted">
@@ -131,7 +131,7 @@ const chartOptions: ChartOptions<'bar'> = {
       </div>
 
       <section class="card overflow-x-auto p-5">
-        <h2 class="mb-2 text-sm font-semibold text-forest">
+        <h2 class="mb-2 text-sm font-semibold text-brand">
           {{ t('usage.people') }}
         </h2>
         <p v-if="!data.people.length" class="text-sm text-muted">

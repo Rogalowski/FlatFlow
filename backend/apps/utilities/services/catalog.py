@@ -7,7 +7,8 @@ from django.db import transaction
 from django.db.models import Q
 
 from apps.accounts.models import User
-from apps.apartments.models import Apartment
+from apps.apartments.access import managed_ids
+from apps.apartments.models import Apartment, ApartmentModule
 from apps.core.errors import ApiError
 from apps.utilities.models import (
     BillingPeriod,
@@ -194,7 +195,7 @@ def clone_tariff(user: User, source: TariffVersion, data: CloneIn) -> TariffVers
     target = source.utility_service
     if data.utility_service_id is not None:
         found = UtilityService.objects.filter(
-            pk=data.utility_service_id, apartment__owner=user
+            pk=data.utility_service_id, apartment__in=managed_ids(user, ApartmentModule.BILLING)
         ).first()
         if found is None:
             raise _not_found("Utility")

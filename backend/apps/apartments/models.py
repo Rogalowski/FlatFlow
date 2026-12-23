@@ -8,6 +8,29 @@ from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 
 
+class ApartmentKind(models.TextChoices):
+    """Who uses it (D1 of stage 13): it decides about shares, rent and who may edit."""
+
+    FAMILY = "FAMILY"  # one household: costs only, no shares, rent or payments
+    SHARED = "SHARED"  # flatmates: costs split, one of them (and his managers) edits
+    RENTAL = "RENTAL"  # an owner and tenants: only the owner edits
+
+
+class ApartmentModule(models.TextChoices):
+    """The parts of the app an apartment uses. A part switched off is not shown and sends no
+    reminders; its data stays."""
+
+    BILLING = "BILLING"
+    EXPENSES = "EXPENSES"
+    CLEANING = "CLEANING"
+    MAINTENANCE = "MAINTENANCE"
+    WASTE = "WASTE"
+
+
+def all_modules() -> list[str]:
+    return list(ApartmentModule.values)
+
+
 class Apartment(models.Model):
     """One apartment: settings, payment details and theme. Every other resource belongs to one."""
 
@@ -31,6 +54,10 @@ class Apartment(models.Model):
         settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="owned_apartments"
     )
     name = models.CharField(max_length=120)
+    kind = models.CharField(
+        max_length=6, choices=ApartmentKind.choices, default=ApartmentKind.RENTAL
+    )
+    modules = models.JSONField(default=all_modules)
     address = models.CharField(max_length=255, blank=True)
     billing_day = models.PositiveSmallIntegerField(
         default=2, validators=[MinValueValidator(1), MaxValueValidator(28)]
@@ -40,6 +67,8 @@ class Apartment(models.Model):
         max_length=17, choices=RentProration.choices, default=RentProration.BY_MONTH_DAYS
     )
     currency = models.CharField(max_length=3, default="PLN")
+    # The first day of a cleaning week, 0 = Monday (``cleaning.services.set_week_start``)
+    week_starts_on = models.PositiveSmallIntegerField(default=0, validators=[MaxValueValidator(6)])
     theme_preset = models.CharField(
         max_length=12, choices=Theme.choices, default=Theme.MODERN_TOWER
     )
@@ -55,6 +84,19 @@ class Apartment(models.Model):
 
     def __str__(self) -> str:
         return self.name
+
+    @property
+    def is_family(self) -> bool:
+        return self.kind == ApartmentKind.FAMILY
+
+    def uses(self, module: str) -> bool:
+        return module in self.modules
+
+    @property
+    def week_shift(self) -> int:
+        """How far from Monday its cleaning weeks start: from -3 (Friday) to 3 (Thursday), so most
+        of a week lies in the ISO week it is named after."""
+        return self.week_starts_on if self.week_starts_on <= 3 else self.week_starts_on - 7
 
     @property
     def residents_see_rents(self) -> bool:
@@ -85,6 +127,8 @@ class Tenancy(models.Model):
 
     ``status`` ARCHIVED is binding; ACTIVE / SCHEDULED follow ``start_date`` (``current_status``).
     ``access_revoked`` (archived stays only) cuts the former tenant off the apartment.
+    ``manages``: the parts of the app (``ApartmentModule``) the person edits like the owner, never
+    the settings; empty for an ordinary resident (``access.py``).
     """
 
     class Role(models.TextChoices):
@@ -106,6 +150,7 @@ class Tenancy(models.Model):
     end_date = models.DateField(null=True, blank=True)
     monthly_rent = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
     status = models.CharField(max_length=9, choices=Status.choices)
+    manages = models.JSONField(default=list, blank=True)
     access_revoked = models.BooleanField(default=False)
     access_revoked_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)

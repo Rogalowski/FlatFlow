@@ -61,8 +61,14 @@ class DutyOut(Schema):
     is_active: bool
 
 
+class WeekIn(Schema):
+    """The first day of a cleaning week: 0 = Monday ... 6 = Sunday."""
+
+    week_starts_on: Annotated[int, Field(ge=0, le=6)]
+
+
 class SlotIn(Schema):
-    """``week_start`` must be a Monday."""
+    """``week_start``: the first day of a week of this apartment (a Monday by default)."""
 
     week_start: date
     is_skipped: bool = False
@@ -135,7 +141,8 @@ class AssignmentOut(Schema):
 
     @staticmethod
     def resolve_users(obj: CleaningTaskAssignment) -> list[Any]:
-        return list(obj.assigned_users.all())
+        # Sorted here: the related rows are prefetched, and the database returns them in any order
+        return sorted(obj.assigned_users.all(), key=lambda user: (user.display_name, user.pk))
 
 
 class SlotOut(Schema):
@@ -150,8 +157,8 @@ class SlotOut(Schema):
 
 
 class RotationIn(Schema):
-    """``weeks`` weeks from ``week_start`` (a Monday), ``people_per_week`` people in turn from
-    ``user_ids`` (default: the residents of the first week, longest stay first)."""
+    """``weeks`` weeks from ``week_start`` (as in ``SlotIn``), ``people_per_week`` people in turn
+    from ``user_ids`` (default: the residents of the first week, longest stay first)."""
 
     week_start: date
     weeks: Annotated[int, Field(ge=1, le=60)]
@@ -162,7 +169,7 @@ class RotationIn(Schema):
 
 class SwapIn(Schema):
     """``target_assignment_id``: a duty of the target given in exchange (optional).
-    ``from_user_id``: only the owner, for one of the assigned people (his request, H5 of stage
+    ``from_user_id``: only a manager, for one of the assigned people (his request, H5 of stage
     10, with ``message`` as the note); default: the requester himself."""
 
     source_assignment_id: int
@@ -174,7 +181,7 @@ class SwapIn(Schema):
 
 class BookingIn(Schema):
     """A resident takes a duty for himself (H6 of stage 10): ``assigned_date`` omitted = the
-    whole week starting on ``week_start`` (a Monday)."""
+    whole week starting on ``week_start`` (as in ``SlotIn``)."""
 
     week_start: date
     duty_type_id: int

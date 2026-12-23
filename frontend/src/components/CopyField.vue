@@ -35,7 +35,7 @@ async function copy() {
     </div>
     <button
       type="button"
-      class="flex shrink-0 items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-sage hover:bg-leaf"
+      class="flex shrink-0 items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-accent hover:bg-tint"
       @click="copy"
     >
       <Check v-if="copied" class="size-4" />

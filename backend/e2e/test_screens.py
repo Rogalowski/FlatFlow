@@ -1,16 +1,24 @@
 """Screenshots of every view for a UI review (not a test of behaviour): ``pytest -m screens e2e``
-after ``pnpm build``. Desktop (1440 px) and phone (390 px), owner and tenant, on the data of
-``seed_2026``; PNG files in ``FLATFLOW_SCREENS_DIR`` (default: ``<temp>/flatflow-screens``).
+after ``pnpm build``. Desktop (1440 px) and phone (390 px): a rental with its owner and a tenant on
+the data of ``seed_2026``, a family and flatmates on ``seed_demo``; PNG files in
+``FLATFLOW_SCREENS_DIR`` (default: ``<temp>/flatflow-screens``).
 """
 
 import os
+import re
 import tempfile
+from datetime import timedelta
 from pathlib import Path
 
 import pytest
+from django.core.management import call_command
 from playwright.sync_api import Browser, Page, ViewportSize
+from pytest_django import Settings
+from pytest_django.live_server_helper import LiveServer
 
+from apps.accounts.models import User
 from apps.apartments.models import Apartment
+from apps.cleaning.models import CleaningDutyType
 from apps.utilities.models import BillingPeriod
 from e2e.conftest import OWNER, TENANT, log_in
 
@@ -85,5 +93,118 @@ def test_screens(site: str, browser: Browser, size: str) -> None:
         shoot(page, f"{size}-12-tenant-dashboard")
         page.goto(f"{base}/billing/{november}")
         shoot(page, f"{size}-13-tenant-period")
+    finally:
+        context.close()
+
+
+@pytest.mark.parametrize("size", SIZES)
+@pytest.mark.parametrize("kind", ["FAMILY", "SHARED"])
+def test_screens_of_a_home(
+    live_server: LiveServer, settings: Settings, browser: Browser, size: str, kind: str
+) -> None:
+    """The kinds of stage 13 besides a rental: what their owner sees."""
+    OUT.mkdir(parents=True, exist_ok=True)
+    call_command("seed_demo", verbosity=0)
+    settings.SITE_URL = live_server.url
+    settings.MAGIC_LINK_IN_RESPONSE = True
+    Apartment.objects.update(kind=kind)
+    apartment = Apartment.objects.get()
+    newest = apartment.billing_periods.order_by("-date_from")[0].pk
+    base = f"{live_server.url}/apartments/{apartment.pk}"
+    name = f"{size}-{kind.lower()}"
+    context = browser.new_context(viewport=SIZES[size], locale="pl-PL")
+    try:
+        page = context.new_page()
+        log_in(page, live_server.url, "anna@demo.invalid")
+        shoot(page, f"{name}-1-dashboard")
+        for number, path in enumerate(
+            ["waste", "billing", f"billing/{newest}", "expenses", "settings"], start=2
+        ):
+            page.goto(f"{base}/{path}")
+            shoot(page, f"{name}-{number}-{path.partition('/')[0]}")
+        page.goto(f"{base}/settings?tab=tenants")
+        shoot(page, f"{name}-7-people")
+        page.goto(f"{base}/waste")
+        page.get_by_role("button", name="Dodaj terminy").click()
+        page.get_by_label("Pierwszy odbiór").fill("2027-01-04")
+        shoot(page, f"{name}-8-add-dates", full=False)
+        page.keyboard.press("Escape")
+        page.get_by_role("button", name="Wczytaj plik .ics").click()
+        event = "BEGIN:VEVENT\nUID:{0}\nSUMMARY:{1}\nDTSTART;VALUE=DATE:2027010{0}\nEND:VEVENT\n"
+        names = ["Papier i szkło", "Odpady zmieszane", "Choinki"]
+        text = "".join(event.format(i, n) for i, n in enumerate(names, start=4))
+        page.get_by_label("Plik kalendarza").set_input_files(
+            {
+                "name": "odpady.ics",
+                "mimeType": "text/calendar",
+                "buffer": f"BEGIN:VCALENDAR\n{text}END:VCALENDAR\n".encode(),
+            }
+        )
+        page.get_by_text("Choinki").first.wait_for()
+        shoot(page, f"{name}-9-import", full=False)
+    finally:
+        context.close()
+
+
+@pytest.mark.parametrize("size", SIZES)
+@pytest.mark.parametrize("theme", ["light", "dark"])
+def test_screens_of_the_themes(
+    live_server: LiveServer, settings: Settings, browser: Browser, size: str, theme: str
+) -> None:
+    """Every section on the light and the dark theme, with the hardest colours: a white duty and a
+    person in yellow."""
+    OUT.mkdir(parents=True, exist_ok=True)
+    call_command("seed_demo", verbosity=0)
+    settings.SITE_URL = live_server.url
+    settings.MAGIC_LINK_IN_RESPONSE = True
+    Apartment.objects.update(kind="SHARED")
+    apartment = Apartment.objects.get()
+    CleaningDutyType.objects.filter(sort_order=1).update(color_hex="#FFFFFF")
+    User.objects.filter(display_name="Bartek").update(color_hex="#FACC15")
+    this_week, *_ = apartment.cleaning_slots.all()
+    for days, duty in ((2, 0), (2, 1), (4, 1)):
+        assignment = this_week.assignments.create(
+            duty_type=apartment.cleaning_duties.all()[duty],
+            assigned_date=this_week.week_start + timedelta(days=days),
+        )
+        assignment.assigned_users.set(User.objects.filter(tenancies__apartment=apartment)[:2])
+    newest = apartment.billing_periods.order_by("-date_from")[0].pk
+    base = f"{live_server.url}/apartments/{apartment.pk}"
+    name = f"{theme}-{size}"
+    context = browser.new_context(viewport=SIZES[size], locale="pl-PL")
+    try:
+        page = context.new_page()
+        log_in(page, live_server.url, "anna@demo.invalid")
+        if theme == "dark":
+            if size == "phone":
+                page.get_by_role("button", name="Więcej").click()
+            page.get_by_role("button", name="Ciemny motyw").click()
+        shoot(page, f"{name}-01-dashboard")
+        page.goto(f"{base}/cleaning")
+        shoot(page, f"{name}-02-cleaning-month")
+        page.get_by_role("button", name="Tydzień", exact=True).click()
+        shoot(page, f"{name}-03-cleaning-week")
+        page.get_by_role("button", name="Lista", exact=True).click()
+        shoot(page, f"{name}-04-cleaning-list")
+        for number, path in enumerate(
+            [
+                "waste",
+                "billing",
+                f"billing/{newest}",
+                "billing/charts",
+                "billing/tariffs",
+                "expenses",
+                "maintenance",
+                "reports",
+                "settings",
+                "settings?tab=tenants",
+            ],
+            start=5,
+        ):
+            page.goto(f"{base}/{path}")
+            shoot(page, f"{name}-{number:02}-{re.sub(r'[^a-z]+', '-', path).strip('-')}")
+        page.get_by_role("button", name="Akcje").nth(1).click()
+        page.get_by_role("button", name="Edytuj").click()
+        shoot(page, f"{name}-15-co-manager", full=False)
     finally:
         context.close()

@@ -27,12 +27,12 @@ const points = computed(() => [t('auth.point1'), t('auth.point2'), t('auth.point
         class="quarter-br h-44 w-full object-cover object-[50%_62%] sm:h-60 lg:h-auto lg:min-h-0 lg:flex-1 lg:basis-0"
       >
       <div class="hidden p-10 lg:block xl:p-14">
-        <p class="max-w-lg text-3xl leading-tight font-bold tracking-tight text-balance text-forest xl:text-4xl">
+        <p class="max-w-lg text-3xl leading-tight font-extrabold tracking-tight text-balance text-brand xl:text-4xl">
           {{ t('auth.panelTitle') }}
         </p>
         <ul class="mt-6 flex max-w-lg flex-col gap-2.5 text-ink/80">
           <li v-for="point in points" :key="point" class="flex gap-3">
-            <Check class="mt-0.5 size-5 shrink-0 text-sage" aria-hidden="true" />
+            <Check class="mt-0.5 size-5 shrink-0 text-ok" aria-hidden="true" />
             {{ point }}
           </li>
         </ul>
@@ -47,8 +47,8 @@ const points = computed(() => [t('auth.point1'), t('auth.point2'), t('auth.point
         <slot />
       </div>
       <nav class="mx-auto flex w-full max-w-sm gap-5 text-sm text-muted">
-        <a :href="english ? '/en/' : '/'" class="hover:text-forest hover:underline">{{ t('auth.about') }}</a>
-        <a :href="english ? '/en/privacy' : '/prywatnosc'" class="hover:text-forest hover:underline">{{ t('auth.privacy') }}</a>
+        <a :href="english ? '/en/' : '/'" class="hover:text-brand hover:underline">{{ t('auth.about') }}</a>
+        <a :href="english ? '/en/privacy' : '/prywatnosc'" class="hover:text-brand hover:underline">{{ t('auth.privacy') }}</a>
       </nav>
     </div>
   </main>

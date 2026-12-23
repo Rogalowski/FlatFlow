@@ -33,7 +33,7 @@ const session = useSessionStore()
 const feedback = useFeedback()
 const confirm = useConfirm()
 const lang = computed(() => (isLocale(locale.value) ? locale.value : 'pl'))
-const owner = computed(() => session.isOwner)
+const owner = computed(() => session.canManage('BILLING'))
 
 const catalog = useLoad(async () => {
   const path = { apartment_id: session.apartmentId! }
@@ -177,7 +177,7 @@ function price(c: Schemas['ComponentOut'], u: Utility): string {
         <span class="text-xs text-muted">
           {{ t(`tariffs.code.${g.utility.code}`) }}<template v-if="g.utility.unit">
             · {{ unitLabel(g.utility.unit) }}
-          </template><template v-if="g.utility.allow_opt_out">
+          </template><template v-if="g.utility.allow_opt_out && !session.isFamily">
             · {{ t('tariffs.optOut') }}
           </template><template v-if="!g.utility.is_active">
             · {{ t('tariffs.inactive') }}
@@ -239,7 +239,7 @@ function price(c: Schemas['ComponentOut'], u: Utility): string {
           <span class="text-xs text-muted">
             {{ t('tariffs.validRange', { from: day(v.valid_from), to: v.valid_to ? day(v.valid_to) : '…' }) }}
             · {{ t('tariffs.vat', { rate: quantity(shift(v.vat_rate, 2), lang) }) }}
-            · {{ t(`billing.split.${v.split_method}`) }}
+            <template v-if="!session.isFamily">· {{ t(`billing.split.${v.split_method}`) }}</template>
             <template v-if="!sameDecimal(v.conversion_factor, '1')">· {{ t('tariffs.factor', { value: quantity(v.conversion_factor, lang) }) }}</template>
             <template v-if="v.is_template">· {{ t('tariffs.template') }}</template>
           </span>

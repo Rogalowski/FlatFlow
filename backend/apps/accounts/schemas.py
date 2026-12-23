@@ -8,7 +8,8 @@ from pydantic import AfterValidator, Field, StringConstraints
 
 from apps.accounts.colors import USER_COLOR_SET
 from apps.accounts.models import Language, User
-from apps.apartments.access import may_create_apartment, member_apartments
+from apps.apartments.access import managed_parts, may_create_apartment, member_apartments
+from apps.apartments.models import ApartmentKind, ApartmentModule
 from apps.core.schemas import PatchSchema
 
 
@@ -66,15 +67,21 @@ class DevLinkOut(Schema):
 class SignupIn(Schema):
     email: Email
     display_name: DisplayName
-    last_name: LastName
-    phone: Phone
     preferred_language: Language = Language.PL
 
 
 class MembershipOut(Schema):
+    """``manages``: the parts the person edits (the owner all, a manager the ones given to them);
+    the settings are the owner's. ``week_starts_on``: the first day of a cleaning week, 0 =
+    Monday."""
+
     id: int
     name: str
     is_owner: bool
+    manages: list[ApartmentModule]
+    kind: ApartmentKind
+    modules: list[ApartmentModule]
+    week_starts_on: int
 
 
 class MeOut(Schema):
@@ -99,8 +106,17 @@ class MeOut(Schema):
 
     @staticmethod
     def resolve_apartments(obj: User) -> list[dict[str, object]]:
+        managed = managed_parts(obj)
         return [
-            {"id": a.pk, "name": a.name, "is_owner": a.owner_id == obj.pk}
+            {
+                "id": a.pk,
+                "name": a.name,
+                "is_owner": a.owner_id == obj.pk,
+                "manages": [m for m in ApartmentModule if m in managed.get(a.pk, ())],
+                "kind": a.kind,
+                "modules": a.modules,
+                "week_starts_on": a.week_starts_on,
+            }
             for a in member_apartments(obj)
         ]
 

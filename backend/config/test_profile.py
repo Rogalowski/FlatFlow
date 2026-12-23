@@ -8,7 +8,7 @@ the process environment): the tests need a real database connection.
 DB_KEYS = frozenset({"DATABASE_URL", "CONN_MAX_AGE", "DB_STATEMENT_TIMEOUT_MS"})
 
 TEST_ENV = {
-    "APP_NAME": "Kwaternik",
+    "APP_NAME": "Mieszkownik",
     "DEBUG": "False",
     "SECRET_KEY": "pytest-only-not-a-secret",
     "ALLOWED_HOSTS": "testserver,localhost",
@@ -21,13 +21,14 @@ TEST_ENV = {
     "NUM_PROXIES": "0",
     "SECURE_SSL_REDIRECT": "False",
     "SECURE_HSTS_SECONDS": "0",
-    "DEFAULT_FROM_EMAIL": "Kwaternik <noreply@testserver>",
+    "DEFAULT_FROM_EMAIL": "Mieszkownik <noreply@testserver>",
     "EMAIL_HOST": "localhost",
     "EMAIL_PORT": "25",
     "EMAIL_HOST_USER": "",
     "EMAIL_HOST_PASSWORD": "",
     "EMAIL_USE_TLS": "False",
     "EMAIL_TIMEOUT": "20",
+    "DONATE_URL": "",
     "TELEGRAM_BOT_TOKEN": "",
     "TELEGRAM_BOT_NAME": "",
     # base64 of 32 ASCII "0" characters: a valid Fernet key, never a real one

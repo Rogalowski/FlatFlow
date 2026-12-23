@@ -149,7 +149,7 @@ def test_the_owner_sees_the_months_what_to_collect_and_the_plan(
     data = board(apartment, jacek)
     media_tile = data["utilities"]
     assert (media_tile["latest"]["year"], media_tile["latest"]["month"]) == (2026, 10)
-    october, september = media_tile["latest"]["cost"], media_tile["previous"]["cost"]
+    october, september = media_tile["latest"]["cost"], media_tile["series"][-2]["cost"]
     assert september == D("60.00")
     assert media_tile["change_percent"] == ((october - september) / september * 100).quantize(
         D("0.1")
@@ -166,26 +166,27 @@ def test_the_owner_sees_the_months_what_to_collect_and_the_plan(
 
     pay = data["payments"]
     assert pay["to_collect"] == remaining(tenancy__user__in=[house["kamil"], house["ola"]])
-    assert (pay["overdue_count"], pay["overdue_amount"]) == (1, D("920.00"))
     assert (pay["paid_count"], pay["share_count"]) == (0, 2)  # Kamil and Ola: not his own
+    # August of Ola is the oldest; six shares of two people, without his own
+    assert (pay["open_count"], len(pay["open"])) == (6, 4)
+    first = pay["open"][0]
+    assert (first["display_name"], first["label"], first["remaining_amount"]) == (
+        "Ola",
+        "08/2026",
+        D("920.00"),
+    )
+    assert {row["display_name"] for row in pay["open"]} == {"Kamil", "Ola"}
     assert pay["own_due"] == remaining(tenancy__user=jacek)  # he lives here too
     assert pay["own_next"]["label"] == "09/2026"  # August is paid
 
     shopping = data["expenses"]
     assert (shopping["year_spent"], shopping["month_spent"]) == (D("140.00"), D("40.00"))
-    assert [r["display_name"] for r in shopping["ranking"]] == ["Ola", "Kamil", "Jacek"]
-    assert shopping["next_user"]["display_name"] == "Jacek"
+    buyer = shopping["next_user"]
+    assert (buyer["display_name"], buyer["total"]) == ("Jacek", D("-5.00"))
 
     cleaning = data["cleaning"]
-    assert [w.week_start for w in cleaning["weeks"]] == [
-        MONDAY + timedelta(weeks=i) for i in range(4)
-    ]
-    assert [(w.planned, w.is_skipped) for w in cleaning["weeks"]] == [
-        (True, False),
-        (True, True),
-        (False, False),
-        (False, False),
-    ]
+    this_week = cleaning["week"]
+    assert (this_week.week_start, this_week.planned, this_week.is_skipped) == (MONDAY, True, False)
     assert (cleaning["unplanned_weeks"], cleaning["current_done"], cleaning["current_total"]) == (
         2,
         1,
@@ -196,6 +197,9 @@ def test_the_owner_sees_the_months_what_to_collect_and_the_plan(
 
     assert [i.name for i in data["maintenance"]] == ["Okap", "Filtr", "Kocioł"]
     assert [e.object_label for e in data["activity"]] == [f"Zakup {i}" for i in (5, 4, 3, 2, 1)]
+    apartment.modules = ["BILLING", "MAINTENANCE"]
+    apartment.save()
+    assert board(apartment, jacek)["activity"] == []  # nothing of a part switched off
 
 
 def test_a_resident_gets_only_his_own_amounts(apartment: Apartment, house: dict[str, Any]) -> None:
@@ -204,9 +208,8 @@ def test_a_resident_gets_only_his_own_amounts(apartment: Apartment, house: dict[
     assert pay["own_due"] == remaining(tenancy__user=ola)
     assert pay["own_overdue_count"] == 1
     assert pay["own_next"]["label"] == "08/2026"
-    assert {pay[k] for k in ("to_collect", "overdue_amount", "overdue_count", "paid_count")} == {
-        None
-    }
+    assert {pay[k] for k in ("to_collect", "paid_count", "share_count")} == {None}
+    assert (pay["open"], pay["open_count"]) == (None, None)  # not what the others owe
     data = board(apartment, ola)
     assert data["utilities"]["draft"] is None
     assert data["cleaning"]["my_next"] is None  # her duty two weeks ago is over
@@ -227,7 +230,7 @@ def test_january_starts_a_new_year_and_new_weeks(
     apartment: Apartment, house: dict[str, Any]
 ) -> None:
     data = board(apartment, house["jacek"], date(2027, 1, 5))
-    assert data["cleaning"]["weeks"][0].week_start == date(2027, 1, 4)
+    assert data["cleaning"]["week"].week_start == date(2027, 1, 4)
     assert (data["expenses"]["billing_year"], data["expenses"]["year_spent"]) == (2027, D(0))
     assert dashboard._month_before(2027, 1) == (2026, 12)
 
@@ -251,12 +254,12 @@ def test_the_endpoint_checks_membership_and_keeps_its_queries(
     assert body["payments"]["to_collect"] == str(
         remaining(tenancy__user__in=[house["kamil"], house["ola"]])
     )
-    assert body["cleaning"]["weeks"][0]["assignments"][0]["duty_name"] == "Łazienka"
+    assert body["cleaning"]["week"]["assignments"][0]["duty_name"] == "Łazienka"
     assert body["activity"][0]["actor_name"] == "Kamil"
     resident = api(house["kamil"]).get(url).json()["payments"]
     assert resident["own_due"] == str(remaining(tenancy__user=house["kamil"]))
-    owner_only = ("to_collect", "overdue_amount", "overdue_count", "paid_count", "share_count")
-    assert {resident[key] for key in owner_only} == {None}
+    owner_only = ("to_collect", "open", "open_count", "paid_count", "share_count")
+    assert all(resident[key] is None for key in owner_only)
     assert api(make_user("obcy@example.com")).get(url).status_code == 404
     Tenancy.objects.filter(user=house["ola"]).update(
         status="ARCHIVED", end_date=date(2026, 10, 31), access_revoked=True
@@ -272,7 +275,7 @@ def test_the_endpoint_checks_membership_and_keeps_its_queries(
     MaintenanceItem.objects.create(
         apartment=apartment, name="Pralka", last_done_date=TODAY, interval_days=90
     )
-    assert count(jacek, url) == before <= 25
+    assert count(jacek, url) == before <= 27
 
 
 def test_the_apartment_list_shows_mine_with_their_numbers(

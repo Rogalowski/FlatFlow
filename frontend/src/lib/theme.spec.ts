@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { USER_THEME_CSS_VARS, applyUserTheme, deriveUserTheme } from './theme'
+import css from '@/styles/main.css?raw'
+
+import { USER_THEME_CSS_VARS, applyUserTheme, deriveUserTheme, setDark, textOn } from './theme'
 
 const PALETTE = [
   '#1B4332',
@@ -39,6 +41,40 @@ function contrast(a: string, b: string): number {
   return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05)
 }
 
+/** The colours of main.css: `@theme` (light) with the values of the dark theme over them. */
+function tokens(theme: 'light' | 'dark'): Record<string, string> {
+  const block = (start: string) => css.slice(css.indexOf(start), css.indexOf('}', css.indexOf(start)))
+  const read = (text: string) => Object.fromEntries([...text.matchAll(/(--color-[\w-]+): (#[0-9a-f]{6});/g)].map((m) => [m[1]!, m[2]!]))
+  const light = read(block('@theme {'))
+  return theme === 'light' ? light : { ...light, ...read(block(":root[data-theme='dark'] {")) }
+}
+
+describe('the tokens of the two themes', () => {
+  it.each(['light', 'dark'] as const)('keep text readable: %s', (theme) => {
+    const c = tokens(theme)
+    const pairs = [
+      ...['ink', 'muted', 'brand', 'accent', 'ok', 'warn', 'alert'].flatMap((text) => ['surface', 'canvas'].map((on) => [text, on])),
+      ['ink', 'tint'], ['muted', 'tint'], ['brand', 'tint'], ['accent', 'tint'],
+      ['ok', 'ok-tint'], ['warn', 'warn-tint'], ['ink', 'warn-tint'], ['alert', 'alert-tint'],
+      ['on-fill', 'brand'], ['on-fill', 'accent'], ['on-fill', 'alert'],
+    ] as [string, string][]
+    for (const [text, on] of pairs) {
+      expect(contrast(c[`--color-${text}`]!, c[`--color-${on}`]!), `${text} on ${on}`).toBeGreaterThanOrEqual(4.5)
+    }
+    for (const section of ['expenses', 'cleaning', 'maintenance', 'waste']) {
+      expect(contrast(c['--color-on-tone']!, c[`--color-tone-${section}`]!), section).toBeGreaterThanOrEqual(4.5)
+      // The light theme takes the background and the text of a tile from the tone
+      if (theme === 'dark') expect(contrast(c['--color-on-tile']!, c[`--color-tile-${section}`]!), section).toBeGreaterThanOrEqual(4.5)
+    }
+    expect(contrast(c['--color-tone-billing']!, theme === 'light' ? c['--color-brand']! : c['--color-strong']!)).toBeGreaterThanOrEqual(4.5)
+  })
+
+  it('writes on a picked colour in black or white, whichever reads', () => {
+    expect([textOn('#FFFFFF'), textOn('#FACC15'), textOn('#1B4332'), textOn('#2563EB')]).toEqual(['#000000', '#000000', '#ffffff', '#ffffff'])
+    for (const hex of [...PALETTE, '#FFFFFF', '#FFFF00', '#000000', '#777777']) expect(contrast(textOn(hex), hex), hex).toBeGreaterThanOrEqual(4.5)
+  })
+})
+
 describe('deriveUserTheme and applyUserTheme', () => {
   afterEach(() => {
     applyUserTheme(null, false)
@@ -48,25 +84,42 @@ describe('deriveUserTheme and applyUserTheme', () => {
     for (const hex of PALETTE) {
       const theme = deriveUserTheme(hex)
       expect(theme).not.toBeNull()
-      expect(contrast(theme!['--color-forest'], '#FFFFFF')).toBeGreaterThanOrEqual(4.5)
-      expect(contrast(theme!['--color-sage'], '#FFFFFF')).toBeGreaterThanOrEqual(4.5)
-      expect(contrast(theme!['--color-sage'], theme!['--color-leaf'])).toBeGreaterThanOrEqual(4.5)
+      expect(contrast(theme!['--color-brand'], '#FFFFFF')).toBeGreaterThanOrEqual(4.5)
+      expect(contrast(theme!['--color-accent'], '#FFFFFF')).toBeGreaterThanOrEqual(4.5)
+      expect(contrast(theme!['--color-accent'], theme!['--color-tint'])).toBeGreaterThanOrEqual(4.5)
     }
   })
 
-  it('applies custom properties for non-default colors and clears when disabled or default forest', () => {
+  it('stays readable on the dark theme with all 20 palette colors', () => {
+    const surface = tokens('dark')['--color-surface']!
+    for (const hex of PALETTE) {
+      const theme = deriveUserTheme(hex, true)!
+      for (const background of [surface, theme['--color-tint'], theme['--color-canvas']]) {
+        expect(contrast(theme['--color-brand'], background), `${hex} on ${background}`).toBeGreaterThanOrEqual(7)
+        expect(contrast(theme['--color-accent'], background), `${hex} on ${background}`).toBeGreaterThanOrEqual(4.5)
+      }
+      expect(contrast(tokens('dark')['--color-on-fill']!, theme['--color-brand'])).toBeGreaterThanOrEqual(4.5)
+      expect(contrast('#FFFFFF', theme['--color-strong'])).toBeGreaterThanOrEqual(4.5)
+    }
+  })
+
+  it('derives the user colour again when the theme is switched', () => {
+    applyUserTheme('#2563EB', true)
+    const light = document.documentElement.style.getPropertyValue('--color-brand')
+    setDark(true)
+    expect(document.documentElement.style.getPropertyValue('--color-brand')).toBe(deriveUserTheme('#2563EB', true)!['--color-brand'])
+    setDark(false)
+    expect(document.documentElement.style.getPropertyValue('--color-brand')).toBe(light)
+  })
+
+  it('applies custom properties for non-default colors and clears when disabled', () => {
     applyUserTheme('#2563EB', true)
     for (const key of USER_THEME_CSS_VARS) {
       expect(document.documentElement.style.getPropertyValue(key)).toMatch(/^#[0-9a-f]{6}$/)
     }
 
-    applyUserTheme('#1B4332', true)
-    for (const key of USER_THEME_CSS_VARS) {
-      expect(document.documentElement.style.getPropertyValue(key)).toBe('')
-    }
-
     applyUserTheme('#CA8A04', true)
-    expect(document.documentElement.style.getPropertyValue('--color-forest')).not.toBe('')
+    expect(document.documentElement.style.getPropertyValue('--color-brand')).not.toBe('')
 
     applyUserTheme('#CA8A04', false)
     for (const key of USER_THEME_CSS_VARS) {

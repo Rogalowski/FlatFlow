@@ -2,7 +2,21 @@
 import type { Pinia } from 'pinia'
 
 import type { Schemas } from '@/api/client'
-import { useSessionStore } from '@/stores/session'
+import { useSessionStore, type Membership } from '@/stores/session'
+
+/** My access to an apartment: by default a resident of a rental that uses every module. */
+export function membership(fields: Partial<Membership> = {}): Membership {
+  return {
+    id: 1,
+    name: 'Na Krzywka',
+    is_owner: false,
+    manages: fields.is_owner ? ['BILLING', 'EXPENSES', 'CLEANING', 'MAINTENANCE', 'WASTE'] : [],
+    kind: 'RENTAL',
+    modules: ['BILLING', 'EXPENSES', 'CLEANING', 'MAINTENANCE', 'WASTE'],
+    week_starts_on: 0,
+    ...fields,
+  }
+}
 
 export const ME: Schemas['MeOut'] = {
   id: 7,
@@ -16,13 +30,13 @@ export const ME: Schemas['MeOut'] = {
   is_staff: false,
   is_superuser: false,
   can_create_apartment: false,
-  apartments: [{ id: 1, name: 'Na Krzywka', is_owner: false }],
+  apartments: [membership()],
   unread_notifications: 0,
 }
 
-/** Log ``ME`` in on apartment 1, as its owner or as a resident. */
-export function signIn(pinia: Pinia, owner = false): void {
+/** Log ``ME`` in on apartment 1, as its owner or as a resident; ``fields``: its kind, modules... */
+export function signIn(pinia: Pinia, owner = false, fields: Partial<Membership> = {}): void {
   const session = useSessionStore(pinia)
-  session.me = { ...ME, apartments: [{ id: 1, name: 'Na Krzywka', is_owner: owner }] }
+  session.me = { ...ME, apartments: [membership({ is_owner: owner, ...fields })] }
   session.apartmentId = 1
 }

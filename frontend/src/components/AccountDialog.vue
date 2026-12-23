@@ -147,10 +147,10 @@ async function save() {
             :key="opt.color_hex"
             type="button"
             :disabled="Boolean(opt.taken_by)"
-            class="relative flex h-10 items-center justify-center rounded-lg border border-black/10 transition-transform focus:outline-none focus-visible:ring-2 focus-visible:ring-forest focus-visible:ring-offset-2"
+            class="relative flex h-10 items-center justify-center rounded-lg border border-ink/15 transition-transform focus:outline-none focus-visible:ring-2 focus-visible:ring-brand ring-offset-surface focus-visible:ring-offset-2"
             :class="[
               opt.taken_by ? 'cursor-not-allowed opacity-35' : 'cursor-pointer hover:scale-105',
-              form.color_hex === opt.color_hex ? 'ring-2 ring-forest ring-offset-2' : '',
+              form.color_hex === opt.color_hex ? 'ring-2 ring-brand ring-offset-2' : '',
             ]"
             :style="{ backgroundColor: opt.color_hex }"
             :title="opt.taken_by ? t('account.colorTakenBy', { name: opt.taken_by }) : opt.color_hex"
@@ -178,7 +178,7 @@ async function save() {
         <input
           v-model="form.theme_from_color"
           type="checkbox"
-          class="mt-0.5 size-4 shrink-0 cursor-pointer rounded border-line accent-forest"
+          class="mt-0.5 size-4 shrink-0 cursor-pointer rounded border-line accent-brand"
         >
         <span class="flex flex-col gap-0.5">
           <span class="font-medium leading-snug">{{ t('account.themeFromColor') }}</span>

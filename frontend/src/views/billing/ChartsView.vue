@@ -21,15 +21,13 @@ import { useI18n } from 'vue-i18n'
 import { api, call } from '@/api/client'
 import { isLocale } from '@/i18n'
 import { calendarNames } from '@/i18n/calendar'
-import '@/lib/chart'
+import { chartColors, chartKey, POINTS } from '@/lib/chart'
 import { errorMessage } from '@/lib/feedback'
 import { unitLabel } from '@/lib/format'
 import { useLoad } from '@/lib/useLoad'
 import { useSessionStore } from '@/stores/session'
 
 ChartJS.register(CategoryScale, LinearScale, LineElement, PointElement, Tooltip, Legend)
-
-const YEAR_COLORS = ['#2D6A4F', '#74B091', '#1B4332', '#A3CDB7', '#D97706']
 
 const { t, locale } = useI18n()
 const session = useSessionStore()
@@ -65,10 +63,10 @@ const data = computed<ChartData<'line'>>(() => {
   return {
     labels: calendarNames(lang.value).monthsShort,
     datasets: years.map((year, i) => {
-      const color = YEAR_COLORS[i % YEAR_COLORS.length]
+      const color = chartColors.value.years[i % chartColors.value.years.length]
       const values: (number | null)[] = Array.from({ length: 12 }, () => null)
       for (const p of points.filter((x) => x.year === year)) values[p.month - 1] = Number(p[metric.value])
-      return { label: String(year), data: values, borderColor: color, backgroundColor: color, tension: 0.3, spanGaps: true }
+      return { label: String(year), data: values, borderColor: color, backgroundColor: color, pointStyle: POINTS[i % POINTS.length], pointRadius: 4, tension: 0.3, spanGaps: true }
     }),
   }
 })
@@ -80,7 +78,7 @@ const options = computed<ChartOptions<'line'>>(() => {
     maintainAspectRatio: false,
     interaction: { mode: 'index', intersect: false },
     plugins: {
-      legend: { position: 'bottom' },
+      legend: { position: 'bottom', labels: { usePointStyle: true } },
       tooltip: { callbacks: { label: (c) => `${c.dataset.label}: ${number.format(c.parsed.y ?? 0)} ${unit.value}` } },
     },
     scales: { y: { beginAtZero: true, title: { display: true, text: unit.value } } },
@@ -91,7 +89,7 @@ const options = computed<ChartOptions<'line'>>(() => {
 <template>
   <section class="card flex flex-col gap-4 p-5">
     <div class="flex flex-wrap items-center gap-3">
-      <h1 class="mr-auto text-lg font-semibold text-forest">
+      <h1 class="mr-auto text-lg font-semibold text-brand">
         {{ t('charts.title') }}
       </h1>
       <UiSelect v-if="series.data.value?.length" v-model="serviceId" class="w-auto" :options="series.data.value.map((o) => ({ value: o.utility_service_id, label: o.name }))" :aria-label="t('billing.utility')" />
@@ -105,7 +103,7 @@ const options = computed<ChartOptions<'line'>>(() => {
       {{ t('charts.empty') }}
     </p>
     <div v-else class="h-72 sm:h-96">
-      <Line :data="data" :options="options" />
+      <Line :key="chartKey" :data="data" :options="options" />
     </div>
   </section>
 </template>

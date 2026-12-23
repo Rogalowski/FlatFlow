@@ -40,7 +40,7 @@ def test_login_link_is_mailed_hashed_and_single_use(owner: User, client: Client)
     assert len(mail.outbox) == 1
     message = mail.outbox[0]
     assert message.to == [owner.email]
-    assert message.subject == "Kwaternik: link do logowania"
+    assert message.subject == "Mieszkownik: link do logowania"
     raw = token_from(message)
     assert "http://testserver/auth/magic?token=" in str(message.body)
     stored = MagicLoginToken.objects.get()
@@ -61,7 +61,7 @@ def test_login_link_is_mailed_hashed_and_single_use(owner: User, client: Client)
 def test_mail_is_in_the_users_language(make_user: Callable[..., User], client: Client) -> None:
     make_user("ann@example.com", "Ann", language="en")
     request_link(client, "ann@example.com")
-    assert mail.outbox[0].subject == "Kwaternik: your login link"
+    assert mail.outbox[0].subject == "Mieszkownik: your login link"
     assert "Hi Ann" in str(mail.outbox[0].body)
 
 
@@ -196,8 +196,6 @@ def test_signup_when_enabled(db: None, client: Client, settings: Settings) -> No
         "email": "New@Example.com",
         "display_name": "New",
         "preferred_language": "en",
-        "last_name": " Nowak ",
-        "phone": "+48 600-100-200",
     }
 
     assert client.post("/api/auth/signup/", payload, content_type=JSON).status_code == 204
@@ -207,9 +205,9 @@ def test_signup_when_enabled(db: None, client: Client, settings: Settings) -> No
         "New",
         "en",
     )
-    assert (user.last_name, user.phone) == ("Nowak", "+48600100200")
+    assert (user.last_name, user.phone, user.has_account) == ("", "", True)
     assert not user.has_usable_password()
-    assert mail.outbox[0].subject == "Kwaternik: your login link"
+    assert mail.outbox[0].subject == "Mieszkownik: your login link"
 
     # An existing address gets a login link, not an error (no account enumeration)
     payload["display_name"] = "Other"
@@ -221,8 +219,8 @@ def test_signup_when_enabled(db: None, client: Client, settings: Settings) -> No
 def test_signup_never_fills_an_existing_account(
     make_user: Callable[..., User], client: Client, settings: Settings
 ) -> None:
-    """Whoever types an address does not prove it is his: an empty last name or phone of the
-    account stays empty (only its owner or the apartment owner fills it)."""
+    """Whoever types an address does not prove it is his: the account stays as it is, also when
+    the request carries more than the form asks for."""
     settings.ALLOW_PUBLIC_SIGNUP = True
     kamil = make_user("kamil@example.com", "Kamil")
     payload = {"email": "kamil@example.com", "display_name": "X"} | PERSON
@@ -244,18 +242,6 @@ def test_me_and_language_change(owner: User, api: Callable[[User], Client]) -> N
 
     for bad in ({"preferred_language": "de"}, {"display_name": None}, {"display_name": " "}):
         assert client.patch("/api/auth/me/", bad, content_type=JSON).status_code == 422
-
-
-def test_last_name_and_phone_are_required_for_a_new_owner_and_private(
-    db: None, client: Client, settings: Settings
-) -> None:
-    """K7 of stage 7: the signup asks for them; the phone in the international format."""
-    settings.ALLOW_PUBLIC_SIGNUP = True
-    base = {"email": "a@example.com", "display_name": "A"}
-    for body in (base, base | {"last_name": "X"}, base | PERSON | {"phone": "600100200"}):
-        assert client.post("/api/auth/signup/", body, content_type=JSON).status_code == 422
-    assert client.post("/api/auth/signup/", base | PERSON, content_type=JSON).status_code == 204
-    assert User.objects.get().phone == "+48600100200"
 
 
 def test_the_own_profile_has_the_last_name_and_phone(
@@ -286,9 +272,10 @@ def test_login_required(db: None, client: Client, path: str) -> None:
 def test_public_config(db: None, client: Client) -> None:
     config = client.get("/api/config/").json()
     assert config == {
-        "app_name": "Kwaternik",
+        "app_name": "Mieszkownik",
         "allow_public_signup": False,
         "languages": ["pl", "en"],
+        "donate_url": "",
     }
 
 

@@ -23,7 +23,7 @@ onMounted(() => {
 <template>
   <section v-if="!session.me?.apartments.length" class="card mx-auto mt-10 max-w-lg overflow-hidden pb-8 text-center">
     <img :src="room('empty')" alt="" width="480" height="320" class="quarter-br h-52 w-full object-cover object-[50%_70%]">
-    <h1 class="mt-6 px-8 text-xl font-bold text-balance text-forest">
+    <h1 class="mt-6 px-8 text-xl font-bold text-balance text-brand">
       {{ t('shell.noApartments') }}
     </h1>
     <p class="mt-2 px-8 text-sm text-muted">

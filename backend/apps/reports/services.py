@@ -2,7 +2,8 @@
 
 Utilities: the published periods the user sees (``visible_periods``), the apartment's cost per
 utility and the sums per person; another person's rent, totals and payments only when the owner
-shares them (``Apartment.residents_see``), else ``None`` (the PDF prints a dash). Purchases: the
+shares them (``Apartment.residents_see``), else ``None`` (the PDF prints a dash); a family has the
+costs only, no sums per person. Purchases: the
 entries of the month (by date) or of the year (by billing year), the same for every member.
 """
 
@@ -15,7 +16,7 @@ from django.db.models import Q
 
 from apps.accounts.models import User
 from apps.apartments.access import Membership
-from apps.apartments.models import Apartment
+from apps.apartments.models import Apartment, ApartmentModule
 from apps.expenses.models import SharedExpense
 from apps.utilities.models import BillingPeriod, UtilityEntry, UtilityParticipantShare
 from apps.utilities.services import calculator
@@ -121,13 +122,16 @@ def _utilities(membership: Membership, user: User, year: int, month: int | None)
     shares = UtilityParticipantShare.objects.filter(billing_period__in=periods).select_related(
         "tenancy__user"
     )
-    if not membership.is_owner and apartment.residents_see == Apartment.ResidentsSee.NONE:
+    if apartment.is_family:
+        return UtilitiesPart(periods, list(costs.values()), [], with_rent=False)
+    manages = membership.can_manage(ApartmentModule.BILLING)
+    if not manages and apartment.residents_see == Apartment.ResidentsSee.NONE:
         shares = shares.filter(tenancy__user=user)
     people: dict[int, PersonSums] = {}
     for share in shares.order_by("billing_period__date_from", "tenancy__room__sort_order", "id"):
         person = share.tenancy.user
         sums = people.setdefault(person.pk, PersonSums(person))
-        full = membership.is_owner or person.pk == user.pk or apartment.residents_see_rents
+        full = manages or person.pk == user.pk or apartment.residents_see_rents
         sums.days += share.days_present
         sums.media += share.media_total
         sums.rent = _add(sums.rent, share.rent_amount if full else None)

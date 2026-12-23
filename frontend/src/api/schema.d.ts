@@ -368,7 +368,8 @@ export interface paths {
         put?: never;
         /**
          * Create Tenancy
-         * @description New stay; mails an invitation (``send_invite``) unless the person is the owner.
+         * @description New stay; mails an invitation (``send_invite``) unless the person is the owner or has no
+         *     e-mail address (only in a family).
          */
         post: operations["apps_apartments_api_create_tenancy"];
         delete?: never;
@@ -860,26 +861,6 @@ export interface paths {
         patch: operations["apps_utilities_api_update_share"];
         trace?: never;
     };
-    "/api/shares/{share_id}/payment-qr/": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Payment Qr
-         * @description SVG of the ZBP bank-transfer QR code for the amount still to pay.
-         */
-        get: operations["apps_utilities_api_payment_qr"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/shares/{share_id}/export-pdf/": {
         parameters: {
             query?: never;
@@ -1143,6 +1124,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/apartments/{apartment_id}/cleaning-week/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Week Start
+         * @description Another first day of the week; every week of the calendar moves to it.
+         */
+        put: operations["apps_cleaning_api_set_week_start"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/apartments/{apartment_id}/cleaning-slots/generate-rotation/": {
         parameters: {
             query?: never;
@@ -1231,7 +1232,7 @@ export interface paths {
         head?: never;
         /**
          * Set Status
-         * @description Tick a duty off (DONE) - the assigned people or the owner.
+         * @description Tick a duty off (DONE) - the assigned people or a manager.
          */
         patch: operations["apps_cleaning_api_set_status"];
         trace?: never;
@@ -1285,7 +1286,7 @@ export interface paths {
         };
         /**
          * List Swaps
-         * @description Swaps the user asked for, was asked about or owns the apartment of; optionally of one
+         * @description Swaps the user asked for, was asked about or manages the apartment of; optionally of one
          *     apartment and in one status (the calendar asks for its own).
          */
         get: operations["apps_cleaning_api_list_swaps"];
@@ -1389,6 +1390,49 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/apartments/{apartment_id}/waste/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Pickups
+         * @description The collections of the range, soonest first; by default from today on.
+         */
+        get: operations["apps_waste_api_list_pickups"];
+        put?: never;
+        /** Add Pickups */
+        post: operations["apps_waste_api_add_pickups"];
+        /**
+         * Clear Upcoming
+         * @description Every upcoming collection of one kind; the past ones stay.
+         */
+        delete: operations["apps_waste_api_clear_upcoming"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/apartments/{apartment_id}/waste/{pickup_id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Pickup */
+        delete: operations["apps_waste_api_delete_pickup"];
+        options?: never;
+        head?: never;
+        /** Move Pickup */
+        patch: operations["apps_waste_api_move_pickup"];
         trace?: never;
     };
     "/api/apartments/{apartment_id}/audit/": {
@@ -1617,6 +1661,8 @@ export interface components {
             allow_public_signup: boolean;
             /** Languages */
             languages: string[];
+            /** Donate Url */
+            donate_url: string;
         };
         /** DevLinkOut */
         DevLinkOut: {
@@ -1628,6 +1674,19 @@ export interface components {
             /** Email */
             email: string;
         };
+        /**
+         * ApartmentKind
+         * @description Who uses it (D1 of stage 13): it decides about shares, rent and who may edit.
+         * @enum {string}
+         */
+        ApartmentKind: "FAMILY" | "SHARED" | "RENTAL";
+        /**
+         * ApartmentModule
+         * @description The parts of the app an apartment uses. A part switched off is not shown and sends no
+         *     reminders; its data stays.
+         * @enum {string}
+         */
+        ApartmentModule: "BILLING" | "EXPENSES" | "CLEANING" | "MAINTENANCE" | "WASTE";
         /** MeOut */
         MeOut: {
             /** Id */
@@ -1657,7 +1716,12 @@ export interface components {
             /** Unread Notifications */
             unread_notifications: number;
         };
-        /** MembershipOut */
+        /**
+         * MembershipOut
+         * @description ``manages``: the parts the person edits (the owner all, a manager the ones given to them);
+         *     the settings are the owner's. ``week_starts_on``: the first day of a cleaning week, 0 =
+         *     Monday.
+         */
         MembershipOut: {
             /** Id */
             id: number;
@@ -1665,6 +1729,13 @@ export interface components {
             name: string;
             /** Is Owner */
             is_owner: boolean;
+            /** Manages */
+            manages: components["schemas"]["ApartmentModule"][];
+            kind: components["schemas"]["ApartmentKind"];
+            /** Modules */
+            modules: components["schemas"]["ApartmentModule"][];
+            /** Week Starts On */
+            week_starts_on: number;
         };
         /** TokenIn */
         TokenIn: {
@@ -1682,10 +1753,6 @@ export interface components {
             email: string;
             /** Display Name */
             display_name: string;
-            /** Last Name */
-            last_name: string;
-            /** Phone */
-            phone: string;
             /** @default pl */
             preferred_language?: components["schemas"]["Language"];
         };
@@ -1728,7 +1795,8 @@ export interface components {
         };
         /**
          * ApartmentCardOut
-         * @description One apartment in the switcher; ``amount``: to collect (owner) or to pay (resident).
+         * @description One apartment in the switcher; ``amount``: to collect (owner) or to pay (resident),
+         *     ``null`` where nobody pays (a family, bills switched off).
          */
         ApartmentCardOut: {
             /** Id */
@@ -1739,6 +1807,7 @@ export interface components {
             address: string;
             /** Is Owner */
             is_owner: boolean;
+            kind: components["schemas"]["ApartmentKind"];
             /** Role */
             role: string;
             /** Theme Preset */
@@ -1746,7 +1815,7 @@ export interface components {
             /** Residents Count */
             residents_count: number | null;
             /** Amount */
-            amount: string;
+            amount: string | null;
             /** Overdue */
             overdue: boolean;
             next_cleaning: components["schemas"]["NextCleaningOut"] | null;
@@ -1836,8 +1905,7 @@ export interface components {
         CleaningTileOut: {
             /** Has Duties */
             has_duties: boolean;
-            /** Weeks */
-            weeks: components["schemas"]["WeekOut"][];
+            week: components["schemas"]["WeekOut"];
             /** Unplanned Weeks */
             unplanned_weeks: number;
             /** Current Done */
@@ -1853,14 +1921,13 @@ export interface components {
              * Format: date
              */
             today: string;
-            /** Is Owner */
-            is_owner: boolean;
             utilities: components["schemas"]["UtilitiesTileOut"];
             payments: components["schemas"]["PaymentsTileOut"];
             expenses: components["schemas"]["ExpensesTileOut"];
             cleaning: components["schemas"]["CleaningTileOut"];
             /** Maintenance */
             maintenance: components["schemas"]["ItemOut"][];
+            waste: components["schemas"]["WasteTileOut"];
             /** Activity */
             activity: components["schemas"]["AuditOut"][];
         };
@@ -1873,7 +1940,7 @@ export interface components {
         };
         /**
          * ExpensesTileOut
-         * @description ``*_spent``: purchases only; ``ranking``: the yearly balance of the queue, highest first.
+         * @description ``*_spent``: purchases only; ``next_user``: with his balance of the year in the queue.
          */
         ExpensesTileOut: {
             /** Billing Year */
@@ -1883,8 +1950,6 @@ export interface components {
             /** Month Spent */
             month_spent: string;
             next_user: components["schemas"]["RankOut"] | null;
-            /** Ranking */
-            ranking: components["schemas"]["RankOut"][];
         };
         /** ItemOut */
         ItemOut: {
@@ -1923,6 +1988,21 @@ export interface components {
             /** Cost */
             cost: string | null;
         };
+        /** OpenShareOut */
+        OpenShareOut: {
+            /** Share Id */
+            share_id: number;
+            /** Label */
+            label: string;
+            /** Display Name */
+            display_name: string;
+            /** Color Hex */
+            color_hex: string;
+            /** Due Date */
+            due_date: string | null;
+            /** Remaining Amount */
+            remaining_amount: string;
+        };
         /** OwnShareOut */
         OwnShareOut: {
             /** Billing Period Id */
@@ -1938,8 +2018,10 @@ export interface components {
         };
         /**
          * PaymentsTileOut
-         * @description ``own_*``: the user's own shares (he has a stay here); the rest: the owner's view of
-         *     the others' shares (``paid_count`` / ``share_count`` of the last published period).
+         * @description ``own_*``: the user's own shares (he has a stay here); the rest: the owner's (or a
+         *     manager's) view of the others' shares (``paid_count`` / ``share_count`` of the last
+         *     published period; ``open``: the first of the ``open_count`` unpaid ones, the oldest term
+         *     first).
          */
         PaymentsTileOut: {
             /** Own Due */
@@ -1949,14 +2031,14 @@ export interface components {
             own_next: components["schemas"]["OwnShareOut"] | null;
             /** To Collect */
             to_collect: string | null;
-            /** Overdue Amount */
-            overdue_amount: string | null;
-            /** Overdue Count */
-            overdue_count: number | null;
             /** Paid Count */
             paid_count: number | null;
             /** Share Count */
             share_count: number | null;
+            /** Open Count */
+            open_count: number | null;
+            /** Open */
+            open: components["schemas"]["OpenShareOut"][] | null;
         };
         /** PersonOut */
         PersonOut: {
@@ -1966,6 +2048,19 @@ export interface components {
             display_name: string;
             /** Color Hex */
             color_hex: string;
+        };
+        /** PickupOut */
+        PickupOut: {
+            /** Id */
+            id: number;
+            fraction: components["schemas"]["WasteFraction"];
+            /** Label */
+            label: string;
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
         };
         /** RankOut */
         RankOut: {
@@ -1981,12 +2076,40 @@ export interface components {
         /** UtilitiesTileOut */
         UtilitiesTileOut: {
             latest: components["schemas"]["MonthCostOut"] | null;
-            previous: components["schemas"]["MonthCostOut"] | null;
             /** Change Percent */
             change_percent: string | null;
             /** Series */
             series: components["schemas"]["MonthCostOut"][];
             draft: components["schemas"]["DraftOut"] | null;
+        };
+        /** WasteDayOut */
+        WasteDayOut: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Pickups */
+            pickups: components["schemas"]["PickupOut"][];
+        };
+        /**
+         * WasteFraction
+         * @description The kinds of the Polish sorting system; ``OTHER`` has a name of its own (``label``).
+         * @enum {string}
+         */
+        WasteFraction: "MIXED" | "PLASTIC" | "PAPER" | "GLASS" | "BIO" | "ASH" | "BULKY" | "OTHER";
+        /**
+         * WasteTileOut
+         * @description The next days of collection; ``ends_soon``: time to add the next timetable
+         *     (``last_date`` ``null``: the calendar is empty).
+         */
+        WasteTileOut: {
+            /** Days */
+            days: components["schemas"]["WasteDayOut"][];
+            /** Last Date */
+            last_date: string | null;
+            /** Ends Soon */
+            ends_soon: boolean;
         };
         /** WeekOut */
         WeekOut: {
@@ -2013,6 +2136,9 @@ export interface components {
             id: number;
             /** Name */
             name: string;
+            kind: components["schemas"]["ApartmentKind"];
+            /** Modules */
+            modules: components["schemas"]["ApartmentModule"][];
             /** Address */
             address: string;
             /** Billing Day */
@@ -2056,6 +2182,10 @@ export interface components {
         ApartmentIn: {
             /** Name */
             name: string;
+            /** @default RENTAL */
+            kind?: components["schemas"]["ApartmentKind"];
+            /** Modules */
+            modules?: components["schemas"]["ApartmentModule"][];
             /**
              * Address
              * @default
@@ -2112,6 +2242,9 @@ export interface components {
         ApartmentPatch: {
             /** Name */
             name?: string | null;
+            kind?: components["schemas"]["ApartmentKind"] | null;
+            /** Modules */
+            modules?: components["schemas"]["ApartmentModule"][] | null;
             /** Address */
             address?: string | null;
             /** Billing Day */
@@ -2200,7 +2333,8 @@ export interface components {
          * @description A stay. For a co-tenant the private fields are ``null``: e-mail, last name, phone and rent
          *     are visible to the owner and to the person themselves (the rent also when the owner shares
          *     rents with the residents, R1 of stage 8), the access flags only to the owner. A deleted
-         *     account (``account_removed``) has no contact data for anybody.
+         *     account (``account_removed``) has no contact data for anybody, nor has a person without an
+         *     account (``has_account``).
          */
         TenancyOut: {
             /** Id */
@@ -2223,6 +2357,10 @@ export interface components {
             phone: string | null;
             /** Role */
             role: string;
+            /** Manages */
+            manages: components["schemas"]["ApartmentModule"][];
+            /** Has Account */
+            has_account: boolean;
             /**
              * Start Date
              * Format: date
@@ -2243,20 +2381,21 @@ export interface components {
         };
         /**
          * TenancyCreateIn
-         * @description New stay; ``monthly_rent`` omitted = the room's base rent, ``null`` = no rent. Last name
-         *     and phone are required (K7 of stage 7); an existing account keeps what it has.
+         * @description New stay; ``monthly_rent`` omitted = the room's base rent, ``null`` = no rent. A tenant of
+         *     a rental needs a last name and a phone, everybody outside a family an e-mail (D5, D6 of stage
+         *     13); an existing account keeps what it has.
          */
         TenancyCreateIn: {
             /** Room Id */
             room_id: number;
             /** Email */
-            email: string;
+            email?: string | null;
             /** Display Name */
             display_name: string;
             /** Last Name */
-            last_name: string;
+            last_name?: string | null;
             /** Phone */
-            phone: string;
+            phone?: string | null;
             /** @default pl */
             preferred_language?: components["schemas"]["Language"];
             /**
@@ -2273,10 +2412,17 @@ export interface components {
              * @default true
              */
             send_invite?: boolean;
+            /**
+             * Manages
+             * @default []
+             */
+            manages?: components["schemas"]["ApartmentModule"][];
         };
         /**
          * TenancyPatch
-         * @description ``last_name`` / ``phone``: the owner fills an empty field of the person (K9).
+         * @description ``last_name`` / ``phone``: the owner fills an empty field of the person (K9); ``email``:
+         *     a person without an account gets one and an invitation; ``display_name``: only of a person
+         *     without an account (nobody else can correct it).
          */
         TenancyPatch: {
             /** Start Date */
@@ -2285,6 +2431,12 @@ export interface components {
             end_date?: string | null;
             /** Monthly Rent */
             monthly_rent?: number | string | null;
+            /** Manages */
+            manages?: components["schemas"]["ApartmentModule"][] | null;
+            /** Display Name */
+            display_name?: string | null;
+            /** Email */
+            email?: string | null;
             /** Last Name */
             last_name?: string | null;
             /** Phone */
@@ -2315,13 +2467,13 @@ export interface components {
              */
             end_date: string;
             /** Email */
-            email: string;
+            email?: string | null;
             /** Display Name */
             display_name: string;
             /** Last Name */
-            last_name: string;
+            last_name?: string | null;
             /** Phone */
-            phone: string;
+            phone?: string | null;
             /** @default pl */
             preferred_language?: components["schemas"]["Language"];
             /** Start Date */
@@ -2384,8 +2536,8 @@ export interface components {
         };
         /**
          * TransferIn
-         * @description The next owner by e-mail. An address without an account needs the person's name, last
-         *     name and phone (K5, K7 of stage 7); an existing account keeps its data.
+         * @description The next owner by e-mail. An address without an account needs the person's name (K5 of
+         *     stage 7, D6 of stage 13); an existing account keeps its data.
          */
         TransferIn: {
             /** Email */
@@ -2806,9 +2958,9 @@ export interface components {
         };
         /**
          * PeriodOut
-         * @description A period with its entries; ``shares`` are all of them for the owner, the own one for a
-         *     participant, who also gets the others in ``other_shares`` when the owner shares them.
-         *     ``missing_utilities``: active utilities without an entry (drafts only).
+         * @description A period with its entries; ``shares`` are all of them for the owner and the managers, the
+         *     own one for a participant, who also gets the others in ``other_shares`` when the owner shares
+         *     them. ``missing_utilities``: active utilities without an entry (drafts only).
          */
         PeriodOut: {
             /** Id */
@@ -3385,7 +3537,7 @@ export interface components {
         };
         /**
          * SlotIn
-         * @description ``week_start`` must be a Monday.
+         * @description ``week_start``: the first day of a week of this apartment (a Monday by default).
          */
         SlotIn: {
             /**
@@ -3405,9 +3557,17 @@ export interface components {
             note?: string;
         };
         /**
+         * WeekIn
+         * @description The first day of a cleaning week: 0 = Monday ... 6 = Sunday.
+         */
+        WeekIn: {
+            /** Week Starts On */
+            week_starts_on: number;
+        };
+        /**
          * RotationIn
-         * @description ``weeks`` weeks from ``week_start`` (a Monday), ``people_per_week`` people in turn from
-         *     ``user_ids`` (default: the residents of the first week, longest stay first).
+         * @description ``weeks`` weeks from ``week_start`` (as in ``SlotIn``), ``people_per_week`` people in turn
+         *     from ``user_ids`` (default: the residents of the first week, longest stay first).
          */
         RotationIn: {
             /**
@@ -3474,7 +3634,7 @@ export interface components {
         /**
          * BookingIn
          * @description A resident takes a duty for himself (H6 of stage 10): ``assigned_date`` omitted = the
-         *     whole week starting on ``week_start`` (a Monday).
+         *     whole week starting on ``week_start`` (as in ``SlotIn``).
          */
         BookingIn: {
             /**
@@ -3535,7 +3695,7 @@ export interface components {
         /**
          * SwapIn
          * @description ``target_assignment_id``: a duty of the target given in exchange (optional).
-         *     ``from_user_id``: only the owner, for one of the assigned people (his request, H5 of stage
+         *     ``from_user_id``: only a manager, for one of the assigned people (his request, H5 of stage
          *     10, with ``message`` as the note); default: the requester himself.
          */
         SwapIn: {
@@ -3596,6 +3756,51 @@ export interface components {
         MarkDoneIn: {
             /** Done On */
             done_on?: string | null;
+        };
+        /**
+         * PickupsAddedOut
+         * @description ``skipped``: the ones already in the calendar.
+         */
+        PickupsAddedOut: {
+            /** Added */
+            added: number;
+            /** Skipped */
+            skipped: number;
+        };
+        /**
+         * PickupIn
+         * @description ``label``: the name of the waste, only (and always) for ``OTHER``.
+         */
+        PickupIn: {
+            fraction: components["schemas"]["WasteFraction"];
+            /**
+             * Label
+             * @default
+             */
+            label?: string;
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+        };
+        /** PickupsIn */
+        PickupsIn: {
+            /** Pickups */
+            pickups: components["schemas"]["PickupIn"][];
+        };
+        /** PickupsRemovedOut */
+        PickupsRemovedOut: {
+            /** Removed */
+            removed: number;
+        };
+        /** PickupPatch */
+        PickupPatch: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
         };
         /**
          * Action
@@ -3680,7 +3885,7 @@ export interface components {
          * @description What a notification is about, for the user's choice of channels (K1 of stage 7).
          * @enum {string}
          */
-        Category: "BILLS" | "EXPENSES" | "CLEANING" | "MAINTENANCE" | "ACCOUNT";
+        Category: "BILLS" | "EXPENSES" | "CLEANING" | "MAINTENANCE" | "WASTE" | "ACCOUNT";
         /**
          * ChannelsOut
          * @description Categories each channel carries (only important events leave the app); whether
@@ -5351,26 +5556,6 @@ export interface operations {
             };
         };
     };
-    apps_utilities_api_payment_qr: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                share_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
     apps_utilities_api_export_pdf: {
         parameters: {
             query?: {
@@ -5880,6 +6065,30 @@ export interface operations {
             };
         };
     };
+    apps_cleaning_api_set_week_start: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                apartment_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WeekIn"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     apps_cleaning_api_generate_rotation: {
         parameters: {
             query?: never;
@@ -6315,6 +6524,131 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ItemOut"];
+                };
+            };
+        };
+    };
+    apps_waste_api_list_pickups: {
+        parameters: {
+            query?: {
+                date_from?: string | null;
+                date_to?: string | null;
+            };
+            header?: never;
+            path: {
+                apartment_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PickupOut"][];
+                };
+            };
+        };
+    };
+    apps_waste_api_add_pickups: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                apartment_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PickupsIn"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PickupsAddedOut"];
+                };
+            };
+        };
+    };
+    apps_waste_api_clear_upcoming: {
+        parameters: {
+            query: {
+                /** @description The kinds of the Polish sorting system; ``OTHER`` has a name of its own (``label``). */
+                fraction: "MIXED" | "PLASTIC" | "PAPER" | "GLASS" | "BIO" | "ASH" | "BULKY" | "OTHER";
+                label?: string;
+            };
+            header?: never;
+            path: {
+                apartment_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PickupsRemovedOut"];
+                };
+            };
+        };
+    };
+    apps_waste_api_delete_pickup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                apartment_id: number;
+                pickup_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    apps_waste_api_move_pickup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                apartment_id: number;
+                pickup_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PickupPatch"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PickupOut"];
                 };
             };
         };

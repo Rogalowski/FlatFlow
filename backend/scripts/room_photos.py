@@ -1,7 +1,7 @@
 """The photos of rooms in the app and on the public pages (K2, K3 of stage 12): every section of
-the app is a room of the flat (shopping: the kitchen, cleaning: the bathroom...).
+the app is a room of the flat (shopping: the kitchen, cleaning: the bathroom, waste: the yard...).
 
-    .venv\\Scripts\\python.exe scripts\\room_photos.py      (cwd backend; rerun after a change)
+    .venv\\Scripts\\python.exe scripts\\room_photos.py [name...]    (cwd backend; all without names)
 
 Downloads each photo of ``PHOTOS`` from Pixabay (``PIXABAY_API_KEY`` in the environment, never in
 the repository), crops it and writes ``frontend/public/rooms/<name>.webp``. The files are
@@ -51,6 +51,7 @@ PHOTOS: dict[str, Photo] = {
     "desk": Photo(5517744, "ricardorv30", HEADER, (0.5, 0.5)),
     "hall": Photo(9563986, "23555986", HEADER, (0.3, 0.6), 0.75),
     "armchair": Photo(9265347, "23555986", HEADER, (0.7, 0.6)),
+    "yard": Photo(2270582, "bluebudgie", HEADER, (0.5, 0.5)),
     # The covers of an apartment (CoverArt, Apartment.Theme)
     "cover-modern": Photo(9053405, "23555986", COVER, (0.5, 0.66)),
     "cover-green": Photo(2650994, "Hencyx", COVER, (0.5, 0.62)),
@@ -99,7 +100,8 @@ def main() -> None:
         sys.exit("Set PIXABAY_API_KEY (.claude/agents-and-plugins.md) in this terminal first.")
     OUT.mkdir(parents=True, exist_ok=True)
     originals: dict[int, Image.Image] = {}
-    for name, photo in PHOTOS.items():
+    for name in sys.argv[1:] or PHOTOS:
+        photo = PHOTOS[name]
         if photo.pixabay_id not in originals:
             originals[photo.pixabay_id] = download(photo.pixabay_id, key)
         target = OUT / f"{name}.webp"

@@ -2,7 +2,7 @@
 Cześć {{ user.display_name }},
 
 {{ apartment.owner.display_name }} zaprasza Cię do mieszkania „{{ apartment.name }}” w aplikacji {{ app_name }}:
-rozliczenia mediów, wspólne zakupy i grafik sprzątania w jednym miejscu.
+media, zakupy, sprzątanie i serwis w jednym miejscu.
 
 Kliknij, aby dołączyć:
 

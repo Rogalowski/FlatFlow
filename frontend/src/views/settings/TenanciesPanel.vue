@@ -2,7 +2,8 @@
 /**
  * Owner: the stays — never deleted; a stay ends (archive) or is handed over to the next person.
  * Invitation, "cut off access after settling", individual rent, the join equalization of the
- * shopping queue and the opt-outs of utilities.
+ * shopping queue and the opt-outs of utilities. A family has only people (stage 13): no rooms,
+ * rents, queue or opt-outs, and some of them without an account.
  */
 import { Ellipsis, Plus } from '@lucide/vue'
 import { computed, ref, watch } from 'vue'
@@ -18,6 +19,7 @@ import { errorMessage, useFeedback } from '@/lib/feedback'
 import { day, money, today } from '@/lib/format'
 import { addDays } from '@/lib/dates'
 import { useLoad } from '@/lib/useLoad'
+import { MODULES } from '@/navigation'
 import { useSessionStore } from '@/stores/session'
 import ExclusionsDialog from '@/views/settings/ExclusionsDialog.vue'
 import type { TenancyMode as Mode } from '@/views/settings/tenancy'
@@ -50,6 +52,16 @@ const groups = computed(() => {
     { label: t('settings.history'), list: ended },
   ]
 })
+
+/** What a co-manager edits, of the parts the apartment uses; empty for everybody else. */
+function managed(x: Tenancy): string {
+  const used = MODULES.filter((m) => session.uses(m.value))
+  const parts = used.filter((m) => x.manages.includes(m.value))
+  if (x.status === 'ARCHIVED' || !parts.length) return ''
+  return t('settings.managesParts', {
+    parts: parts.length === used.length ? t('settings.managesAll') : parts.map((m) => t(`modules.${m.value}`)).join(', '),
+  })
+}
 
 /** How long the stay lasted (or lasts so far), counting its last day: whole months, or days
  *  under a month. */
@@ -96,21 +108,21 @@ function actionsFor(x: Tenancy): MenuItem[] {
   // Only what the backend allows for this stay (status and role), so nothing ends in 4xx
   const items: MenuItem[] = [{ label: t('settings.tenancyMode.edit'), command: () => open('edit', x) }]
   if (!archivedStay) {
-    if (tenant) {
+    if (tenant && x.has_account) {
       items.push({
         label: t('settings.invite'),
         command: () => act(() => call(api.POST('/api/apartments/{apartment_id}/tenancies/{tenancy_id}/invite/', { params: { path: ids } })), t('settings.invited')),
       })
     }
-    items.push({ label: t('settings.optOuts'), command: () => { tenancy.value = x; exclusions.value = true } })
-    if (x.status === 'ACTIVE') items.push({ label: t('settings.equalize'), command: () => equalize(x) })
-    items.push(
-      { label: t('settings.tenancyMode.replace'), command: () => open('replace', x) },
-      { label: t('settings.tenancyMode.archive'), command: () => open('archive', x) },
-    )
+    if (!session.isFamily) {
+      if (session.uses('BILLING')) items.push({ label: t('settings.optOuts'), command: () => { tenancy.value = x; exclusions.value = true } })
+      if (session.uses('EXPENSES') && x.status === 'ACTIVE') items.push({ label: t('settings.equalize'), command: () => equalize(x) })
+      items.push({ label: t('settings.tenancyMode.replace'), command: () => open('replace', x) })
+    }
+    items.push({ label: t('settings.tenancyMode.archive'), command: () => open('archive', x) })
     // A stay that has not started changes its dates instead (H8 of stage 10)
     if (x.status === 'ACTIVE') items.push({ label: t('settings.tenancyMode.remove'), command: () => open('remove', x) })
-  } else if (tenant) {
+  } else if (tenant && x.has_account) {
     items.push({
       label: x.access_revoked ? t('settings.restoreAccess') : t('settings.revokeAccess'),
       command: () => revoke(x),
@@ -159,11 +171,12 @@ function revoke(x: Tenancy) {
   <section class="card p-5">
     <div class="mb-3 flex items-center justify-between gap-2">
       <h2 class="font-semibold">
-        {{ t('settings.tenants') }}
+        {{ t(session.isFamily ? 'settings.household' : 'settings.tenants') }}
       </h2>
-      <UiButton variant="ghost" size="sm" @click="open('create', null)">
+      <!-- The dialog needs the rooms: a click before they load would open it empty -->
+      <UiButton variant="ghost" size="sm" :disabled="!data.data.value" @click="open('create', null)">
         <Plus class="size-4" />
-        {{ t('settings.tenancyMode.create') }}
+        {{ t(session.isFamily ? 'settings.addMember' : 'settings.tenancyMode.create') }}
       </UiButton>
     </div>
     <p v-if="data.error.value" class="text-sm text-alert">
@@ -179,20 +192,24 @@ function revoke(x: Tenancy) {
           <div class="min-w-48 flex-1">
             <p class="flex flex-wrap items-center gap-1.5 font-medium">
               <PersonBadge :name="fullName(x)" :color="x.color_hex" />
-              <span v-if="x.role === 'OWNER_RESIDENT'" class="text-xs text-muted">{{ t('shell.owner') }}</span>
+              <span v-if="x.role === 'OWNER_RESIDENT'" class="text-xs text-muted">{{ t(session.isRental ? 'shell.owner' : 'shell.lead') }}</span>
+              <span v-if="managed(x)" class="rounded-full bg-tint px-2 py-0.5 text-xs text-accent">{{ managed(x) }}</span>
+              <span v-if="!x.has_account && !x.account_removed" class="rounded-full bg-canvas px-2 py-0.5 text-xs text-muted">{{ t('settings.noAccount') }}</span>
               <span v-if="x.account_removed" class="rounded-full bg-canvas px-2 py-0.5 text-xs text-muted">{{ t('settings.accountRemoved') }}</span>
             </p>
             <p class="text-xs text-muted">
-              {{ x.room_name }} · {{ day(x.start_date) }} – {{ x.end_date ? day(x.end_date) : '…' }}<template v-if="length(x)">
+              <template v-if="!session.isFamily">
+                {{ x.room_name }} ·
+              </template>{{ day(x.start_date) }} – {{ x.end_date ? day(x.end_date) : '…' }}<template v-if="length(x)">
                 · {{ length(x) }}
               </template>
             </p>
             <p v-if="x.phone || x.email" class="flex flex-wrap gap-x-3 text-xs">
-              <a v-if="x.phone" :href="`tel:${x.phone}`" class="text-sage hover:underline">{{ x.phone }}</a>
-              <a v-if="x.email" :href="`mailto:${x.email}`" class="text-sage hover:underline">{{ x.email }}</a>
+              <a v-if="x.phone" :href="`tel:${x.phone}`" class="text-accent hover:underline">{{ x.phone }}</a>
+              <a v-if="x.email" :href="`mailto:${x.email}`" class="text-accent hover:underline">{{ x.email }}</a>
             </p>
           </div>
-          <span v-if="x.monthly_rent" class="num">{{ t('settings.rentValue', { amount: money(x.monthly_rent, lang) }) }}</span>
+          <span v-if="x.monthly_rent && !session.isFamily" class="num">{{ t('settings.rentValue', { amount: money(x.monthly_rent, lang) }) }}</span>
           <span v-if="x.access_revoked" class="rounded-full bg-alert-tint px-2 py-0.5 text-xs font-semibold text-alert">{{ t('settings.accessRevoked') }}</span>
           <UiMenu :items="actionsFor(x)">
             <template #trigger="{ toggle, open: isOpen }">

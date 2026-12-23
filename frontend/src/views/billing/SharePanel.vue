@@ -1,14 +1,13 @@
 <script setup lang="ts">
 /**
- * One person's bill: the breakdown, the payment progress, the transfer data with "Copy" and the
- * ZBP QR code for what is left, the payments (the owner records and deletes them), the owner's
+ * One person's bill: the breakdown, the payment progress, the transfer data with "Copy"
+ * for what is left, the payments (the owner records and deletes them), the owner's
  * adjustment of the share, and the PDF in Polish or English.
  */
 import { FileDown, Trash2 } from '@lucide/vue'
 import UiButton from '@/components/ui/UiButton.vue'
-import UiSelect from '@/components/ui/UiSelect.vue'
 import { useConfirm } from '@/lib/confirm'
-import { computed, reactive, ref, watch } from 'vue'
+import { computed, reactive, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { api, call, type Schemas } from '@/api/client'
@@ -19,14 +18,15 @@ import StatusTag from '@/components/StatusTag.vue'
 import { isLocale } from '@/i18n'
 import { normalize, progress } from '@/lib/decimal'
 import { useFeedback } from '@/lib/feedback'
-import { day, money, today } from '@/lib/format'
+import { day, money } from '@/lib/format'
 import type { Apartment } from '@/stores/apartment'
 import { useSessionStore } from '@/stores/session'
+import PaymentForm from '@/views/billing/PaymentForm.vue'
 
 type Share = Schemas['ShareOut']
 
-const props = defineProps<{ share: Share; period: Schemas['PeriodOut']; apartment: Apartment | null }>()
-const emit = defineEmits<{ changed: [] }>()
+/** `onChanged` is a prop, not an event: the panel may be closed before the answer (`PaymentForm`). */
+const props = defineProps<{ share: Share; period: Schemas['PeriodOut']; apartment: Apartment | null; onChanged: () => unknown }>()
 
 const { t, locale } = useI18n()
 const session = useSessionStore()
@@ -34,23 +34,16 @@ const feedback = useFeedback()
 const confirm = useConfirm()
 const lang = computed(() => (isLocale(locale.value) ? locale.value : 'pl'))
 
-const METHODS = ['TRANSFER', 'BLIK', 'CASH', 'OTHER'] as const
-const methods = computed(() => METHODS.map((value) => ({ value, label: t(`billing.method.${value}`) })))
-const payment = reactive({ amount: '', paid_at: today(), payment_method: 'TRANSFER' as (typeof METHODS)[number], note: '' })
 const adjustment = reactive({ manual_adjustment: '', due_date: '', transfer_title: '' })
-const qrFailed = ref(false)
-const busy = ref(false)
 
 watch(
   () => props.share,
   (share) => {
-    payment.amount = share.remaining_amount
     Object.assign(adjustment, {
       manual_adjustment: share.manual_adjustment,
       due_date: share.due_date ?? '',
       transfer_title: share.transfer_title,
     })
-    qrFailed.value = false
   },
   { immediate: true },
 )
@@ -71,31 +64,13 @@ const recipient = computed(() => props.apartment?.bank_recipient_name || props.a
 /** For pasting into a banking app: the amount with the decimal mark of the language. */
 const amountToCopy = computed(() => (lang.value === 'pl' ? props.share.remaining_amount.replace('.', ',') : props.share.remaining_amount))
 
-async function addPayment() {
-  busy.value = true
-  try {
-    await call(
-      api.POST('/api/shares/{share_id}/payments/', {
-        params: { path: { share_id: props.share.id } },
-        body: { ...payment, note: payment.note.trim() },
-      }),
-    )
-    feedback.done()
-    emit('changed')
-  } catch (error) {
-    feedback.fail(error)
-  } finally {
-    busy.value = false
-  }
-}
-
 function deletePayment(id: number) {
   confirm.require({
     message: t('billing.deletePayment'),
     accept: async () => {
       try {
         await call(api.DELETE('/api/payments/{payment_id}/', { params: { path: { payment_id: id } } }))
-        emit('changed')
+        await props.onChanged()
       } catch (error) {
         feedback.fail(error)
       }
@@ -112,7 +87,7 @@ async function saveShare() {
   try {
     await call(api.PATCH('/api/shares/{share_id}/', { params: { path: { share_id: props.share.id } }, body }))
     feedback.done()
-    emit('changed')
+    await props.onChanged()
   } catch (error) {
     feedback.fail(error)
   }
@@ -168,7 +143,7 @@ async function saveShare() {
 
     <div>
       <div class="h-2 overflow-hidden rounded-full bg-line">
-        <div class="h-full rounded-full bg-sage" :style="{ width: `${paidPart * 100}%` }" />
+        <div class="h-full rounded-full bg-ok" :style="{ width: `${paidPart * 100}%` }" />
       </div>
       <p class="num mt-1.5 text-sm text-muted">
         {{ t('billing.paidOf', { paid: money(share.amount_paid, lang), total: money(share.grand_total, lang) }) }}
@@ -176,7 +151,7 @@ async function saveShare() {
       </p>
     </div>
 
-    <div v-if="left && !draft" class="grid gap-4 rounded-lg border border-line p-4 sm:grid-cols-[1fr_auto]">
+    <div v-if="left && !draft" class="rounded-lg border border-line p-4">
       <div class="divide-y divide-line">
         <CopyField v-if="iban" :label="t('billing.account')" :value="ibanGrouped" :copy-value="iban" />
         <CopyField v-if="recipient" :label="t('billing.recipient')" :value="recipient" />
@@ -184,17 +159,6 @@ async function saveShare() {
         <CopyField :label="t('billing.amount')" :value="money(share.remaining_amount, lang)" :copy-value="amountToCopy" />
         <CopyField v-if="apartment?.blik_phone" :label="t('billing.blik')" :value="apartment.blik_phone" />
       </div>
-      <figure v-if="iban && !qrFailed" class="flex flex-col items-center gap-1">
-        <img
-          :src="`/api/shares/${share.id}/payment-qr/?v=${share.remaining_amount}`"
-          :alt="t('billing.qrAlt')"
-          class="size-40"
-          @error="qrFailed = true"
-        >
-        <figcaption class="max-w-40 text-center text-xs text-muted">
-          {{ t('billing.scan') }}
-        </figcaption>
-      </figure>
     </div>
 
     <div>
@@ -209,39 +173,21 @@ async function saveShare() {
           <span class="num w-24">{{ day(p.paid_at) }}</span>
           <span class="num font-medium">{{ money(p.amount, lang) }}</span>
           <span class="text-muted">{{ t(`billing.method.${p.payment_method}`) }}<template v-if="p.note"> · {{ p.note }}</template></span>
-          <UiButton v-if="session.isOwner && !draft" variant="danger" size="sm" icon class="ml-auto" :aria-label="t('common.delete')" @click="deletePayment(p.id)">
+          <UiButton v-if="session.canManage('BILLING') && !draft" variant="danger" size="sm" icon class="ml-auto" :aria-label="t('common.delete')" @click="deletePayment(p.id)">
             <Trash2 class="size-4" />
           </UiButton>
         </li>
       </ul>
-      <form
-        v-if="session.isOwner && !draft && left"
-        class="mt-3 grid gap-2 @lg:grid-cols-2 @lg:items-end @3xl:grid-cols-[8rem_10rem_9rem_1fr_auto]"
-        @submit.prevent="addPayment"
-      >
-        <label class="flex flex-col gap-1 text-xs text-muted">
-          {{ t('billing.amount') }}
-          <DecimalInput v-model="payment.amount" required />
-        </label>
-        <label class="flex flex-col gap-1 text-xs text-muted">
-          {{ t('billing.paidAt') }}
-          <input v-model="payment.paid_at" type="date" required class="field">
-        </label>
-        <label class="flex flex-col gap-1 text-xs text-muted">
-          {{ t('billing.methodLabel') }}
-          <UiSelect v-model="payment.payment_method" :options="methods" />
-        </label>
-        <label class="flex flex-col gap-1 text-xs text-muted">
-          {{ t('billing.note') }}
-          <input v-model="payment.note" maxlength="200" class="field">
-        </label>
-        <UiButton type="submit" :loading="busy">
-          {{ t('billing.addPayment') }}
-        </UiButton>
-      </form>
+      <PaymentForm
+        v-if="session.canManage('BILLING') && !draft && left"
+        class="mt-3 @lg:grid-cols-2 @lg:items-end @3xl:grid-cols-[8rem_10rem_9rem_1fr_auto]"
+        :share-id="share.id"
+        :remaining="share.remaining_amount"
+        :on-saved="onChanged"
+      />
     </div>
 
-    <form v-if="session.isOwner" class="grid gap-2 rounded-lg bg-canvas p-3 sm:grid-cols-3 sm:items-end" @submit.prevent="saveShare">
+    <form v-if="session.canManage('BILLING')" class="grid gap-2 rounded-lg bg-canvas p-3 sm:grid-cols-3 sm:items-end" @submit.prevent="saveShare">
       <label v-if="draft" class="flex flex-col gap-1 text-xs text-muted">
         {{ t('billing.adjustment') }}
         <DecimalInput v-model="adjustment.manual_adjustment" signed />
@@ -262,13 +208,13 @@ async function saveShare() {
     </form>
 
     <div class="flex flex-wrap items-center gap-2 text-sm">
-      <FileDown class="size-4 text-sage" />
+      <FileDown class="size-4 text-accent" />
       {{ t('billing.pdf') }}
       <a
         v-for="code in ['pl', 'en']"
         :key="code"
         :href="`/api/shares/${share.id}/export-pdf/?lang=${code}`"
-        class="rounded-md border border-line px-2 py-0.5 font-semibold text-sage hover:bg-leaf"
+        class="rounded-md border border-line px-2 py-0.5 font-semibold text-accent hover:bg-tint"
       >{{ t(`language.${code}`) }}</a>
     </div>
   </div>

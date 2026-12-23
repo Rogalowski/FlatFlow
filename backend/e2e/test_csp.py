@@ -1,6 +1,6 @@
 """No page breaks the Content-Security-Policy (B2 of stage 9): the browser reports every refused
-script, style, image or connection; the public pages, the views of the app (with the chart, the
-QR code and the dialogs) and the admin must not trigger one."""
+script, style, image or connection; the public pages, the views of the app (with the chart and
+the dialogs) and the admin must not trigger one."""
 
 import pytest
 from playwright.sync_api import ConsoleMessage, Page
@@ -33,6 +33,8 @@ def test_no_page_violates_the_content_security_policy(site: str, page: Page) -> 
     User.objects.filter(email=OWNER).update(is_staff=True, is_superuser=True)
     log_in(page, site, OWNER)
     base = page.url.rstrip("/")
+    # From here on in the dark theme: the inline script of index.html sets it before the first paint
+    page.get_by_role("button", name="Ciemny motyw").click()
     november = BillingPeriod.objects.get(year=2026, month=11).pk
     for path in (
         "",
@@ -48,8 +50,9 @@ def test_no_page_violates_the_content_security_policy(site: str, page: Page) -> 
     ):
         page.goto(base + path)
         page.wait_for_load_state("networkidle")
+        assert page.locator("html").get_attribute("data-theme") == "dark", path
     page.goto(f"{base}/billing/{november}")
-    page.locator("tbody tr").first.click()  # the share panel: QR code, PDF links
+    page.locator("tbody tr").first.click()  # the share panel: transfer details, PDF links
     page.wait_for_load_state("networkidle")
     for path in ("/notifications", "/user-stats", "/admin/", "/admin/apartments/apartment/"):
         page.goto(site + path)

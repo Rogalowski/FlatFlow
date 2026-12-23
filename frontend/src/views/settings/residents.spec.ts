@@ -16,6 +16,8 @@ const stay = (id: number, name: string, fields: Partial<Schemas['TenancyOut']> =
   last_name: 'Lis',
   phone: '+48600100200',
   role: 'TENANT',
+  manages: [],
+  has_account: true,
   start_date: '2026-01-01',
   end_date: null,
   monthly_rent: null,
@@ -51,6 +53,24 @@ describe('the residents panel (H7 of stage 10)', () => {
     expect(rows[2]).toContain('dostęp odcięty')
     expect(wrapper.find('a[href="tel:+48600100200"]').exists()).toBe(true)
     expect(wrapper.find('a[href="mailto:kamil@example.com"]').exists()).toBe(true)
+  })
+
+  it('names the parts a co-manager runs, only those the apartment uses', async () => {
+    const pinia = freshPinia()
+    signIn(pinia, true, { kind: 'SHARED', modules: ['BILLING', 'CLEANING', 'WASTE'] })
+    answers.set('GET /api/apartments/1/tenancies/', [
+      stay(1, 'Ola', { manages: ['CLEANING', 'MAINTENANCE', 'WASTE'] }),
+      stay(2, 'Kamil', { manages: ['BILLING', 'CLEANING', 'WASTE'] }),
+      stay(3, 'Jan', { manages: ['MAINTENANCE'] }),
+    ])
+    answers.set('GET /api/apartments/1/rooms/', [])
+    const { default: TenanciesPanel } = await import('@/views/settings/TenanciesPanel.vue')
+    const wrapper = await mountApp(TenanciesPanel, {}, pinia)
+    await settle()
+    const rows = wrapper.findAll('li').map((li) => li.text())
+    expect(rows[0]).toContain('Współprowadzący: Sprzątanie, Wywóz śmieci')
+    expect(rows[1]).toContain('Współprowadzący: wszystko poza ustawieniami')
+    expect(rows[2]).not.toContain('Współprowadzący')
   })
 
   it('removes a person in one step: the end of the stay and the cut-off', async () => {

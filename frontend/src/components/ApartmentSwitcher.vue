@@ -18,6 +18,7 @@ import { isLocale, type Locale } from '@/i18n'
 import { compare } from '@/lib/decimal'
 import { day, money } from '@/lib/format'
 import { useLoad } from '@/lib/useLoad'
+import { roleKey } from '@/navigation'
 import { useSessionStore } from '@/stores/session'
 
 type Card = Schemas['ApartmentCardOut']
@@ -35,10 +36,11 @@ const plain = computed<Card[]>(() =>
     name: a.name,
     address: '',
     is_owner: a.is_owner,
+    kind: a.kind,
     role: a.is_owner ? 'OWNER' : 'TENANT',
     theme_preset: 'MODERN_TOWER',
     residents_count: null,
-    amount: '0.00',
+    amount: null,
     overdue: false,
     next_cleaning: null,
   })),
@@ -46,7 +48,15 @@ const plain = computed<Card[]>(() =>
 const detailed = computed(() => !!cards.data.value)
 const list = computed(() => cards.data.value ?? plain.value)
 
+/** ``FORMER`` and the owner living in a rental come from the card, the rest from `/me`. */
+function role(card: Card): string {
+  const mine = session.me?.apartments.find((a) => a.id === card.id)
+  return mine && card.kind !== 'RENTAL' && card.role !== 'FORMER' ? roleKey(mine) : `shell.role.${card.role}`
+}
+
+/** Nothing to pay or collect in a family, and without bills. */
 function amountText(card: Card): string {
+  if (card.amount === null) return ''
   if (compare(card.amount, '0') <= 0) return t('shell.settled')
   const amount = money(card.amount, lang.value)
   return card.is_owner ? t('shell.toCollect', { amount }) : t('shell.toPay', { amount })
@@ -62,10 +72,10 @@ function amountText(card: Card): string {
         :aria-expanded="open"
         @click="toggle"
       >
-        <Building2 class="size-4 shrink-0 text-sage" aria-hidden="true" />
+        <Building2 class="size-4 shrink-0 text-accent" aria-hidden="true" />
         <span class="sr-only">{{ t('shell.apartments') }}:</span>
         <span class="truncate">{{ current?.name ?? t('shell.apartments') }}</span>
-        <span v-if="current" class="hidden shrink-0 text-xs text-muted sm:inline">{{ current.is_owner ? t('shell.owner') : t('shell.resident') }}</span>
+        <span v-if="current" class="hidden shrink-0 text-xs text-muted sm:inline">{{ t(roleKey(current)) }}</span>
         <ChevronDown class="ml-auto size-4 shrink-0 text-muted" aria-hidden="true" />
       </button>
     </template>
@@ -82,8 +92,8 @@ function amountText(card: Card): string {
             <RouterLink
               :to="{ name: 'dashboard', params: { apartmentId: card.id } }"
               :aria-current="card.id === session.apartmentId ? 'page' : undefined"
-              class="flex gap-3 rounded-lg p-2 hover:bg-canvas focus-visible:ring-2 focus-visible:ring-sage focus-visible:outline-none"
-              :class="card.id === session.apartmentId ? 'bg-leaf' : ''"
+              class="flex gap-3 rounded-lg p-2 hover:bg-canvas focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
+              :class="card.id === session.apartmentId ? 'bg-tint' : ''"
               @click="close(false)"
             >
               <span class="h-12 w-16 shrink-0 overflow-hidden rounded-md border border-line">
@@ -92,7 +102,7 @@ function amountText(card: Card): string {
               <span class="flex min-w-0 flex-1 flex-col gap-0.5 text-sm">
                 <span class="truncate font-semibold text-ink">{{ card.name }}</span>
                 <span class="truncate text-xs text-muted">
-                  {{ t(`shell.role.${card.role}`) }}<template v-if="card.address"> · {{ card.address }}</template>
+                  {{ t(role(card)) }}<template v-if="card.address"> · {{ card.address }}</template>
                 </span>
                 <template v-if="detailed">
                   <span class="num flex flex-wrap items-center gap-x-2 text-xs">
@@ -100,7 +110,7 @@ function amountText(card: Card): string {
                       <Users class="size-3.5" aria-hidden="true" />
                       {{ t('shell.residents', card.residents_count) }}
                     </span>
-                    <span>{{ amountText(card) }}</span>
+                    <span v-if="card.amount !== null">{{ amountText(card) }}</span>
                     <StatusTag v-if="card.overdue" status="OVERDUE" />
                   </span>
                   <span v-if="card.next_cleaning" class="truncate text-xs text-muted">

@@ -24,7 +24,13 @@ const session = useSessionStore()
 const feedback = useFeedback()
 
 const TYPES = ['FULL_MONTH', 'PARTIAL_SUBPERIOD', 'MOVE_OUT'] as const
-const types = computed(() => TYPES.map((value) => ({ value, label: t(`billing.periodType.${value}`) })))
+/** Nobody moves out of a family's bills (an older period of that type keeps it). */
+const types = computed(() =>
+  TYPES.filter((value) => value !== 'MOVE_OUT' || !session.isFamily || props.period?.period_type === value).map((value) => ({
+    value,
+    label: t(`billing.periodType.${value}`),
+  })),
+)
 const thisYear = Number(today().slice(0, 4))
 const years = [thisYear - 2, thisYear - 1, thisYear, thisYear + 1].map((y) => ({ value: y, label: String(y) }))
 const months = computed(() =>
@@ -134,7 +140,7 @@ async function save() {
         {{ t('billing.label') }}
         <input v-model="form.label" maxlength="60" :placeholder="t('billing.labelHint')" class="field">
       </label>
-      <label class="flex items-center gap-2 text-sm font-medium sm:col-span-2">
+      <label v-if="!session.isFamily" class="flex items-center gap-2 text-sm font-medium sm:col-span-2">
         <input v-model="form.include_rent" type="checkbox" class="check">
         {{ t('billing.includeRent') }}
       </label>

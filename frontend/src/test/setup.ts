@@ -14,7 +14,8 @@ export class Reply {
 
 type Answer = unknown | Reply | ((body: unknown) => unknown)
 
-/** `"GET /api/auth/me/"` → JSON body, a `Reply`, or a function of the request body. */
+/** `"GET /api/auth/me/"` → JSON body, a `Reply`, a promise of one (a slow answer), or a function of the request
+ *  body. */
 export const answers = new Map<string, Answer>()
 export const requests: { method: string; path: string; body: unknown; csrf: string | null }[] = []
 
@@ -27,7 +28,7 @@ vi.stubGlobal('fetch', async (input: Request | string, init?: RequestInit) => {
   requests.push({ method: request.method, path: url.pathname + url.search, body, csrf: request.headers.get('X-CSRFToken') })
   if (!answers.has(key)) return Response.json({ code: 'not_found', detail: key }, { status: 404 })
   const answer = answers.get(key)
-  const data = typeof answer === 'function' ? (answer as (b: unknown) => unknown)(body) : answer
+  const data = await (typeof answer === 'function' ? (answer as (b: unknown) => unknown)(body) : answer)
   if (data instanceof Reply) {
     return data.body === undefined ? new Response(null, { status: data.status }) : Response.json(data.body, { status: data.status })
   }

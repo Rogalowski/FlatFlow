@@ -27,6 +27,7 @@ from apps.notifications.api import router as notifications_router
 from apps.reports.api import router as reports_router
 from apps.usage.api import router as usage_router
 from apps.utilities.api import router as utilities_router
+from apps.waste.api import router as waste_router
 
 
 def _reject_constant(name: str) -> NoReturn:
@@ -64,6 +65,7 @@ api.add_router("/", utilities_router)
 api.add_router("/", expenses_router)
 api.add_router("/", cleaning_router)
 api.add_router("/", maintenance_router)
+api.add_router("/", waste_router)
 api.add_router("/", audit_router)
 api.add_router("/notifications", notifications_router)
 api.add_router("/usage", usage_router)
@@ -90,6 +92,7 @@ class ConfigOut(Schema):
     app_name: str
     allow_public_signup: bool
     languages: list[str]
+    donate_url: str
 
 
 @api.get("/config/", auth=None, response=ConfigOut)
@@ -100,4 +103,5 @@ def public_config(request: HttpRequest) -> dict[str, Any]:
         "app_name": settings.APP_NAME,
         "allow_public_signup": settings.ALLOW_PUBLIC_SIGNUP,
         "languages": [code for code, _ in settings.LANGUAGES],
+        "donate_url": settings.DONATE_URL,
     }

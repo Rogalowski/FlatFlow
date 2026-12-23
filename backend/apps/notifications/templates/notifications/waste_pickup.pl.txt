@@ -1,0 +1,2 @@
+{% autoescape off %}Jutro odbiór śmieci: {{ waste }}
+Odbiór {{ day|date:"d.m.Y" }}: {{ waste }}. Wystaw pojemniki lub worki jeszcze dziś wieczorem.{% endautoescape %}

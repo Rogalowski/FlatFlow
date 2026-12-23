@@ -72,11 +72,19 @@ def check_server_settings(**kwargs: Any) -> list[CheckMessage]:
                     id="flatflow.E004",
                 )
             )
+    if settings.DONATE_URL and urlsplit(settings.DONATE_URL).scheme != "https":
+        messages.append(
+            Error(
+                "DONATE_URL is not an https address: every page would show a broken link.",
+                hint="DONATE_URL=https://... or empty (no link)",
+                id="flatflow.E009",
+            )
+        )
     if parseaddr(settings.DEFAULT_FROM_EMAIL)[1].rpartition("@")[2] in ("", "localhost"):
         messages.append(
             Error(
                 "DEFAULT_FROM_EMAIL has no real domain: SMTP servers reject such a sender.",
-                hint="DEFAULT_FROM_EMAIL=Kwaternik <noreply@<domain>>",
+                hint="DEFAULT_FROM_EMAIL=Mieszkownik <noreply@<domain>>",
                 id="flatflow.E005",
             )
         )

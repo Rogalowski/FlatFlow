@@ -6,9 +6,11 @@ from decimal import Decimal
 
 from ninja import Schema
 
+from apps.apartments.models import ApartmentKind
 from apps.audit.schemas import AuditOut
 from apps.cleaning.schemas import AssignmentOut
 from apps.maintenance.schemas import ItemOut
+from apps.waste.schemas import PickupOut
 
 
 class MonthCostOut(Schema):
@@ -26,7 +28,6 @@ class DraftOut(Schema):
 
 class UtilitiesTileOut(Schema):
     latest: MonthCostOut | None
-    previous: MonthCostOut | None
     change_percent: Decimal | None
     series: list[MonthCostOut]
     draft: DraftOut | None
@@ -40,18 +41,29 @@ class OwnShareOut(Schema):
     payment_status: str
 
 
+class OpenShareOut(Schema):
+    share_id: int
+    label: str
+    display_name: str
+    color_hex: str
+    due_date: date | None
+    remaining_amount: Decimal
+
+
 class PaymentsTileOut(Schema):
-    """``own_*``: the user's own shares (he has a stay here); the rest: the owner's view of
-    the others' shares (``paid_count`` / ``share_count`` of the last published period)."""
+    """``own_*``: the user's own shares (he has a stay here); the rest: the owner's (or a
+    manager's) view of the others' shares (``paid_count`` / ``share_count`` of the last
+    published period; ``open``: the first of the ``open_count`` unpaid ones, the oldest term
+    first)."""
 
     own_due: Decimal | None
     own_overdue_count: int | None
     own_next: OwnShareOut | None
     to_collect: Decimal | None
-    overdue_amount: Decimal | None
-    overdue_count: int | None
     paid_count: int | None
     share_count: int | None
+    open_count: int | None
+    open: list[OpenShareOut] | None
 
 
 class RankOut(Schema):
@@ -62,13 +74,12 @@ class RankOut(Schema):
 
 
 class ExpensesTileOut(Schema):
-    """``*_spent``: purchases only; ``ranking``: the yearly balance of the queue, highest first."""
+    """``*_spent``: purchases only; ``next_user``: with his balance of the year in the queue."""
 
     billing_year: int
     year_spent: Decimal
     month_spent: Decimal
     next_user: RankOut | None
-    ranking: list[RankOut]
 
 
 class WeekOut(Schema):
@@ -81,21 +92,35 @@ class WeekOut(Schema):
 
 class CleaningTileOut(Schema):
     has_duties: bool
-    weeks: list[WeekOut]
+    week: WeekOut
     unplanned_weeks: int
     current_done: int
     current_total: int
     my_next: AssignmentOut | None
 
 
+class WasteDayOut(Schema):
+    date: date
+    pickups: list[PickupOut]
+
+
+class WasteTileOut(Schema):
+    """The next days of collection; ``ends_soon``: time to add the next timetable
+    (``last_date`` ``null``: the calendar is empty)."""
+
+    days: list[WasteDayOut]
+    last_date: date | None
+    ends_soon: bool
+
+
 class DashboardOut(Schema):
     today: date
-    is_owner: bool
     utilities: UtilitiesTileOut
     payments: PaymentsTileOut
     expenses: ExpensesTileOut
     cleaning: CleaningTileOut
     maintenance: list[ItemOut]
+    waste: WasteTileOut
     activity: list[AuditOut]
 
 
@@ -106,15 +131,17 @@ class NextCleaningOut(Schema):
 
 
 class ApartmentCardOut(Schema):
-    """One apartment in the switcher; ``amount``: to collect (owner) or to pay (resident)."""
+    """One apartment in the switcher; ``amount``: to collect (owner) or to pay (resident),
+    ``null`` where nobody pays (a family, bills switched off)."""
 
     id: int
     name: str
     address: str
     is_owner: bool
+    kind: ApartmentKind
     role: str
     theme_preset: str
     residents_count: int | None
-    amount: Decimal
+    amount: Decimal | None
     overdue: bool
     next_cleaning: NextCleaningOut | None

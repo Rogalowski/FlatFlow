@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import type { Schemas } from '@/api/client'
 import ApartmentSwitcher from '@/components/ApartmentSwitcher.vue'
 import { useSessionStore } from '@/stores/session'
-import { ME } from '@/test/fixtures'
+import { ME, membership } from '@/test/fixtures'
 import { freshPinia, mountApp, settle } from '@/test/mount'
 import { answers, Reply, requests } from '@/test/setup'
 
@@ -13,6 +13,7 @@ const CARDS: Schemas['ApartmentCardOut'][] = [
     name: 'Na Krzywka',
     address: 'ul. Krzywa 1',
     is_owner: false,
+    kind: 'RENTAL',
     role: 'TENANT',
     theme_preset: 'FOREST_HOUSE',
     residents_count: 3,
@@ -25,6 +26,7 @@ const CARDS: Schemas['ApartmentCardOut'][] = [
     name: 'Loft',
     address: '',
     is_owner: true,
+    kind: 'RENTAL',
     role: 'OWNER',
     theme_preset: 'LOFT',
     residents_count: 0,
@@ -38,7 +40,7 @@ async function mountSwitcher(answer: unknown = CARDS) {
   answers.set('GET /api/apartments/overview/', answer)
   const pinia = freshPinia()
   const session = useSessionStore(pinia)
-  session.me = { ...ME, apartments: [{ id: 1, name: 'Na Krzywka', is_owner: false }, { id: 2, name: 'Loft', is_owner: true }] }
+  session.me = { ...ME, apartments: [membership(), membership({ id: 2, name: 'Loft', is_owner: true })] }
   session.apartmentId = 1
   const wrapper = await mountApp(ApartmentSwitcher, { attachTo: document.body }, pinia, '/apartments/1/dashboard')
   return wrapper

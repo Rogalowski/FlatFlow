@@ -1,12 +1,13 @@
 /**
  * Client routes; the paths match the `action_url` of the backend notifications
- * (`/apartments/{id}/billing/{period}`, `/cleaning`, `/expenses`, `/maintenance`). `meta.title`:
- * the i18n key of the browser tab's title (B9 of stage 9).
+ * (`/apartments/{id}/billing/{period}`, `/cleaning`, `/expenses`, `/maintenance`, `/waste`).
+ * `meta.title`: the i18n key of the browser tab's title (B9 of stage 9).
  */
 import { createRouter, createWebHistory, type RouteLocationNormalized } from 'vue-router'
 
 import { i18n } from '@/i18n'
-import { useSessionStore } from '@/stores/session'
+import { usesAny } from '@/navigation'
+import { useSessionStore, type Module } from '@/stores/session'
 
 declare module 'vue-router' {
   interface RouteMeta {
@@ -14,6 +15,8 @@ declare module 'vue-router' {
     public?: boolean
     /** Only the owner of the apartment. */
     owner?: boolean
+    /** Only when the apartment uses any of these modules (stage 13). */
+    modules?: readonly Module[]
     /** Only the superuser of the system (the usage statistics, H11 of stage 10). */
     superuser?: boolean
     /** The i18n key of the tab title, shown as `<title> · <app name>`. */
@@ -42,6 +45,7 @@ export const router = createRouter({
             {
               path: 'billing',
               component: () => import('@/views/billing/BillingSection.vue'),
+              meta: { modules: ['BILLING'] },
               children: [
                 { path: '', name: 'billing', component: () => import('@/views/billing/PeriodsView.vue'), meta: { title: 'nav.billing' } },
                 { path: ':periodId(\\d+)', name: 'period', component: () => import('@/views/billing/PeriodView.vue'), meta: { title: 'nav.billing' } },
@@ -49,10 +53,11 @@ export const router = createRouter({
                 { path: 'tariffs', name: 'tariffs', component: () => import('@/views/billing/TariffsView.vue'), meta: { title: 'billing.tabs.tariffs' } },
               ],
             },
-            { path: 'expenses', name: 'expenses', component: () => import('@/views/ExpensesView.vue'), meta: { title: 'nav.expenses' } },
-            { path: 'cleaning', name: 'cleaning', component: () => import('@/views/cleaning/CleaningView.vue'), meta: { title: 'nav.cleaning' } },
-            { path: 'maintenance', name: 'maintenance', component: () => import('@/views/MaintenanceView.vue'), meta: { title: 'nav.maintenance' } },
-            { path: 'reports', name: 'reports', component: () => import('@/views/ReportsView.vue'), meta: { title: 'nav.reports' } },
+            { path: 'expenses', name: 'expenses', component: () => import('@/views/ExpensesView.vue'), meta: { modules: ['EXPENSES'], title: 'nav.expenses' } },
+            { path: 'cleaning', name: 'cleaning', component: () => import('@/views/cleaning/CleaningView.vue'), meta: { modules: ['CLEANING'], title: 'nav.cleaning' } },
+            { path: 'maintenance', name: 'maintenance', component: () => import('@/views/MaintenanceView.vue'), meta: { modules: ['MAINTENANCE'], title: 'nav.maintenance' } },
+            { path: 'waste', name: 'waste', component: () => import('@/views/waste/WasteView.vue'), meta: { modules: ['WASTE'], title: 'nav.waste' } },
+            { path: 'reports', name: 'reports', component: () => import('@/views/ReportsView.vue'), meta: { modules: ['BILLING', 'EXPENSES'], title: 'nav.reports' } },
             { path: 'settings', name: 'settings', component: () => import('@/views/settings/SettingsView.vue'), meta: { owner: true, title: 'nav.settings' } },
           ],
         },
@@ -70,7 +75,7 @@ export function apartmentIdOf(route: RouteLocationNormalized): number | null {
 /** The tab title of the current route in the current language; App.vue calls it again after a
  *  language change. The search engines do not see the app (noindex), people with tabs do. */
 export function setTitle(route: Pick<RouteLocationNormalized, 'meta'> = router.currentRoute.value): void {
-  const app = useSessionStore().config?.app_name ?? 'Kwaternik'
+  const app = useSessionStore().config?.app_name ?? 'Mieszkownik'
   const key = route.meta.title
   document.title = key ? `${i18n.global.t(key)} · ${app}` : app
 }
@@ -89,6 +94,8 @@ router.beforeEach(async (to) => {
   const membership = id === null ? null : session.me?.apartments.find((a) => a.id === id)
   if (id !== null && !membership) return { name: 'not-found', params: { pathMatch: to.path.slice(1).split('/') } }
   if (to.meta.owner && !membership?.is_owner) return { name: 'dashboard', params: to.params }
+  // A link of a notification to a section switched off since then
+  if (!usesAny(membership, to.meta.modules)) return { name: 'dashboard', params: to.params }
   if (to.meta.superuser && !session.me?.is_superuser) return { name: 'home' }
   return true
 })

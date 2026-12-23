@@ -57,7 +57,7 @@ function ask() {
         </template>
       </li>
     </ul>
-    <p v-if="sent" class="text-sm text-sage">
+    <p v-if="sent" class="text-sm text-ok">
       {{ t('account.deleteSent', { email: session.me?.email }) }}
     </p>
     <UiButton v-else variant="danger" size="sm" class="self-start" :disabled="!state.data.value || blockers.length > 0" :loading="busy" @click="ask">

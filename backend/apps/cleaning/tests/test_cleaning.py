@@ -95,7 +95,7 @@ def test_spec8_week_and_day_duties_for_one_or_more_people(
         owner.post(
             url(apartment, "cleaning-slots/"), {"week_start": "2026-06-09"}, content_type=JSON
         ).json()["code"]
-        == "not_a_monday"
+        == "not_a_week_start"
     )
 
     # Permissions: participants read and tick off their own duties only
@@ -204,7 +204,7 @@ def test_spec9_swap_applies_at_once_the_other_confirms_and_is_told_in_his_langua
     assert "rejecting brings the previous schedule back" in notice.body
     assert notice.email_sent
     assert [m.to for m in mail.outbox] == [["ola@example.com"]]
-    subject = "Kwaternik: Kamil hands a cleaning duty to you: Całe mieszkanie"
+    subject = "Mieszkownik: Kamil hands a cleaning duty to you: Całe mieszkanie"
     assert mail.outbox[0].subject == subject
     # H4 of stage 10 (the user's rule): the calendar takes the swap at once, the owner sees it
     assert (names(kamil_duty["id"]), names(ola_duty["id"])) == ({"Ola"}, {"Kamil"})
@@ -600,7 +600,7 @@ def test_a_resident_books_a_duty_for_himself_and_may_call_it_off(
 
     tuesday = (monday + timedelta(days=1)).isoformat()
     assert kamil.post(book, {**body, "week_start": tuesday}, JSON).json()["code"] == (
-        "not_a_monday"
+        "not_a_week_start"
     )
     outside = {**body, "assigned_date": (monday + timedelta(days=12)).isoformat()}
     assert kamil.post(book, outside, JSON).json()["code"] == "invalid_dates"
@@ -661,3 +661,75 @@ def test_a_target_who_moves_out_gives_the_duty_back(
     assert owner.post(archive, {"end_date": "2026-06-01"}, JSON).status_code == 200
     assert CleaningSwapRequest.objects.get(pk=swap["id"]).status == "CANCELLED"
     assert names(kitchen) == {"Kamil"}
+
+
+# --- The first day of the week -----------------------------------------------------------------
+
+
+def _calendar(apartment: Apartment) -> list[tuple[str, str, bool, list[tuple[str, str]]]]:
+    """Weeks with their duties: (first day, last day, 'nobody', [(duty, day)])."""
+    return [
+        (
+            f"{slot.week_start:%d.%m}",
+            f"{slot.week_end:%d.%m}",
+            slot.is_skipped,
+            [
+                (a.duty_type.name, f"{a.assigned_date:%d.%m}" if a.assigned_date else "")
+                for a in slot.assignments.select_related("duty_type")
+            ],
+        )
+        for slot in apartment.cleaning_slots.all()
+    ]
+
+
+def test_another_first_day_moves_the_weeks_and_back(
+    apartment: Apartment,
+    house: dict[str, User],
+    duties: dict[str, CleaningDutyType],
+    api: Callable[[User], Client],
+) -> None:
+    owner = api(house["jacek"])
+    slots, week = url(apartment, "cleaning-slots/"), url(apartment, "cleaning-week/")
+    first = owner.post(slots, {"week_start": WEEK}, content_type=JSON).json()["id"]
+    owner.post(slots, {"week_start": "2026-06-15", "is_skipped": True}, content_type=JSON)
+    for name, day in (("Kuchnia", None), ("Łazienka", "2026-06-10"), ("Łazienka", "2026-06-13")):
+        body = {
+            "duty_type_id": duties[name].pk,
+            "assigned_date": day,
+            "user_ids": [house["kamil"].pk],
+        }
+        added = owner.post(f"{slots}{first}/assignments/", body, content_type=JSON)
+        assert added.status_code == 201
+    before = _calendar(apartment)
+
+    # Saturday: the nearest one, two days earlier. The duty of Saturday 13.06 keeps its date, so
+    # it is in the next week now, and somebody cleans in that week
+    assert owner.put(week, {"week_starts_on": 5}, content_type=JSON).status_code == 204
+    assert _calendar(apartment) == [
+        ("06.06", "12.06", False, [("Kuchnia", ""), ("Łazienka", "10.06")]),
+        ("13.06", "19.06", False, [("Łazienka", "13.06")]),
+    ]
+    assert [s.iso_week for s in apartment.cleaning_slots.all()] == [24, 25]
+    assert owner.get("/api/auth/me/").json()["apartments"][0]["week_starts_on"] == 5
+    for start, status in (("2026-06-20", 201), ("2026-06-22", 400)):
+        assert owner.post(slots, {"week_start": start}, JSON).status_code == status
+
+    # Through Thursday and Friday (the other side of Monday) back to where it was
+    apartment.cleaning_slots.filter(week_start="2026-06-20").delete()
+    for weekday in (3, 4, 6, 0):
+        owner.put(week, {"week_starts_on": weekday}, content_type=JSON)
+    # Every duty is back; the 'nobody' mark of the week that had one in the meantime is not, and
+    # a week added for a duty on the way stays, empty
+    assert before[1] == ("15.06", "21.06", True, [])
+    assert _calendar(apartment) == [
+        ("01.06", "07.06", False, []),
+        before[0],
+        ("15.06", "21.06", False, []),
+    ]
+    told = Notification.objects.filter(recipient=house["kamil"], event_type="ACTIVITY")
+    move = told.get(title__endswith="sobota")
+    assert move.title.startswith("Jacek: inny pierwszy dzień tygodnia sprzątania")
+
+    assert owner.put(week, {"week_starts_on": 7}, content_type=JSON).status_code == 422
+    refused = api(house["kamil"]).put(week, {"week_starts_on": 5}, content_type=JSON)
+    assert (refused.status_code, refused.json()["code"]) == (403, "manager_required")

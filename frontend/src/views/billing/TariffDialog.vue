@@ -145,7 +145,7 @@ async function save() {
           {{ t('tariffs.conversion') }}
           <DecimalInput v-model="form.conversion_factor" :scale="5" />
         </label>
-        <label class="flex flex-col gap-1.5 text-sm font-medium sm:col-span-2">
+        <label v-if="!session.isFamily" class="flex flex-col gap-1.5 text-sm font-medium sm:col-span-2">
           {{ t('tariffs.split') }}
           <UiSelect v-model="form.split_method" :options="splits" />
         </label>

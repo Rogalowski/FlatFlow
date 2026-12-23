@@ -1,31 +1,83 @@
 @import 'tailwindcss';
-/* Self-hosted (the CSP allows no other font host); has tabular figures, which the tables need */
-@import '@fontsource-variable/familjen-grotesk/wght.css';
+/* Self-hosted (the CSP allows no other font host); has the Polish letters and tabular figures, which
+   the tables need */
+@import '@fontsource-variable/figtree/wght.css';
 
-/* Biophilic Modern, Light Mode only (spec section 8) */
+/* The palette of the logo: aubergine, coral, yellow, pink, blue. Light by default; the dark theme
+   below replaces the values, so a component uses the tokens only: no white, black or hex of its own
+   (the drawings in TileArt.vue are the exception) */
 @theme {
-  --color-canvas: #f7f9f8;
+  --color-canvas: #fbf4f3;
   --color-surface: #ffffff;
-  --color-line: #e2e8e5;
-  --color-forest: #1b4332;
-  --color-sage: #2d6a4f;
-  --color-leaf: #e8f3ee;
-  --color-ink: #111815;
-  --color-muted: #5c6b64;
-  --color-warn: #d97706;
-  --color-warn-tint: #fdf3e4;
-  --color-alert: #dc2626;
-  --color-alert-tint: #fff5f5; /* lightest step that keeps red text at 4.5:1 */
-  --font-sans: 'Familjen Grotesk Variable', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --color-line: #ecdfe0;
+  --color-brand: #3b0f1c; /* headings, filled buttons */
+  --color-accent: #93304f; /* links, focus, what is selected */
+  --color-tint: #fdeaee; /* hover, the background of what is selected */
+  --color-ink: #2b0b15;
+  --color-muted: #705860;
+  --color-ok: #1c7047; /* paid, done: never the accent, which reads as a problem */
+  --color-ok-tint: #e5f4ea;
+  --color-warn: #a04a00;
+  --color-warn-tint: #fff3d1;
+  --color-alert: #c81e1e;
+  --color-alert-tint: #fff1ef;
+  --color-on-fill: #ffffff; /* text on Brand, Accent and Alert */
+  --color-strong: var(--color-brand); /* the background of .card-strong */
+  /* A colour of its own for every section, the same in both themes: the tile of its icon, with a
+     dark drawing (Billing: a yellow drawing on Strong) */
+  --color-tone-billing: #ffd75e;
+  --color-tone-expenses: #ffd75e;
+  --color-tone-cleaning: #a4ceff;
+  --color-tone-maintenance: #ff6f52;
+  --color-tone-waste: #ffb8ce;
+  --color-on-tone: #3b0f1c;
+  /* The same colours as the background of a whole card, with its text */
+  --color-tile-expenses: var(--color-tone-expenses);
+  --color-tile-cleaning: var(--color-tone-cleaning);
+  --color-tile-maintenance: var(--color-tone-maintenance);
+  --color-tile-waste: var(--color-tone-waste);
+  --color-on-tile: var(--color-on-tone);
+  --font-sans: 'Figtree Variable', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
   /* Only what floats over the page (menus, dialogs, the shot on the home page): cards are flat */
-  --shadow-soft: 0 1px 2px rgb(17 24 21 / 0.04), 0 4px 16px -6px rgb(27 67 50 / 0.12);
-  --shadow-lift: 0 2px 4px rgb(17 24 21 / 0.05), 0 16px 40px -12px rgb(27 67 50 / 0.22);
+  --shadow-soft: 0 1px 2px rgb(43 11 21 / 0.04), 0 4px 16px -6px rgb(59 15 28 / 0.12);
+  --shadow-lift: 0 2px 4px rgb(43 11 21 / 0.05), 0 16px 40px -12px rgb(59 15 28 / 0.22);
+}
+
+/* Aubergine instead of black; Brand and Accent turn into light pinks, so what was dark on light is
+   light on dark, and the coloured cards into deep shades. Unlayered: it wins over @theme */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --color-canvas: #1a0b11;
+  --color-surface: #261219;
+  --color-line: #47303a;
+  --color-brand: #ffd3df;
+  --color-accent: #ffa9c1;
+  --color-tint: #40202b;
+  --color-ink: #fbeef0;
+  --color-muted: #cdafb7;
+  --color-ok: #7fd6a4;
+  --color-ok-tint: #17382a;
+  --color-warn: #ffc65c;
+  --color-warn-tint: #40300f;
+  --color-alert: #ff8d7d;
+  --color-alert-tint: #4a1d18;
+  --color-on-fill: #1a0b11;
+  --color-strong: #5a1a2e;
+  --color-tile-expenses: #4f3d10;
+  --color-tile-cleaning: #1e3a5c;
+  --color-tile-maintenance: #6e2a1c;
+  --color-tile-waste: #5c2740;
+  --color-on-tile: #fbeef0;
+  --shadow-soft: 0 1px 2px rgb(0 0 0 / 0.3), 0 4px 16px -6px rgb(0 0 0 / 0.5);
+  --shadow-lift: 0 2px 4px rgb(0 0 0 / 0.3), 0 16px 40px -12px rgb(0 0 0 / 0.6);
 }
 
 @layer base {
   html {
+    /* 17 px: every rem of the app is a little bigger */
+    font-size: 106.25%;
     color-scheme: light;
-    accent-color: var(--color-sage);
+    accent-color: var(--color-accent);
   }
 
   /* The page does not scroll under an open modal dialog */
@@ -43,8 +95,7 @@
   }
 }
 
-/* The quarter of the logo (a door in a floor plan) as the edge of a photo or a panel: one corner
-   as round as the box is high. The box must have no other round corners: the browser scales all
+/* A quarter of a circle as the edge of a photo or a panel: one corner as round as the box is high. The box must have no other round corners: the browser scales all
    radii of a box together, so the parent clips those (overflow-hidden). Utilities, so they take
    variants (lg:quarter-tr) */
 @utility quarter-bl {
@@ -64,27 +115,40 @@
     @apply rounded-2xl border border-line bg-surface;
   }
 
-  /* The one card of a page that matters most: Forest, its content in light tints. The tokens are
-     overridden for the children, so links, labels and lines follow without classes of their own */
+  /* A coloured card (with a bg-tile-* class). The tokens are overridden for the children, so links,
+     labels and lines take its one text colour without classes of their own */
+  .card-fill,
   .card-strong {
-    @apply rounded-2xl bg-forest text-white;
+    --card-ink: var(--color-on-tile);
+    @apply rounded-2xl text-(--card-ink);
+  }
+
+  .card-fill > *,
+  .card-strong > * {
+    --color-ink: var(--card-ink);
+    --color-brand: var(--card-ink);
+    --color-accent: var(--card-ink);
+    --color-muted: var(--card-ink); /* a lighter shade is under 4.5:1 on coral */
+    --color-line: color-mix(in srgb, var(--card-ink) 25%, transparent);
+    --color-tint: color-mix(in srgb, var(--card-ink) 12%, transparent);
+  }
+
+  /* The one card of a page that matters most: white on Strong */
+  .card-strong {
+    --card-ink: #ffffff;
+    @apply bg-strong;
   }
 
   .card-strong > * {
-    --color-ink: #ffffff;
-    --color-forest: #ffffff;
-    --color-sage: rgb(255 255 255 / 0.9);
     --color-muted: rgb(255 255 255 / 0.85); /* 4.5:1 also on the lightest theme of a user */
-    --color-line: rgb(255 255 255 / 0.2);
-    --color-leaf: rgb(255 255 255 / 0.16);
   }
 
   /* Text, number, date fields, <select> and <textarea> */
   .field {
     /* 16 px on a phone: iOS zooms into smaller fields on focus */
     @apply w-full rounded-lg border border-line bg-surface px-3 py-2 text-base font-normal text-ink transition-colors sm:text-sm;
-    @apply placeholder:text-muted/70 hover:border-sage/60;
-    @apply focus:border-sage focus:ring-2 focus:ring-sage/25 focus:outline-none;
+    @apply placeholder:text-muted/70 hover:border-accent/60;
+    @apply focus:border-accent focus:ring-2 focus:ring-accent/25 focus:outline-none;
     @apply disabled:cursor-not-allowed disabled:bg-canvas disabled:text-muted;
     @apply user-invalid:border-alert;
   }

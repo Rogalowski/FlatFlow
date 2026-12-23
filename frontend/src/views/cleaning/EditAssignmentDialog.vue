@@ -15,7 +15,7 @@ import { useSessionStore } from '@/stores/session'
 import { residentsOfWeek, weekDays, type Assignment, type Duty, type Slot, type Tenancy } from '@/views/cleaning/cleaning'
 
 const props = defineProps<{
-  monday: string
+  start: string
   date: string | null
   week: Slot | null
   assignment: Assignment | null
@@ -31,10 +31,10 @@ const feedback = useFeedback()
 const busy = ref(false)
 const form = reactive({ duty_type_id: null as number | null, assigned_date: null as string | null, user_ids: [] as number[], note: '' })
 
-const people = computed(() => residentsOfWeek(props.tenancies, props.monday))
+const people = computed(() => residentsOfWeek(props.tenancies, props.start))
 const days = computed(() => [
   { value: null, label: t('cleaning.wholeWeek') },
-  ...weekDays(props.monday).map((d) => ({ value: d, label: day(d) })),
+  ...weekDays(props.start).map((d) => ({ value: d, label: day(d) })),
 ])
 const activeDuties = computed(() => props.duties.filter((d) => d.is_active || d.id === props.assignment?.duty_type_id))
 
@@ -67,7 +67,7 @@ async function save() {
         (await call(
           api.POST('/api/apartments/{apartment_id}/cleaning-slots/', {
             params: { path: { apartment_id } },
-            body: { week_start: props.monday },
+            body: { week_start: props.start },
           }),
         ))
       await call(
@@ -91,7 +91,7 @@ async function save() {
   <UiDialog v-model:visible="visible" :header="assignment ? t('cleaning.editDuty') : t('cleaning.addDuty')" width="sm">
     <form class="flex flex-col gap-4" @submit.prevent="save">
       <p class="text-sm text-muted">
-        {{ t('cleaning.week', { from: day(monday), to: day(addDays(monday, 6)) }) }}
+        {{ t('cleaning.week', { from: day(start), to: day(addDays(start, 6)) }) }}
       </p>
       <label class="flex flex-col gap-1.5 text-sm font-medium">
         {{ t('cleaning.duty') }}

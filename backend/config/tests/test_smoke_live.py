@@ -115,7 +115,7 @@ def test_a_csrf_cookie_without_secure_fails(
 def test_a_host_refused_by_django_is_named_as_such(
     build: Path, settings: Settings, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    settings.ALLOWED_HOSTS = ["kwaternik.mikrus.dev"]  # the proxy sent another Host
+    settings.ALLOWED_HOSTS = ["mieszkownik.mikrus.dev"]  # the proxy sent another Host
     with pytest.raises(CommandError, match=r"public https"):
         call_command("smoke_live", "--base-url", "http://127.0.0.1:8000", "--probes")
     assert "FAIL public https: HTTP 400: Django refused the Host" in capsys.readouterr().out

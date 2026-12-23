@@ -46,6 +46,7 @@ EVENTS: dict[str, tuple[str, bool]] = {
     Event.SWAP_REQUESTED: (Category.CLEANING, True),
     Event.SWAP_DECIDED: (Category.CLEANING, True),
     Event.MAINTENANCE_DUE: (Category.MAINTENANCE, True),
+    Event.WASTE_PICKUP: (Category.WASTE, True),
     Event.ACTIVITY: (Category.ACCOUNT, False),
     Event.OWNERSHIP_OFFERED: (Category.ACCOUNT, True),
     Event.OWNERSHIP_DECIDED: (Category.ACCOUNT, True),

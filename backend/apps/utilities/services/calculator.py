@@ -1,8 +1,8 @@
 """Utility and rent calculator (spec section 5): pure Decimal arithmetic on plain data, no ORM.
 
 ``calculate(period, stays, charges)`` returns the gross cost of every charge and every stay's
-share. Each charge's gross is rounded to the grosz and split by Largest Remainder, so the shares
-always add up to the period's gross total.
+share (``costs`` the costs alone: a family splits nothing). Each charge's gross is rounded to the
+grosz and split by Largest Remainder, so the shares always add up to the period's gross total.
 """
 
 import calendar
@@ -167,6 +167,25 @@ def rent(period: Period, stay: Stay, days: int) -> Decimal:
     return amount.quantize(CENT, ROUND_HALF_UP)
 
 
+def _cost(period: Period, charge: Charge, service_days: list[int]) -> tuple[Decimal, Decimal]:
+    """(gross cost billed, gross cost from the tariff); ``service_days``: per stay present."""
+    person_months = Decimal(sum(service_days)) / period.days_in_month
+    calculated = charge_gross(period, charge, person_months)
+    billed = charge.override_gross if charge.override_gross is not None else calculated
+    return billed, calculated
+
+
+def costs(period: Period, stays: list[Stay], charges: list[Charge]) -> Result:
+    """Costs without shares: nobody has to live here in the period."""
+    result = Result(gross={}, calculated={}, shares=[])
+    for charge in charges:
+        days = [_days(period, s, charge.service_id) for s in stays]
+        billed, calculated = _cost(period, charge, days)
+        result.gross[charge.service_id] = billed
+        result.calculated[charge.service_id] = calculated
+    return result
+
+
 def calculate(period: Period, stays: list[Stay], charges: list[Charge]) -> Result:
     """Costs of the charges and the shares of the stays present in the period."""
     present = [s for s in stays if _days(period, s)]
@@ -193,11 +212,7 @@ def calculate(period: Period, stays: list[Stay], charges: list[Charge]) -> Resul
     calculated: dict[int, Decimal] = {}
     for charge in charges:
         service_days = [_days(period, s, charge.service_id) for s in present]
-        person_months = Decimal(sum(service_days)) / period.days_in_month
-        calculated[charge.service_id] = charge_gross(period, charge, person_months)
-        cost = calculated[charge.service_id]
-        if charge.override_gross is not None:
-            cost = charge.override_gross
+        cost, calculated[charge.service_id] = _cost(period, charge, service_days)
         gross[charge.service_id] = cost
         weights = _weights(period, present, service_days, charge.split_method, charge.service_id)
         if sum(weights, Decimal(0)) <= 0:

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { addDays, addMonths, mondayOf } from './dates'
+import { addDays, addMonths, weekOf } from './dates'
 import { day, money, percent, quantity, rate, unitLabel } from './format'
 
 /** Intl separates with no-break spaces; compare with plain ones. */
@@ -32,9 +32,11 @@ describe('other numbers and dates', () => {
     expect([unitLabel('m3'), unitLabel('m2'), unitLabel('kWh'), unitLabel('')]).toEqual(['m³', 'm²', 'kWh', ''])
   })
 
-  it('finds Mondays and moves by days and months', () => {
-    expect(mondayOf('2026-12-20')).toBe('2026-12-14') // a Sunday
-    expect(mondayOf('2026-12-14')).toBe('2026-12-14')
+  it('finds the first day of a week and moves by days and months', () => {
+    expect(weekOf('2026-12-20', 0)).toBe('2026-12-14') // a Sunday
+    expect(weekOf('2026-12-14', 0)).toBe('2026-12-14')
+    expect(weekOf('2026-12-14', 5)).toBe('2026-12-12') // weeks from Saturday
+    expect(weekOf('2026-12-13', 6)).toBe('2026-12-13')
     expect(addDays('2026-02-27', 2)).toBe('2026-03-01')
     expect(addMonths('2026-12-19', 1)).toBe('2027-01-01')
   })

@@ -82,7 +82,7 @@ def test_a_new_address_needs_the_person_and_an_owner_outside_loses_access(
     make_tenancy(make_user("kamil@example.com", "Kamil"), rooms[1])
     url = f"/api/apartments/{apartment.pk}/transfer/"
     assert jacek.post(url, {"email": owner.email}, JSON).json()["code"] == "transfer_to_self"
-    lacking = jacek.post(url, {"email": "nowy@example.com", "display_name": "Nowy"}, JSON)
+    lacking = jacek.post(url, {"email": "nowy@example.com"}, JSON)
     assert lacking.json()["code"] == "transfer_needs_person"
     person = {
         "email": "nowy@example.com",
@@ -98,7 +98,7 @@ def test_a_new_address_needs_the_person_and_an_owner_outside_loses_access(
         "+48500600700",
         "en",
     )
-    assert mail.outbox[-1].subject == "Kwaternik: Jacek offers you the apartment Na Krzywka"
+    assert mail.outbox[-1].subject == "Mieszkownik: Jacek offers you the apartment Na Krzywka"
 
     # Withdrawn, then offered again and declined: still Jacek's
     cancel = f"/api/ownership-transfers/{transfer['id']}/cancel/"

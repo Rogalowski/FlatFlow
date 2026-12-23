@@ -12,7 +12,7 @@ SERVER = {
     "SITE_URL": "https://flatflow.example.pl",
     "ALLOWED_HOSTS": ["flatflow.example.pl"],
     "SECRET_KEY": "s" * 50,
-    "DEFAULT_FROM_EMAIL": "Kwaternik <noreply@flatflow.example.pl>",
+    "DEFAULT_FROM_EMAIL": "Mieszkownik <noreply@flatflow.example.pl>",
     "ALLOW_PUBLIC_SIGNUP": False,
 }
 
@@ -34,9 +34,10 @@ def test_server_settings_pass() -> None:
         "NUM_PROXIES": 0,
         "SITE_URL": "http://other.example.pl",
         "SECRET_KEY": "CHANGE_ME",
-        "DEFAULT_FROM_EMAIL": "Kwaternik <noreply@localhost>",
+        "DEFAULT_FROM_EMAIL": "Mieszkownik <noreply@localhost>",
         "ALLOW_PUBLIC_SIGNUP": True,
         "FIELD_ENCRYPTION_KEYS": ["CHANGE_ME"],
+        "DONATE_URL": "buycoffee.to/mieszkownik",
     }
 )
 def test_each_misconfiguration_is_reported() -> None:
@@ -49,6 +50,7 @@ def test_each_misconfiguration_is_reported() -> None:
         "flatflow.E006",
         "flatflow.E007",
         "flatflow.E008",
+        "flatflow.E009",
         "flatflow.W001",
     }
 
@@ -97,6 +99,6 @@ def test_the_session_cookie_takes_the_host_prefix_on_the_server() -> None:
     """H3 of stage 10: only on https with the Secure flag (the prefix needs both)."""
     from config.settings import session_cookie_name
 
-    assert session_cookie_name(True, "https://kwaternik.mikrus.dev") == "__Host-sessionid"
-    assert session_cookie_name(False, "https://kwaternik.mikrus.dev") == "sessionid"
+    assert session_cookie_name(True, "https://mieszkownik.mikrus.dev") == "__Host-sessionid"
+    assert session_cookie_name(False, "https://mieszkownik.mikrus.dev") == "sessionid"
     assert session_cookie_name(True, "http://localhost:40088") == "sessionid"

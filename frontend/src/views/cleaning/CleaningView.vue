@@ -8,6 +8,7 @@
 import { ChevronLeft, ChevronRight, Repeat, Settings2 } from '@lucide/vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiSegmented from '@/components/ui/UiSegmented.vue'
+import UiSelect from '@/components/ui/UiSelect.vue'
 import UiSkeleton from '@/components/ui/UiSkeleton.vue'
 import { useConfirm } from '@/lib/confirm'
 import { computed, ref, watch } from 'vue'
@@ -15,15 +16,16 @@ import { useI18n } from 'vue-i18n'
 
 import { api, call } from '@/api/client'
 import PageHeader from '@/components/PageHeader.vue'
-import PersonBadge from '@/components/PersonBadge.vue'
+import PersonPill from '@/components/PersonPill.vue'
 import StatusTag from '@/components/StatusTag.vue'
 import { isLocale } from '@/i18n'
-import { calendarNames } from '@/i18n/calendar'
-import { addDays, addMonths, firstOfMonth, mondayOf } from '@/lib/dates'
+import { calendarNames, weekdaysFrom } from '@/i18n/calendar'
+import { addDays, addMonths, firstOfMonth, weekOf } from '@/lib/dates'
 import { errorMessage, useFeedback } from '@/lib/feedback'
 import { day, today } from '@/lib/format'
 import { useLoad } from '@/lib/useLoad'
 import { useNotificationsStore, type Swap } from '@/stores/notifications'
+import { useOverlayStore } from '@/stores/overlays'
 import { useSessionStore } from '@/stores/session'
 import AssignmentDialog from '@/views/cleaning/AssignmentDialog.vue'
 import BookingDialog from '@/views/cleaning/BookingDialog.vue'
@@ -40,6 +42,7 @@ const LIST_WEEKS = 8
 const { t, locale } = useI18n()
 const session = useSessionStore()
 const bell = useNotificationsStore()
+const overlays = useOverlayStore()
 const feedback = useFeedback()
 const confirm = useConfirm()
 const now = today()
@@ -47,27 +50,27 @@ const mode = ref<Mode>('month')
 const anchor = ref(now)
 const modes = computed(() => (['month', 'week', 'list'] as const).map((value) => ({ value, label: t(`cleaning.mode.${value}`) })))
 
-/** The Mondays shown and the date range loaded for them. */
-const mondays = computed(() => {
-  if (mode.value === 'week') return [mondayOf(anchor.value)]
-  const first = mode.value === 'month' ? mondayOf(firstOfMonth(anchor.value)) : mondayOf(anchor.value)
+/** The first days of the weeks shown and the date range loaded for them. */
+const starts = computed(() => {
+  if (mode.value === 'week') return [weekOf(anchor.value, session.weekStartsOn)]
+  const first = mode.value === 'month' ? weekOf(firstOfMonth(anchor.value), session.weekStartsOn) : weekOf(anchor.value, session.weekStartsOn)
   const last = mode.value === 'month' ? addDays(addMonths(anchor.value, 1), -1) : addDays(first, 7 * (LIST_WEEKS - 1))
   const weeks: string[] = []
   for (let m = first; m <= last; m = addDays(m, 7)) weeks.push(m)
   return weeks
 })
+const names = computed(() => calendarNames(isLocale(locale.value) ? locale.value : 'pl'))
 const title = computed(() => {
   if (mode.value === 'month') {
-    const names = calendarNames(isLocale(locale.value) ? locale.value : 'pl').months
-    return `${names[Number(anchor.value.slice(5, 7)) - 1]} ${anchor.value.slice(0, 4)}`
+    return `${names.value.months[Number(anchor.value.slice(5, 7)) - 1]} ${anchor.value.slice(0, 4)}`
   }
-  const first = mondays.value[0]!
-  return `${day(first)} – ${day(addDays(mondays.value.at(-1)!, 6))}`
+  const first = starts.value[0]!
+  return `${day(first)} – ${day(addDays(starts.value.at(-1)!, 6))}`
 })
 
 const data = useLoad(async () => {
   const path = { apartment_id: session.apartmentId! }
-  const range = { date_from: mondays.value[0]!, date_to: addDays(mondays.value.at(-1)!, 6) }
+  const range = { date_from: starts.value[0]!, date_to: addDays(starts.value.at(-1)!, 6) }
   const [slots, duties, tenancies, swaps] = await Promise.all([
     call(api.GET('/api/apartments/{apartment_id}/cleaning-slots/', { params: { path, query: range } })),
     call(api.GET('/api/apartments/{apartment_id}/cleaning-duties/', { params: { path } })),
@@ -76,10 +79,10 @@ const data = useLoad(async () => {
   ])
   return { slots, duties, tenancies, swaps }
 })
-watch([() => session.apartmentId, mondays, () => session.profileVersion], data.reload, { immediate: true })
+watch([() => session.apartmentId, starts, () => session.profileVersion], data.reload, { immediate: true })
 
 const slots = computed(() => data.data.value?.slots ?? [])
-const slotOf = (monday: string) => slots.value.find((s) => s.week_start === monday) ?? null
+const slotOf = (start: string) => slots.value.find((s) => s.week_start === start) ?? null
 const pending = computed(() => (data.data.value?.swaps ?? []).filter((s) => s.status === 'PENDING'))
 const listed = computed(() =>
   slots.value.flatMap((s) => s.assignments).sort((a, b) => (a.assigned_date ?? a.week_start).localeCompare(b.assigned_date ?? b.week_start)),
@@ -92,7 +95,7 @@ function move(step: number) {
 // Dialogs
 const selected = ref<Assignment | null>(null)
 const editing = ref(false)
-const editMonday = ref(now)
+const editStart = ref(now)
 const editDate = ref<string | null>(null)
 const editAssignment = ref<Assignment | null>(null)
 const swapping = ref(false)
@@ -102,18 +105,18 @@ const booking = ref(false)
 const rotation = ref(false)
 const duties = ref(false)
 
-function add(monday: string, date: string | null) {
-  editMonday.value = monday
+function add(start: string, date: string | null) {
+  editStart.value = start
   editDate.value = date
   editAssignment.value = null
-  if (session.isOwner) editing.value = true
+  if (session.canManage('CLEANING')) editing.value = true
   else booking.value = true
 }
 
 function edit() {
   const a = selected.value!
   selected.value = null
-  editMonday.value = a.week_start
+  editStart.value = a.week_start
   editDate.value = a.assigned_date
   editAssignment.value = a
   editing.value = true
@@ -163,14 +166,34 @@ function remove() {
   })
 }
 
-async function toggleSkip(monday: string) {
-  const slot = slotOf(monday)
+async function toggleSkip(start: string) {
+  const slot = slotOf(start)
   const apartment_id = session.apartmentId!
   await act(() =>
     slot
       ? call(api.PATCH('/api/apartments/{apartment_id}/cleaning-slots/{slot_id}/', { params: { path: { apartment_id, slot_id: slot.id } }, body: { is_skipped: !slot.is_skipped } }))
-      : call(api.POST('/api/apartments/{apartment_id}/cleaning-slots/', { params: { path: { apartment_id } }, body: { week_start: monday, is_skipped: true } })),
+      : call(api.POST('/api/apartments/{apartment_id}/cleaning-slots/', { params: { path: { apartment_id } }, body: { week_start: start, is_skipped: true } })),
   )
+}
+
+const dayNames = computed(() => weekdaysFrom(isLocale(locale.value) ? locale.value : 'pl', session.weekStartsOn))
+const firstDays = computed(() => names.value.weekdays.map((label, value) => ({ value, label })))
+/** The select shows the choice while the question is open; a "no" puts the saved day back. */
+const firstDay = ref(session.weekStartsOn)
+watch([() => session.weekStartsOn, () => overlays.question], ([saved, question]) => {
+  if (!question) firstDay.value = saved
+})
+
+function changeFirstDay() {
+  const week_starts_on = firstDay.value
+  confirm.require({
+    message: t('cleaning.firstDayConfirm', { day: names.value.weekdays[week_starts_on] }),
+    accept: () =>
+      act(async () => {
+        await call(api.PUT('/api/apartments/{apartment_id}/cleaning-week/', { params: { path: { apartment_id: session.apartmentId! } }, body: { week_starts_on } }))
+        await session.refreshMe()
+      }),
+  })
 }
 
 async function answer(swap: Swap, accept: boolean) {
@@ -189,7 +212,7 @@ function swapWhen(swap: Swap): string {
 <template>
   <section class="flex flex-col gap-4">
     <PageHeader :title="t('cleaning.title')" :description="t('pages.cleaning')" photo="bathroom">
-      <template v-if="session.isOwner" #default>
+      <template v-if="session.canManage('CLEANING')" #default>
         <UiButton variant="outline" @click="rotation = true">
           <Repeat class="size-4" />
           {{ t('cleaning.rotation') }}
@@ -209,7 +232,7 @@ function swapWhen(swap: Swap): string {
         <span>
           {{ t('cleaning.swapLine', { from: swap.from_user.display_name, to: swap.target_user.display_name, duty: swap.duty_name }) }}
           <span class="text-muted">({{ swapWhen(swap) }})</span>
-          <span v-if="swap.message" class="text-muted">{{ t('cleaning.quoted', { text: swap.message }) }}</span>
+          <span v-if="swap.message" class="ml-1.5 text-muted">{{ t('cleaning.quoted', { text: swap.message }) }}</span>
         </span>
         <span class="ml-auto flex gap-2">
           <template v-if="swap.target_user.id === session.me?.id">
@@ -230,11 +253,15 @@ function swapWhen(swap: Swap): string {
 
     <div class="flex flex-wrap items-center gap-2">
       <UiSegmented v-model="mode" :options="modes" :label="t('cleaning.title')" />
+      <label v-if="session.canManage('CLEANING')" class="flex items-center gap-2 text-sm text-muted">
+        {{ t('cleaning.firstDay') }}
+        <UiSelect v-model="firstDay" class="w-auto" :options="firstDays" required @change="changeFirstDay" />
+      </label>
       <div class="ml-auto flex items-center gap-1">
         <UiButton variant="ghost" icon :aria-label="t('cleaning.previous')" @click="move(-1)">
           <ChevronLeft class="size-5" />
         </UiButton>
-        <span class="min-w-44 text-center text-sm font-medium">{{ title }}</span>
+        <span class="min-w-44 text-center font-semibold text-brand">{{ title }}</span>
         <UiButton variant="ghost" icon :aria-label="t('cleaning.next')" @click="move(1)">
           <ChevronRight class="size-5" />
         </UiButton>
@@ -249,12 +276,15 @@ function swapWhen(swap: Swap): string {
       {{ errorMessage(data.error.value) }}
     </p>
 
-    <div v-else-if="mode !== 'list'" class="flex flex-col gap-2">
+    <div v-else-if="mode !== 'list'" class="flex flex-col gap-2.5">
+      <div v-if="mode === 'month'" class="-mb-1 grid grid-cols-7 px-px text-sm font-semibold text-muted" aria-hidden="true">
+        <span v-for="name in dayNames" :key="name" class="px-1.5 first-letter:uppercase">{{ name }}</span>
+      </div>
       <CalendarRow
-        v-for="monday in mondays"
-        :key="monday"
-        :monday="monday"
-        :week="slotOf(monday)"
+        v-for="start in starts"
+        :key="start"
+        :start="start"
+        :week="slotOf(start)"
         :today="now"
         :month="mode === 'month' ? anchor.slice(0, 7) : undefined"
         :large="mode === 'week'"
@@ -270,16 +300,11 @@ function swapWhen(swap: Swap): string {
       </li>
       <li v-for="a in listed" :key="a.id">
         <button type="button" class="flex w-full flex-wrap items-center gap-3 px-4 py-3 text-left hover:bg-canvas" @click="selected = a">
-          <span class="size-3 rounded-full" :style="{ backgroundColor: a.color_hex }" />
-          <span class="w-44 text-sm text-muted">{{ a.assigned_date ? day(a.assigned_date) : t('cleaning.week', { from: day(a.week_start), to: day(addDays(a.week_start, 6)) }) }}</span>
-          <span class="font-medium">{{ a.duty_name }}</span>
-          <span class="flex flex-wrap items-center gap-x-2 text-sm">
-            <PersonBadge
-              v-for="u in a.users"
-              :key="u.id"
-              :name="u.display_name"
-              :color="u.color_hex"
-            />
+          <span class="h-7 w-2 rounded-sm ring-1 ring-ink/20" aria-hidden="true" :style="{ backgroundColor: a.color_hex }" />
+          <span class="num w-48 text-sm text-muted">{{ a.assigned_date ? day(a.assigned_date) : t('cleaning.week', { from: day(a.week_start), to: day(addDays(a.week_start, 6)) }) }}</span>
+          <span class="font-semibold">{{ a.duty_name }}</span>
+          <span class="flex flex-wrap items-center gap-1.5">
+            <PersonPill v-for="u in a.users" :key="u.id" :name="u.display_name" :color="u.color_hex" />
           </span>
           <StatusTag class="ml-auto" :status="a.status" />
         </button>
@@ -299,16 +324,16 @@ function swapWhen(swap: Swap): string {
       />
       <EditAssignmentDialog
         v-model:visible="editing"
-        :monday="editMonday"
+        :start="editStart"
         :date="editDate"
-        :week="slotOf(editMonday)"
+        :week="slotOf(editStart)"
         :assignment="editAssignment"
         :duties="data.data.value.duties"
         :tenancies="data.data.value.tenancies"
         @saved="data.reload"
       />
       <SwapDialog v-model:visible="swapping" :assignment="swapFor" :slots="slots" :tenancies="data.data.value.tenancies" :owner="swapAsOwner" @sent="data.reload" />
-      <BookingDialog v-model:visible="booking" :monday="editMonday" :date="editDate" :duties="data.data.value.duties" @saved="data.reload" />
+      <BookingDialog v-model:visible="booking" :start="editStart" :date="editDate" :duties="data.data.value.duties" @saved="data.reload" />
       <RotationDialog v-model:visible="rotation" :duties="data.data.value.duties.filter((d) => d.is_active)" :tenancies="data.data.value.tenancies" @saved="data.reload" />
       <DutiesDialog v-model:visible="duties" :duties="data.data.value.duties" @changed="data.reload" />
     </template>

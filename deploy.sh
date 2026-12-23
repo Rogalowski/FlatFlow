@@ -32,7 +32,7 @@
 # Wymagania na serwerze (jednorazowo, root): użytkownik aplikacji właścicielem
 # katalogu, `loginctl enable-linger <użytkownik>` (usługi bez sesji SSH i po restarcie
 # serwera), curl + tar + sha256sum (+ rsync), plik backend/.env w katalogu danego
-# środowiska. PDF (ReportLab) i QR (segno) to czysty Python: bez bibliotek systemowych.
+# środowiska. PDF (ReportLab) to czysty Python: bez bibliotek systemowych.
 # .env NIE jest wysyłany. Pythona deploy instaluje sam, w ~/.local/opt użytkownika
 # aplikacji (bez roota; każda aplikacja ma własną wersję). Node i pnpm na serwerze
 # niepotrzebne: frontend buduje się lokalnie (pnpm build w bramce, z node_modules zgodnego z
@@ -63,7 +63,7 @@
 #      przekierowanie http->https (SECURE_SSL_REDIRECT), logowanie do SMTP, SITE_URL po
 #      HTTPS. Błąd = deploy kończy się błędem (bez automatycznego wycofania).
 #
-# Zadania okresowe (przypomnienia o płatnościach, sprzątaniu, serwisie — `send_reminders`,
+# Zadania okresowe (przypomnienia o płatnościach, sprzątaniu, serwisie, śmieciach — `send_reminders`,
 # `clearsessions`, `prune_auth` — stare prośby o link i tokeny, `prune_usage` — statystyki
 # użytkowania starsze niż 180 dni): timer użytkownika systemd
 # (${SERVICE}-reminders.timer, co 15 min).
@@ -595,7 +595,8 @@ sleep 1
 "${SCTL[@]}" --no-pager --lines=5 status "${SERVICE}" || true
 
 # --- Zadania okresowe (timer użytkownika systemd, co 15 min) ---
-# Przypomnienia (zaległe płatności, sprzątanie niedziela 18:00 / dzień 08:00, serwis)
+# Przypomnienia (zaległe płatności, sprzątanie niedziela 18:00 / dzień 08:00, serwis,
+# wywóz śmieci od 18:00 dnia poprzedniego)
 # oraz czyszczenie wygasłych sesji Django.
 REMIND_SVC="${SERVICE}-reminders"
 write_unit "${REMIND_SVC}.service" "[Unit]

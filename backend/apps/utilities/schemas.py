@@ -522,9 +522,9 @@ class PeriodSummaryOut(Schema):
 
 
 class PeriodOut(PeriodSummaryOut):
-    """A period with its entries; ``shares`` are all of them for the owner, the own one for a
-    participant, who also gets the others in ``other_shares`` when the owner shares them.
-    ``missing_utilities``: active utilities without an entry (drafts only)."""
+    """A period with its entries; ``shares`` are all of them for the owner and the managers, the
+    own one for a participant, who also gets the others in ``other_shares`` when the owner shares
+    them. ``missing_utilities``: active utilities without an entry (drafts only)."""
 
     entries: list[EntryOut]
     shares: list[ShareOut]

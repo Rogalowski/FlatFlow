@@ -6,7 +6,7 @@ withDefaults(defineProps<{ severity?: 'info' | 'success' | 'warn' | 'error' }>()
 
 const STYLES = {
   info: ['border-line bg-canvas text-ink', Info],
-  success: ['border-sage/40 bg-leaf text-forest', CircleCheck],
+  success: ['border-ok/40 bg-ok-tint text-ink', CircleCheck],
   warn: ['border-warn/40 bg-warn-tint text-ink', TriangleAlert],
   error: ['border-alert/40 bg-alert-tint text-ink', CircleAlert],
 } as const
@@ -21,7 +21,7 @@ const STYLES = {
     <component
       :is="STYLES[severity][1]"
       class="mt-0.5 size-4 shrink-0"
-      :class="{ 'text-warn': severity === 'warn', 'text-alert': severity === 'error', 'text-sage': severity !== 'warn' && severity !== 'error' }"
+      :class="{ 'text-warn': severity === 'warn', 'text-alert': severity === 'error', 'text-ok': severity === 'success', 'text-accent': severity === 'info' }"
       aria-hidden="true"
     />
     <div class="min-w-0">

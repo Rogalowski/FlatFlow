@@ -6,20 +6,22 @@ from django.db.models import Q
 
 from apps.accounts.models import User
 from apps.apartments.access import get_membership
-from apps.apartments.models import Tenancy
+from apps.apartments.models import ApartmentModule, Tenancy
 from apps.core.errors import ApiError
 from apps.utilities.models import TenancyUtilityExclusion, UtilityService
 from apps.utilities.schemas import ExclusionIn
 
 
 def get_tenancy(user: User, tenancy_id: int, *, write: bool) -> Tenancy:
-    """The stay, if the user may see its exclusions (owner or the person) or change them (owner)."""
+    """The stay, if the user may see its exclusions (a manager or the person) or change them
+    (a manager)."""
     tenancy = Tenancy.objects.filter(pk=tenancy_id).first()
     if tenancy is None:
         raise ApiError(404, "not_found", "Not found")  # same answer as a foreign apartment
     membership = get_membership(user, tenancy.apartment_id)
-    if not membership.is_owner and (write or tenancy.user_id != user.pk):
-        raise ApiError(403, "owner_required", "Only the apartment owner can do this")
+    manages = membership.can_manage(ApartmentModule.BILLING)
+    if not manages and (write or tenancy.user_id != user.pk):
+        raise ApiError(403, "manager_required", "Only the owner or a manager can do this")
     return tenancy
 
 

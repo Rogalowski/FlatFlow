@@ -10,7 +10,7 @@ from django.db.models import Sum
 from apps.accounts.models import User
 from apps.accounts.naming import person_name
 from apps.apartments.access import Membership
-from apps.apartments.models import Apartment
+from apps.apartments.models import Apartment, ApartmentModule
 from apps.apartments.services import residents
 from apps.audit.services import Action, Module, diff, record, snapshot
 from apps.core.errors import ApiError
@@ -91,17 +91,21 @@ def _check_payer(apartment: Apartment, payer_id: int, on: date) -> User:
 def _check_entry(membership: Membership, entry_type: str, amount: Decimal) -> None:
     if entry_type not in (Entry.PURCHASE, Entry.ADJUSTMENT):
         raise ApiError(400, "invalid_entry_type", "Use equalize-join or rollover-year")
-    if entry_type == Entry.ADJUSTMENT and not membership.is_owner:
-        raise ApiError(403, "owner_required", "Only the apartment owner can add adjustments")
+    if entry_type == Entry.ADJUSTMENT and not membership.can_manage(ApartmentModule.EXPENSES):
+        raise ApiError(403, "manager_required", "Only the owner or a manager adds adjustments")
     if entry_type == Entry.PURCHASE and amount <= 0:
         raise ApiError(400, "invalid_amount", "A purchase must be more than 0")
 
 
 def add_expense(membership: Membership, user: User, data: ExpenseIn, today: date) -> SharedExpense:
-    """A participant adds his own purchases; the owner any resident's, and adjustments."""
+    """A participant adds his own purchases; a manager any resident's, and adjustments."""
     apartment = membership.apartment
     _check_entry(membership, data.entry_type, data.amount)
-    payer_id = data.paid_by_id if membership.is_owner and data.paid_by_id else user.pk
+    payer_id = (
+        data.paid_by_id
+        if membership.can_manage(ApartmentModule.EXPENSES) and data.paid_by_id
+        else user.pk
+    )
     payer = _check_payer(apartment, payer_id, data.expense_date)
     with transaction.atomic():
         expense = SharedExpense.objects.create(
@@ -165,17 +169,17 @@ def _tell_others(expense: SharedExpense, author: User, today: date) -> None:
 
 
 def _may_change(membership: Membership, user: User, expense: SharedExpense) -> None:
-    if membership.is_owner:
+    if membership.can_manage(ApartmentModule.EXPENSES):
         return
     if expense.created_by_id != user.pk or expense.entry_type != Entry.PURCHASE:
-        raise ApiError(403, "owner_required", "Only your own purchases can be changed")
+        raise ApiError(403, "manager_required", "Only your own purchases can be changed")
 
 
 def update_expense(
     membership: Membership, user: User, expense: SharedExpense, changes: dict[str, Any]
 ) -> SharedExpense:
     _may_change(membership, user, expense)
-    if "paid_by_id" in changes and not membership.is_owner:
+    if "paid_by_id" in changes and not membership.can_manage(ApartmentModule.EXPENSES):
         changes.pop("paid_by_id")
     before = snapshot(expense, LOGGED)
     for field, value in changes.items():
@@ -197,7 +201,7 @@ def delete_expense(membership: Membership, user: User, expense: SharedExpense) -
 
 
 def equalize_join(
-    apartment: Apartment, owner: User, user_id: int, year: int, today: date
+    apartment: Apartment, actor: User, user_id: int, year: int, today: date
 ) -> SharedExpense:
     """A newcomer starts at the lowest sum of the others (spec: Jacek 150, Przemek 120 -> 120),
     so he does not make up for purchases from before he moved in. Once per person and year."""
@@ -227,15 +231,15 @@ def equalize_join(
                 amount=amount,
                 description="Wyrównanie startowe / Join equalization",
                 entry_type=Entry.JOIN_EQUALIZATION,
-                created_by=owner,
+                created_by=actor,
             )
-            _log(owner, Action.CREATED, expense, {})
+            _log(actor, Action.CREATED, expense, {})
             return expense
     except IntegrityError as exc:  # a parallel request was first (one per person and year)
         raise ApiError(409, "already_equalized", "The person is already equalized") from exc
 
 
-def rollover_year(apartment: Apartment, owner: User, year: int, today: date) -> list[SharedExpense]:
+def rollover_year(apartment: Apartment, actor: User, year: int, today: date) -> list[SharedExpense]:
     """Close year N (from 1 December on): the residents of 31.12 carry only what they spent
     above the minimum into N + 1, so the queue stays fair without growing sums forever."""
     if today < date(year, 12, 1):
@@ -259,17 +263,17 @@ def rollover_year(apartment: Apartment, owner: User, year: int, today: date) -> 
                 amount=sums[person.pk] - lowest,
                 description=f"Przeniesienie z {year} / Carried over from {year}",
                 entry_type=Entry.YEAR_ROLLOVER,
-                created_by=owner,
+                created_by=actor,
             )
             for person in people
             if sums[person.pk] > lowest
         ]
         for expense in carried:
-            _log(owner, Action.CREATED, expense, {}, notify_others=False)
+            _log(actor, Action.CREATED, expense, {}, notify_others=False)
         if carried:  # one notice for the whole year, not one per person
             notify_members(
                 apartment,
-                owner,
+                actor,
                 "EXPENSES_ROLLOVER",
                 lambda language: {"label": f"{year} → {year + 1}", "details": ""},
                 day=today,

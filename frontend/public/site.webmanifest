@@ -1,10 +1,10 @@
 {
-  "name": "Kwaternik",
-  "short_name": "Kwaternik",
+  "name": "Mieszkownik",
+  "short_name": "Mieszkownik",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#F7F9F8",
-  "theme_color": "#1B4332",
+  "background_color": "#fbf4f3",
+  "theme_color": "#3b0f1c",
   "icons": [
     {
       "src": "/static/apple-touch-icon.png",

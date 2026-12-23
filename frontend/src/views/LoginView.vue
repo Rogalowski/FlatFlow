@@ -50,7 +50,7 @@ function again() {
 
 <template>
   <PublicCard>
-    <h1 class="text-3xl font-bold tracking-tight text-forest">
+    <h1 class="text-3xl font-extrabold tracking-tight text-brand">
       {{ t('auth.logIn') }}
     </h1>
     <p class="mt-2 mb-7 text-muted">
@@ -68,7 +68,7 @@ function again() {
       </UiAlert>
       <p v-if="devLink" class="mt-4 text-sm text-muted">
         {{ t('auth.devLink') }}
-        <a :href="devLink" class="block break-all font-medium text-sage hover:underline">{{ devLink }}</a>
+        <a :href="devLink" class="block break-all font-medium text-accent hover:underline">{{ devLink }}</a>
       </p>
       <UiButton variant="ghost" size="sm" class="mt-4" @click="again">
         {{ t('auth.otherEmail') }}
@@ -88,7 +88,7 @@ function again() {
     </form>
     <p v-if="session.config?.allow_public_signup" class="mt-6 text-center text-sm text-muted">
       {{ t('auth.noAccount') }}
-      <RouterLink :to="{ name: 'signup' }" class="font-medium text-sage hover:underline">
+      <RouterLink :to="{ name: 'signup' }" class="font-medium text-accent hover:underline">
         {{ t('auth.signUp') }}
       </RouterLink>
     </p>

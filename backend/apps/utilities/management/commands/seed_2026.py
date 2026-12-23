@@ -545,10 +545,11 @@ class Command(BaseCommand):
         ]
         for monday, who in sheet.weeks:
             iso = monday.isocalendar()
+            start = monday + timedelta(days=apartment.week_shift)
             slot = CleaningScheduleSlot.objects.create(
                 apartment=apartment,
-                week_start=monday,
-                week_end=monday + timedelta(days=6),
+                week_start=start,
+                week_end=start + timedelta(days=6),
                 iso_year=iso.year,
                 iso_week=iso.week,
                 is_skipped=who == NOBODY,

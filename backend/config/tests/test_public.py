@@ -20,7 +20,7 @@ def test_a_guest_gets_the_polish_home_page_with_its_seo_tags(
     assert response.status_code == 200
     page = response.content.decode()
     assert '<html lang="pl">' in page
-    assert "<title>Rachunki, zakupy i sprzątanie we wspólnym mieszkaniu · Kwaternik</title>" in page
+    assert "<title>Domowe rachunki, zakupy, sprzątanie i serwis · Mieszkownik</title>" in page
     assert f'<link rel="canonical" href="{SITE}/">' in page
     assert f'<link rel="alternate" hreflang="en" href="{SITE}/en/">' in page
     assert f'<link rel="alternate" hreflang="x-default" href="{SITE}/">' in page
@@ -30,7 +30,11 @@ def test_a_guest_gets_the_polish_home_page_with_its_seo_tags(
     assert "main-abc123.js" not in page
     assert '<div id="app">' not in page
     assert 'href="/login"' in page
-    assert "Do Kwaternika dołącza się z&nbsp;zaproszenia" in page
+    assert "Do Mieszkownika dołącza się z&nbsp;zaproszenia" in page
+    for title in ("Rodzina", "Współlokatorzy", "Wynajem", "Wywóz śmieci"):  # stage 13
+        assert f">{title}</h3>" in page, title
+    assert "Za darmo, bez KSeF i&nbsp;abonamentu" in page
+    assert not re.search(r"\bQR\b", page)
     assert 'href="/signup"' not in page  # private mode
     assert 'href="/prywatnosc"' in page
     assert "noindex" not in page
@@ -54,7 +58,7 @@ def test_signup_and_the_english_pages(
     assert "zaproszenia" not in home
     english = client.get("/en/").content.decode()
     assert '<html lang="en">' in english
-    assert "Flat-sharing without the arguments over bills, shopping and cleaning" in english
+    assert "Everything about your home in&nbsp;one&nbsp;place" in english
     assert "Create an account" in english
     assert 'href="#faq"' in english  # the sections of the page
     # A logged-in user: the app at "/", the button "Open the app" on the English page
@@ -68,17 +72,33 @@ def test_the_privacy_policy_in_both_languages(db: None, client: Client, vite_bui
     polish = client.get("/prywatnosc")
     assert polish.status_code == 200
     text = polish.content.decode()
-    assert "Polityka prywatności serwisu Kwaternik" in text
+    assert "Polityka prywatności serwisu Mieszkownik" in text
     assert "Prezesa Urzędu Ochrony Danych Osobowych" in text
     assert f'<link rel="alternate" hreflang="en" href="{SITE}/en/privacy">' in text
     english = client.get("/en/privacy").content.decode()
-    assert "Kwaternik privacy policy" in english
+    assert "Mieszkownik privacy policy" in english
     assert f'<link rel="canonical" href="{SITE}/en/privacy">' in english
     assert 'href="/prywatnosc" lang="pl"' in english  # the footer: the same page in Polish
     assert client.post("/prywatnosc").status_code == 405
     # /en/ is not the app's: /en gets its slash, an unknown English page is a 404
     assert client.get("/en")["Location"] == "/en/"
     assert client.get("/en/nothing").status_code == 404
+
+
+def test_the_donation_link_only_when_configured(
+    db: None, client: Client, vite_build: Path, settings: Settings
+) -> None:
+    assert client.get("/api/config/").json()["donate_url"] == ""
+    assert "Postaw kawę" not in client.get("/").content.decode()
+    settings.DONATE_URL = "https://buycoffee.to/mieszkownik"
+    assert client.get("/api/config/").json()["donate_url"] == settings.DONATE_URL
+    for path, label in (("/", "Postaw kawę"), ("/en/privacy", "Buy me a coffee")):
+        page = client.get(path).content.decode()
+        link = f'<a href="{settings.DONATE_URL}" target="_blank" rel="noopener noreferrer"'
+        assert link in page and label in page, path
+    # The home page asks for it in the section "Za darmo" too, not only in the footer
+    assert client.get("/").content.decode().count(link) == 2
+    assert "Wpłata jest dobrowolna" in client.get("/").content.decode()
 
 
 def test_no_page_shows_oversized_icons_before_its_stylesheet(
@@ -89,7 +109,7 @@ def test_no_page_shows_oversized_icons_before_its_stylesheet(
         page = client.get(path).content.decode()
         assert '<link rel="stylesheet" href="/static/assets/public-def456.css"' in page, path
         assert "<script" not in page, path  # the styles do not wait for a script
-        assert 'rel="icon" href="/static/favicon.svg?v=3"' in page, path
+        assert 'rel="icon" href="/static/favicon.svg?v=4"' in page, path
         icons = re.findall(r"<svg\b[^>]*>", page)
         assert icons, path
         for icon in icons:

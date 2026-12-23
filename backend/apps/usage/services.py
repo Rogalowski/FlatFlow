@@ -95,7 +95,7 @@ def stats(days: int, now: datetime) -> dict[str, Any]:
     ]
     return {
         "days": days,
-        "users_total": User.objects.filter(is_active=True).count(),
+        "users_total": User.objects.filter(is_active=True, has_account=True).count(),
         "active_1": _active(now, 1),
         "active_7": _active(now, 7),
         "active_30": _active(now, 30),

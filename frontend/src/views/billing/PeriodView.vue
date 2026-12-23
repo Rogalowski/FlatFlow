@@ -1,7 +1,8 @@
 <script setup lang="ts">
 /**
  * One billing period: header (dates, reading date, rent), the utilities with their readings and
- * soft warnings, the shares. The owner edits a draft, recalculates, publishes and reopens it.
+ * soft warnings, the shares. The owner or a manager edits a draft, recalculates, publishes and
+ * reopens it. A family has the costs alone (stage 13): no shares, payment date or notification.
  */
 import { ArrowLeft, FileText, Pencil, Plus, RotateCcw, Send, Trash2, TriangleAlert } from '@lucide/vue'
 import UiButton from '@/components/ui/UiButton.vue'
@@ -46,7 +47,7 @@ watch([path, () => session.profileVersion], period.reload, { immediate: true })
 
 const p = computed(() => period.data.value)
 const draft = computed(() => p.value?.status === 'DRAFT')
-const owner = computed(() => session.isOwner)
+const owner = computed(() => session.canManage('BILLING'))
 const editing = ref(false)
 const entryDialog = ref(false)
 const entry = ref<Entry | null>(null)
@@ -145,7 +146,7 @@ async function confirmPublish() {
 
 function reopen() {
   confirm.require({
-    message: t('billing.reopenConfirm'),
+    message: t(session.isFamily ? 'billing.family.reopenConfirm' : 'billing.reopenConfirm'),
     accept: () =>
       run(() => call(api.POST('/api/apartments/{apartment_id}/billing-periods/{period_id}/reopen/', { params: { path: path.value } }))),
   })
@@ -181,7 +182,7 @@ function remove() {
     <template v-if="p">
       <header class="card flex flex-col gap-3 p-5">
         <div class="flex flex-wrap items-center gap-3">
-          <h1 class="text-xl font-semibold text-forest">
+          <h1 class="text-xl font-semibold text-brand">
             {{ p.label }}
           </h1>
           <StatusTag :status="p.status" />
@@ -200,7 +201,7 @@ function remove() {
             </dt>
             <dd>{{ day(p.reading_date) }}</dd>
           </div>
-          <div>
+          <div v-if="!session.isFamily">
             <dt class="text-muted">
               {{ t('billing.dueDate') }}
             </dt>
@@ -211,7 +212,7 @@ function remove() {
               {{ t('billing.type') }}
             </dt>
             <dd>
-              {{ t(`billing.periodType.${p.period_type}`) }}<template v-if="p.include_rent">
+              {{ t(`billing.periodType.${p.period_type}`) }}<template v-if="p.include_rent && !session.isFamily">
                 · {{ t('billing.withRent') }}
               </template>
             </dd>
@@ -223,7 +224,7 @@ function remove() {
         <RouterLink
           v-if="!draft"
           :to="{ name: 'reports', params: { apartmentId: session.apartmentId }, query: { year: p.year, month: p.month } }"
-          class="inline-flex items-center gap-1 self-start text-sm font-medium text-sage hover:text-forest"
+          class="inline-flex items-center gap-1 self-start text-sm font-medium text-accent hover:text-brand"
         >
           <FileText class="size-4" aria-hidden="true" />
           {{ t('reports.monthReport') }}
@@ -309,7 +310,7 @@ function remove() {
         </ul>
       </section>
 
-      <section v-if="owner" class="card p-5">
+      <section v-if="owner && !session.isFamily" class="card p-5">
         <h2 class="mb-3 font-semibold">
           {{ t('billing.shares') }}
         </h2>
@@ -347,7 +348,7 @@ function remove() {
               <tr
                 v-for="s in p.shares"
                 :key="s.id"
-                class="cursor-pointer hover:bg-canvas focus:bg-leaf focus:outline-none"
+                class="cursor-pointer hover:bg-canvas focus:bg-tint focus:outline-none"
                 tabindex="0"
                 @click="shareId = s.id"
                 @keydown.enter="shareId = s.id"
@@ -401,10 +402,10 @@ function remove() {
       </section>
 
       <section v-else-if="p.shares[0]" class="card @container p-5">
-        <p v-if="rentsShared" class="mb-3 rounded-lg bg-leaf px-3 py-2 text-xs text-muted">
+        <p v-if="rentsShared" class="mb-3 rounded-lg bg-tint px-3 py-2 text-xs text-muted">
           {{ t('billing.rentsShared') }}
         </p>
-        <SharePanel :share="p.shares[0]" :period="p" :apartment="apartment.current" @changed="period.reload" />
+        <SharePanel :share="p.shares[0]" :period="p" :apartment="apartment.current" :on-changed="period.reload" />
       </section>
 
       <section v-if="others.length" class="card p-5">
@@ -475,7 +476,7 @@ function remove() {
         :header="t('billing.share')"
         @update:visible="(open) => { if (!open) shareId = null }"
       >
-        <SharePanel v-if="share" :share="share" :period="p" :apartment="apartment.current" @changed="period.reload" />
+        <SharePanel v-if="share" :share="share" :period="p" :apartment="apartment.current" :on-changed="period.reload" />
       </UiDialog>
 
       <UiDialog v-model:visible="publishing" :header="t('billing.publish')" width="sm">
@@ -484,15 +485,20 @@ function remove() {
             <TriangleAlert class="size-4 shrink-0 text-warn" />
             {{ t('billing.publishUnread', { names: unread.join(', ') }) }}
           </p>
-          <label class="flex flex-col gap-1.5 text-sm font-medium">
-            {{ t('billing.dueDate') }}
-            <input v-model="publish.due_date" type="date" class="field">
-            <span class="text-xs font-normal text-muted">{{ t('billing.dueDateHint') }}</span>
-          </label>
-          <label class="flex items-center gap-2 text-sm font-medium">
-            <input v-model="publish.notify" type="checkbox" class="check">
-            {{ t('billing.notifyTenants') }}
-          </label>
+          <p v-if="session.isFamily" class="text-sm">
+            {{ t('billing.family.publishHint') }}
+          </p>
+          <template v-else>
+            <label class="flex flex-col gap-1.5 text-sm font-medium">
+              {{ t('billing.dueDate') }}
+              <input v-model="publish.due_date" type="date" class="field">
+              <span class="text-xs font-normal text-muted">{{ t('billing.dueDateHint') }}</span>
+            </label>
+            <label class="flex items-center gap-2 text-sm font-medium">
+              <input v-model="publish.notify" type="checkbox" class="check">
+              {{ t('billing.notifyTenants') }}
+            </label>
+          </template>
           <div class="flex justify-end gap-2">
             <UiButton variant="ghost" @click="publishing = false">
               {{ t('common.cancel') }}

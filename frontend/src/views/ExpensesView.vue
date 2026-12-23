@@ -2,6 +2,7 @@
 /**
  * Shared shopping, a list separate from the utilities: the year's purchases, each resident's
  * running total with the queue (the lowest total buys next) and, for the owner, closing the year.
+ * A family (stage 13) has no queue: the purchases and who spent how much.
  */
 import { Pencil, Plus, Trash2 } from '@lucide/vue'
 import UiButton from '@/components/ui/UiButton.vue'
@@ -49,6 +50,8 @@ const reloads = ref(0)
 watch(() => data.data.value, () => (reloads.value += 1))
 
 const residents = computed(() => data.data.value?.summary.residents ?? [])
+/** In a family only who bought something: a small child has no bar. */
+const spenders = computed(() => (session.isFamily ? residents.value.filter((r) => compare(r.total, '0') !== 0) : residents.value))
 /** The backend closes a year from 1 December of that year on (design N7 of stage 3). */
 const canClose = computed(() => year.value < thisYear || (year.value === thisYear && today().slice(5, 7) === '12'))
 const highest = computed(() => residents.value.reduce((top, r) => (compare(r.total, top) > 0 ? r.total : top), '0'))
@@ -68,7 +71,7 @@ const busy = ref(false)
 
 function canChange(e: Expense): boolean {
   // As the backend: a participant changes the purchases he entered himself
-  return session.isOwner || (e.created_by_id === session.me?.id && e.entry_type === 'PURCHASE')
+  return session.canManage('EXPENSES') || (e.created_by_id === session.me?.id && e.entry_type === 'PURCHASE')
 }
 
 function edit(e: Expense | null) {
@@ -89,7 +92,7 @@ async function save() {
     expense_date: form.expense_date,
     amount: form.amount,
     description: form.description.trim(),
-    ...(session.isOwner && form.paid_by_id ? { paid_by_id: form.paid_by_id } : {}),
+    ...(session.canManage('EXPENSES') && form.paid_by_id ? { paid_by_id: form.paid_by_id } : {}),
   }
   busy.value = true
   try {
@@ -104,7 +107,7 @@ async function save() {
       await call(
         api.POST('/api/apartments/{apartment_id}/expenses/', {
           params: { path: { apartment_id } },
-          body: { ...fields, ...(session.isOwner ? { entry_type: form.entry_type } : {}) },
+          body: { ...fields, ...(session.canManage('EXPENSES') ? { entry_type: form.entry_type } : {}) },
         }),
       )
     }
@@ -171,7 +174,7 @@ function rollover() {
 
 <template>
   <section class="flex flex-col gap-4">
-    <PageHeader :title="t('expenses.title')" :description="t('pages.expenses')" photo="kitchen">
+    <PageHeader :title="t('expenses.title')" :description="t(session.isFamily ? 'pages.family.expenses' : 'pages.expenses')" photo="kitchen">
       <UiSelect v-model="year" class="w-auto" :options="years" :aria-label="t('expenses.year')" />
       <UiButton @click="edit(null)">
         <Plus class="size-4" />
@@ -188,7 +191,7 @@ function rollover() {
       <section class="card p-5">
         <div class="mb-3 flex flex-wrap items-baseline justify-between gap-2">
           <h2 class="font-semibold">
-            {{ t('expenses.balance', { year: data.data.value.summary.billing_year }) }}
+            {{ t(session.isFamily ? 'expenses.spentIn' : 'expenses.balance', { year: data.data.value.summary.billing_year }) }}
           </h2>
           <span class="num text-sm text-muted">{{ t('expenses.total', { amount: money(data.data.value.summary.total, lang) }) }}</span>
         </div>
@@ -196,11 +199,11 @@ function rollover() {
           {{ t('expenses.noResidents') }}
         </p>
         <ul class="flex flex-col gap-3">
-          <li v-for="r in residents" :key="r.user_id">
+          <li v-for="r in spenders" :key="r.user_id">
             <div class="flex items-center justify-between gap-2 text-sm">
-              <span class="inline-flex items-center gap-1.5" :class="r.is_next ? 'font-semibold text-forest' : ''">
-                <PersonBadge :name="r.display_name" :color="r.color_hex" :bold="r.is_next" />
-                <span v-if="r.is_next" class="rounded-full bg-leaf px-2 py-0.5 text-xs text-sage">{{ t('expenses.next') }}</span>
+              <span class="inline-flex items-center gap-1.5" :class="r.is_next && !session.isFamily ? 'font-semibold text-brand' : ''">
+                <PersonBadge :name="r.display_name" :color="r.color_hex" :bold="r.is_next && !session.isFamily" />
+                <span v-if="r.is_next && !session.isFamily" class="rounded-full bg-tint px-2 py-0.5 text-xs text-accent">{{ t('expenses.next') }}</span>
               </span>
               <span class="num font-medium">{{ money(r.total, lang) }}</span>
             </div>
@@ -209,7 +212,7 @@ function rollover() {
             </div>
           </li>
         </ul>
-        <div v-if="session.isOwner && canClose" class="mt-4 border-t border-line pt-3 text-right">
+        <div v-if="session.canManage('EXPENSES') && canClose && !session.isFamily" class="mt-4 border-t border-line pt-3 text-right">
           <UiButton variant="outline" size="sm" @click="rollover">
             {{ t('expenses.rollover', { next: year + 1 }) }}
           </UiButton>
@@ -310,12 +313,12 @@ function rollover() {
           {{ t('expenses.what') }}
           <input v-model="form.description" maxlength="200" class="field">
         </label>
-        <template v-if="session.isOwner">
+        <template v-if="session.canManage('EXPENSES')">
           <label class="flex flex-col gap-1.5 text-sm font-medium">
             {{ t('expenses.who') }}
             <UiSelect v-model="form.paid_by_id" :options="residents.map((o) => ({ value: o.user_id, label: o.display_name }))" />
           </label>
-          <label v-if="!expense" class="flex flex-col gap-1.5 text-sm font-medium">
+          <label v-if="!expense && !session.isFamily" class="flex flex-col gap-1.5 text-sm font-medium">
             {{ t('expenses.kind') }}
             <UiSelect v-model="form.entry_type" :options="entryTypes" />
           </label>

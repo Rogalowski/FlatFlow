@@ -2,11 +2,13 @@
 inclusion: always
 ---
 
-# Produkt: Kwaternik (nazwa kodowa FlatFlow)
+# Produkt: Mieszkownik (nazwa kodowa FlatFlow)
 
-Kwaternik to dwujęzyczna (PL/EN) aplikacja webowa do rozliczania mediów i najmu, wspólnych zakupów
-domowych, kalendarza sprzątania i serwisu w jednym lub wielu mieszkaniach. Zastępuje arkusz
-`NaKrzywka_Wydatki_Sprzątanko.xlsx`. Multi-tenant od dnia 1: jednostką izolacji jest `Apartment`.
+Mieszkownik to dwujęzyczna (PL/EN), darmowa aplikacja webowa do rozliczania mediów i najmu, wspólnych
+zakupów domowych, kalendarza sprzątania, serwisu i wywozu śmieci w jednym lub wielu mieszkaniach. Jest
+dla rodzin, współlokatorów i wynajmujących: przy tworzeniu mieszkania wybiera się jego rodzaj i
+potrzebne części (Etap 13). Bez KSeF, faktur i płatności online; utrzymanie wspiera dobrowolna wpłata
+(`DONATE_URL`). Zastępuje arkusz `NaKrzywka_Wydatki_Sprzątanko.xlsx`. Multi-tenant od dnia 1: jednostką izolacji jest `Apartment`.
 Start w trybie prywatnym (`ALLOW_PUBLIC_SIGNUP=False`).
 
 Użytkownik (Jacek) jest jedynym developerem i właścicielem produktu, a w danych startowych także
@@ -45,15 +47,23 @@ właścicielem-mieszkańcem (`OWNER_RESIDENT`) mieszkania „Na Krzywka”.
 6. **PL/EN:** żadnych polskich stringów zahardkodowanych w komponentach Vue (`vue-i18n`). Maile,
    powiadomienia i PDF w `User.preferred_language`. Błędy API niosą stabilny `code`, który
    tłumaczy frontend.
-7. **UI tylko Light Mode (Biophilic Modern):** Canvas `#F7F9F8`, Surface `#FFFFFF`, Border
-   `#E2E8E5`, Primary Forest `#1B4332`, Botanical Sage `#2D6A4F`, Leaf Tint `#E8F3EE`, Charcoal Ink
-   `#111815`, Architectural Gray `#5C6B64`, Amber `#D97706`, Red `#DC2626`; liczby w tabelach
-   `tabular-nums`.
+7. **UI: tylko tokeny z `frontend/src/styles/main.css`, jasny i ciemny motyw** (decyzje usera, Etap 13
+   D13–D14, zamiast zielonej palety i Light Mode ze specyfikacji): Canvas `#FBF4F3`, Surface `#FFFFFF`,
+   Line `#ECDFE0`, Brand `#3B0F1C`, Accent `#93304F`, Tint `#FDEAEE`, Ink `#2B0B15`, Muted `#705860`,
+   OK `#1C7047`, Warn `#A04A00`, Alert `#C81E1E`; liczby w tabelach `tabular-nums`.
 
 ## Niezmienniki domenowe
 
-- Dwie odrębne listy finansowe: Media/Najem (edytuje tylko Owner, Participant ma podgląd) i
-  Wspólne zakupy (`SharedExpense`, dodają wszyscy aktywni) nigdy nie mieszają się w jednym saldzie.
+- Rodzaj mieszkania (`Apartment.kind`, Etap 13): `FAMILY` — same koszty domu (bez udziałów, czynszu,
+  terminów i wpłat, pokoje ukryte, zakupy bez kolejki); `SHARED` — rozliczenie jak w wynajmie, prowadzi
+  jeden z mieszkańców; `RENTAL` — domyślny i dla mieszkań sprzed Etapu 13. `Apartment.modules`: co
+  najmniej jedna część; wyłączona znika z menu i pulpitu i nie wysyła przypomnień, dane zostają.
+- Współprowadzący (`Tenancy.manages`: lista części, tylko `FAMILY` i `SHARED`): edytuje zaznaczone części
+  (media z taryfami, zakupy, sprzątanie, serwis, śmieci), w pozostałych może tyle, co każdy. Osoby, numer konta, rodzaj, części, usunięcie i przekazanie: tylko Owner.
+- Osoba bez konta (`User.has_account=False`, tylko `FAMILY`): samo imię, bez logowania i wiadomości; po
+  dopisaniu e-maila dostaje zaproszenie. Nazwisko i telefon wymagane tylko od lokatora w `RENTAL`.
+- Dwie odrębne listy finansowe: Media/Najem (edytuje Owner albo współprowadzący mediów, Participant ma
+  podgląd) i Wspólne zakupy (`SharedExpense`, dodają wszyscy aktywni) nigdy nie mieszają się w jednym saldzie.
 - Owner może mieć `Tenancy` z rolą `OWNER_RESIDENT` (wlicza się do mediów, zakupów, sprzątania)
   albo zarządzać lokalem z zewnątrz (bez `Tenancy`, zero kosztów).
 - Lokatorów nigdy się nie usuwa: koniec pobytu = `end_date` + `status=ARCHIVED`.
@@ -66,9 +76,14 @@ właścicielem-mieszkańcem (`OWNER_RESIDENT`) mieszkania „Na Krzywka”.
 - `BillingPeriod` nie ma `unique(apartment, year, month)` (podokresy). `MeterReading.value_before`
   podpowiada się, ale zawsze jest edytowalne (miękkie ostrzeżenie przy luce, np. marzec → kwiecień).
 - `include_rent` domyślnie `False`; publikacja ustawia `due_date = +7 dni`; wpłaty częściowe
-  `UNPAID → PARTIAL → PAID`; QR ZBP na `remaining_amount`.
+  `UNPAID → PARTIAL → PAID`. Bez kodu QR (Etap 13 D7, zamiast QR ZBP ze specyfikacji): numer konta,
+  odbiorca, tytuł i BLIK z „Kopiuj”.
 - Zakupy: `JOIN_EQUALIZATION` przy wprowadzce, `YEAR_ROLLOVER` na nowy rok.
-- Sprzątanie tygodniowe (pon–nd); `assigned_date=None` = cały tydzień. Zamiana (decyzja usera,
+- Wywóz śmieci (`WastePickup`): gotowe daty, nie reguła; dodawanie „co N tygodni”, własne daty albo
+  plik `.ics` czytany w przeglądarce. Przypomnienie od 18:00 dnia poprzedniego, raz na osobę i dzień,
+  do mieszkańców z kontem.
+- Sprzątanie tygodniowe, od dnia `Apartment.week_starts_on` (domyślnie poniedziałek; zmiana przesuwa cały
+  grafik); `assigned_date=None` = cały tydzień. Zamiana (decyzja usera,
   Etap 10 H4, zamiast „dopiero akceptacja podmienia” ze specyfikacji) ustawia się w grafiku od
   razu, adresat potwierdza albo odrzuca (In-App + Email); odrzucenie lub wycofanie przywraca
   poprzedni stan. Mieszkaniec sam rezerwuje dyżur; właściciel nadpisuje bez pytania albo prosi o

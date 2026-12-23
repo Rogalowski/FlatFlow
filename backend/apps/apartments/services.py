@@ -3,6 +3,7 @@
 import io
 import logging
 import warnings
+from collections.abc import Iterable
 from datetime import date, timedelta
 from decimal import Decimal
 from smtplib import SMTPException
@@ -19,9 +20,23 @@ from PIL import Image, ImageOps, UnidentifiedImageError
 
 from apps.accounts.colors import ensure_apartment_user_color
 from apps.accounts.models import MagicLoginToken, User
-from apps.accounts.services import check_rate_limit, end_sessions, get_or_create_user, send_link
+from apps.accounts.services import (
+    check_rate_limit,
+    create_person,
+    end_sessions,
+    get_or_create_user,
+    give_account,
+    send_link,
+)
 from apps.apartments.access import Membership, is_locked_out, may_create_apartment
-from apps.apartments.models import Apartment, OwnershipTransfer, Room, Tenancy
+from apps.apartments.models import (
+    Apartment,
+    ApartmentKind,
+    ApartmentModule,
+    OwnershipTransfer,
+    Room,
+    Tenancy,
+)
 from apps.apartments.schemas import (
     ApartmentIn,
     RemoveIn,
@@ -35,6 +50,8 @@ from apps.core.allocation import allocate
 from apps.core.errors import ApiError
 from apps.notifications.models import Notification
 from apps.notifications.services import notify, notify_members
+from apps.utilities.models import UtilityParticipantShare
+from apps.utilities.services.billing import PUBLISHED_STATES
 
 Event = Notification.Event
 
@@ -54,16 +71,78 @@ WORDS = {
     "pl": {"room": "Pokój", "from": "Od", "until": "Do"},
     "en": {"room": "Room", "from": "From", "until": "Until"},
 }
+# The room made with a family's or a shared apartment (stage 13)
+FIRST_ROOM = {
+    ApartmentKind.FAMILY: {"pl": "Dom", "en": "Home"},
+    ApartmentKind.SHARED: {"pl": "Pokój 1", "en": "Room 1"},
+}
 
 
 # --- Apartments --------------------------------------------------------------------------------
 
 
-def create_apartment(user: User, data: ApartmentIn) -> Apartment:
-    """In private mode only staff and existing owners create apartments, not invited tenants."""
+def create_apartment(user: User, data: ApartmentIn, today: date) -> Apartment:
+    """In private mode only staff and existing owners create apartments, not invited tenants.
+    A family's and a shared apartment starts with one room (weight 1.0000) and its creator
+    living there: in a family from 1 January (earlier bills of the year can be typed in), among
+    flatmates from the first day of the month. A rental starts empty."""
     if not may_create_apartment(user):
         raise ApiError(403, "apartment_creation_not_allowed", "Only owners can create apartments")
-    return Apartment.objects.create(owner=user, **data.model_dump())
+    with transaction.atomic():
+        apartment = Apartment.objects.create(owner=user, **data.model_dump())
+        if apartment.kind in FIRST_ROOM:
+            room = _first_room(apartment, user.preferred_language)
+            start = today.replace(day=1)
+            if apartment.is_family:
+                start = start.replace(month=1)
+            _new_tenancy(room, user, start, None, None, today)
+    return apartment
+
+
+def _first_room(apartment: Apartment, language: str) -> Room:
+    names = FIRST_ROOM[ApartmentKind(apartment.kind)]
+    return Room.objects.create(
+        apartment=apartment, name=names.get(language, names["pl"]), cost_weight=Decimal(1)
+    )
+
+
+def update_apartment(apartment: Apartment, changes: dict[str, Any]) -> Apartment:
+    """The settings. Money owed must not get out of sight: a change to a family (no shares) or
+    switching the bills off waits until they are paid (409 ``unpaid_shares``). The other way,
+    a person without an account would get bills nobody reads: first an e-mail or the end of the
+    stay (409 ``people_without_account``). In a rental only the owner edits, so the managers lose
+    the role for good, not until the next change. A family does not see the rooms: without one it
+    gets its first."""
+    kind = changes.get("kind", apartment.kind)
+    with transaction.atomic():
+        _lock(apartment.pk)
+        hides = (kind == ApartmentKind.FAMILY and not apartment.is_family) or (
+            apartment.uses(ApartmentModule.BILLING)
+            and ApartmentModule.BILLING not in changes.get("modules", apartment.modules)
+        )
+        if hides and _unpaid_shares(apartment).exists():
+            raise ApiError(409, "unpaid_shares", "There are bills not paid in full")
+        if apartment.is_family and kind != ApartmentKind.FAMILY:
+            living = _not_ended(apartment.tenancies.all(), timezone.localdate())
+            if living.filter(user__has_account=False).exists():
+                raise ApiError(409, "people_without_account", "Somebody has no e-mail address")
+        for field, value in changes.items():
+            setattr(apartment, field, value)
+        apartment.save(update_fields=list(changes))
+        if kind == ApartmentKind.RENTAL:
+            apartment.tenancies.update(manages=[])
+        if apartment.is_family and not apartment.rooms.filter(is_active=True).exists():
+            _first_room(apartment, apartment.owner.preferred_language)
+    return apartment
+
+
+def _unpaid_shares(apartment: Apartment) -> QuerySet[UtilityParticipantShare]:
+    """Published shares not paid in full, and those of a reopened month paid in part."""
+    Share = UtilityParticipantShare
+    return Share.objects.filter(billing_period__apartment=apartment).filter(
+        Q(payment_status=Share.PaymentStatus.PARTIAL)
+        | Q(payment_status=Share.PaymentStatus.UNPAID, billing_period__status__in=PUBLISHED_STATES)
+    )
 
 
 def _lock(apartment_id: int) -> None:
@@ -71,19 +150,31 @@ def _lock(apartment_id: int) -> None:
     Apartment.objects.select_for_update().filter(pk=apartment_id).first()
 
 
+def is_kept(apartment: Apartment) -> bool:
+    """An apartment with history (bills, purchases) or with somebody else is never deleted. The
+    owner's own stay and people added by name only (no account) do not count: a trial apartment
+    can go."""
+    others = apartment.tenancies.exclude(user=apartment.owner_id).filter(user__has_account=True)
+    return (
+        others.exists() or apartment.billing_periods.exists() or apartment.shared_expenses.exists()
+    )
+
+
 def delete_apartment(apartment: Apartment) -> None:
-    """Only an apartment without stays, billing periods and purchases can go (history is never
-    deleted); the cover file goes after the row is gone for good."""
-    if (
-        apartment.tenancies.exists()
-        or apartment.billing_periods.exists()
-        or apartment.shared_expenses.exists()
-    ):
+    """Only an apartment that is not kept (``is_kept``) can go, with the owner's stay and the
+    people without accounts; the cover file goes after the row is gone for good."""
+    if is_kept(apartment):
         raise ApiError(409, "apartment_has_tenancies", "The apartment has tenancies or bills")
     cover, storage = apartment.cover_image.name, apartment.cover_image.storage
     try:
         with transaction.atomic():
+            _lock(apartment.pk)
+            apartment.cleaning_slots.all().delete()  # its duties protect their duty types
+            nameless = User.objects.filter(tenancies__apartment=apartment, has_account=False)
+            people = list(nameless.values_list("pk", flat=True))
+            apartment.tenancies.filter(Q(user=apartment.owner) | Q(user__in=people)).delete()
             apartment.delete()
+            User.objects.filter(pk__in=people).delete()
             if cover:
                 transaction.on_commit(lambda: storage.delete(cover))
     except ProtectedError as exc:  # a row added between the check and the delete
@@ -187,9 +278,12 @@ def delete_room(room: Room) -> None:
 
 
 def visible_rooms(membership: Membership, user: User) -> QuerySet[Room]:
-    """All rooms for the owner, the participant's own rooms otherwise."""
+    """All rooms (weights, base rents) for the owner and the managers of the bills, the
+    participant's own rooms otherwise."""
     rooms = membership.apartment.rooms.all()
-    return rooms if membership.is_owner else rooms.filter(tenancies__user=user).distinct()
+    if membership.can_manage(ApartmentModule.BILLING):
+        return rooms
+    return rooms.filter(tenancies__user=user).distinct()
 
 
 # --- Tenancies ---------------------------------------------------------------------------------
@@ -214,10 +308,11 @@ def _not_ended(tenancies: QuerySet[Tenancy], today: date) -> QuerySet[Tenancy]:
 
 
 def visible_tenancies(membership: Membership, user: User, today: date) -> QuerySet[Tenancy]:
-    """All stays for the owner. A participant living here sees their own stays and the active
-    co-tenants; a former tenant only their own history."""
+    """All stays, also past and future ones, for the owner and the managers of the bills (parts of
+    a month) and of the rota (weeks ahead). A participant living here sees their own stays and the
+    active co-tenants; a former tenant only their own history."""
     tenancies = membership.apartment.tenancies.select_related("room", "user", "apartment")
-    if membership.is_owner:
+    if membership.manages & {ApartmentModule.BILLING, ApartmentModule.CLEANING}:
         return tenancies
     own = Q(user=user)
     if not _not_ended(tenancies.filter(own), today).exists():
@@ -266,7 +361,13 @@ def save_tenancy(tenancy: Tenancy, today: date) -> Tenancy:
 
 
 def _new_tenancy(
-    room: Room, user: User, start: date, end: date | None, rent: Decimal | None, today: date
+    room: Room,
+    user: User,
+    start: date,
+    end: date | None,
+    rent: Decimal | None,
+    today: date,
+    manages: Iterable[str] = (),
 ) -> Tenancy:
     if not room.is_active:
         raise ApiError(400, "room_inactive", "The room is not active")
@@ -282,22 +383,48 @@ def _new_tenancy(
         end_date=end,
         monthly_rent=rent,
         status=Tenancy.Status.ACTIVE,
+        manages=list(manages) if role == Tenancy.Role.TENANT else [],
     )
     return save_tenancy(tenancy, today)
 
 
+def _person(apartment: Apartment, data: TenancyCreateIn | ReplaceIn) -> User:
+    """The account of a new resident. A tenant of a rental needs a last name and a phone (D6 of
+    stage 13); only in a family a person may come without an e-mail (D5): a name, no account."""
+    if data.email is None:
+        if not apartment.is_family:
+            raise ApiError(400, "email_required", "An e-mail address is needed")
+        return create_person(data.display_name, data.preferred_language)
+    tenant = data.email != apartment.owner.email
+    if apartment.kind == ApartmentKind.RENTAL and tenant and not (data.last_name and data.phone):
+        raise ApiError(400, "person_data_required", "A tenant needs a last name and a phone")
+    return get_or_create_user(
+        data.email,
+        data.display_name,
+        data.preferred_language,
+        data.last_name or "",
+        data.phone or "",
+    )
+
+
+def _check_managers(apartment: Apartment, manages: Iterable[str] | None) -> None:
+    if manages and apartment.kind == ApartmentKind.RENTAL:
+        raise ApiError(400, "no_managers_in_rental", "In a rental only the owner edits")
+
+
 def add_tenancy(apartment: Apartment, data: TenancyCreateIn, today: date) -> Tenancy:
     """New stay of a person (an existing account or a new one) in a room, with an invitation."""
+    _check_managers(apartment, data.manages)
     room = apartment.rooms.filter(pk=data.room_id).first()
     if room is None:
         raise ApiError(404, "not_found", "Room not found")
     rent = data.monthly_rent if "monthly_rent" in data.model_fields_set else room.base_rent_monthly
     with transaction.atomic():
-        user = get_or_create_user(
-            data.email, data.display_name, data.preferred_language, data.last_name, data.phone
+        user = _person(apartment, data)
+        tenancy = _new_tenancy(
+            room, user, data.start_date, data.end_date, rent, today, data.manages
         )
-        tenancy = _new_tenancy(room, user, data.start_date, data.end_date, rent, today)
-    if data.send_invite and tenancy.role == Tenancy.Role.TENANT:
+    if data.send_invite and tenancy.role == Tenancy.Role.TENANT and user.has_account:
         _invite_after_commit(user, apartment)
     _tell(tenancy, "TENANCY_STARTED", tenancy.start_date, today)
     return tenancy
@@ -328,18 +455,32 @@ def _tell(tenancy: Tenancy, kind: str, day: date, today: date) -> None:
     )
 
 
-def update_tenancy(tenancy: Tenancy, changes: dict[str, Any], today: date) -> Tenancy:
-    """Dates and rent; the owner may also fill an empty last name or phone of the person (K9 of
-    stage 7), never overwrite one (409 ``profile_field_set``)."""
-    profile = {f: changes.pop(f) for f in ("last_name", "phone") if f in changes}
+def update_tenancy(tenancy: Tenancy, changes: dict[str, Any], today: date, ip: str = "") -> Tenancy:
+    """Dates, rent and the parts the person manages; the owner may also fill an empty last name or
+    phone of the person (K9 of stage 7), never overwrite one (409 ``profile_field_set``). A person
+    without an account (D5 of stage 13) is renamed by the owner; an ``email`` gives them an account
+    and invites them."""
+    _check_managers(tenancy.apartment, changes.get("manages"))
+    email = changes.pop("email", None)
+    profile = {f: changes.pop(f) for f in ("display_name", "last_name", "phone") if f in changes}
     if profile and tenancy.user.removed_at is not None:  # the anonymization stays (K6)
         raise ApiError(409, "account_removed", "The account was deleted")
-    if any(getattr(tenancy.user, field) for field in profile):
+    renamed = {"display_name"} if not tenancy.user.has_account else set()
+    if any(getattr(tenancy.user, field) for field in profile.keys() - renamed):
         raise ApiError(409, "profile_field_set", "Only the person changes a filled field")
+    if email is not None:
+        if tenancy.user.has_account:
+            raise ApiError(409, "email_set", "Only the person changes their e-mail")
+        if tenancy.status == Tenancy.Status.ARCHIVED:
+            raise ApiError(409, "tenancy_archived", "The tenancy is archived")
+        # The answer tells whether the address has an account: every attempt counts
+        check_rate_limit(f"person:{tenancy.apartment.owner_id}", ip)
     old_end = tenancy.end_date
     for field, value in changes.items():
         setattr(tenancy, field, value)
     with transaction.atomic():
+        if email is not None:
+            give_account(tenancy.user, email)
         if profile:
             for field, value in profile.items():
                 setattr(tenancy.user, field, value)
@@ -348,7 +489,9 @@ def update_tenancy(tenancy: Tenancy, changes: dict[str, Any], today: date) -> Te
         new_end = saved.end_date
         if new_end is not None and (old_end is None or new_end < old_end):
             _leave_duties(saved, new_end)  # an earlier end: the later duties go too (H8)
-        return saved
+    if email is not None:
+        _invite_after_commit(saved.user, saved.apartment)
+    return saved
 
 
 def archive_tenancy(tenancy: Tenancy, end_date: date, today: date) -> Tenancy:
@@ -415,11 +558,9 @@ def replace_tenancy(tenancy: Tenancy, data: ReplaceIn, today: date) -> tuple[Ten
     rent = data.monthly_rent if "monthly_rent" in data.model_fields_set else room.base_rent_monthly
     with transaction.atomic():
         archive_tenancy(tenancy, data.end_date, today)
-        user = get_or_create_user(
-            data.email, data.display_name, data.preferred_language, data.last_name, data.phone
-        )
+        user = _person(room.apartment, data)
         new = _new_tenancy(room, user, start, None, rent, today)
-    if data.send_invite and new.role == Tenancy.Role.TENANT:
+    if data.send_invite and new.role == Tenancy.Role.TENANT and user.has_account:
         _invite_after_commit(user, room.apartment)
     _tell(new, "TENANCY_STARTED", start, today)
     return tenancy, new
@@ -440,6 +581,8 @@ def invite(tenancy: Tenancy) -> None:
         raise ApiError(409, "tenancy_archived", "The tenancy is archived")
     if tenancy.user_id == tenancy.apartment.owner_id:
         raise ApiError(400, "owner_tenancy", "The owner needs no invitation")
+    if not tenancy.user.has_account:
+        raise ApiError(400, "email_required", "Add the person's e-mail address first")
     since = timezone.now() - timedelta(minutes=settings.MAGIC_LINK_RATE_WINDOW_MINUTES)
     recent = tenancy.user.magic_tokens.filter(
         purpose=MagicLoginToken.Purpose.INVITE, created_at__gte=since
@@ -487,7 +630,7 @@ def offer_transfer(
     apartment: Apartment, owner: User, data: TransferIn, ip: str
 ) -> OwnershipTransfer:
     """Offer the apartment to the account with ``data.email`` (a new one is made with the
-    person's data); it moves when that person accepts. One waiting offer per apartment."""
+    person's name); it moves when that person accepts. One waiting offer per apartment."""
     if data.email == owner.email:
         raise ApiError(400, "transfer_to_self", "The apartment is already yours")
     # Before anything about the address: a waiting offer or the limits must not tell whether
@@ -501,9 +644,9 @@ def offer_transfer(
         raise ApiError(429, "rate_limited", "Too many transfer offers today")
     check_rate_limit(f"transfer:{owner.pk}", ip)
     recipient = User.objects.filter(email=data.email).first()
-    if recipient is None and not (data.display_name and data.last_name and data.phone):
-        raise ApiError(400, "transfer_needs_person", "A new account needs name, last name, phone")
-    if recipient is not None and not recipient.is_active:
+    if recipient is None and not data.display_name:
+        raise ApiError(400, "transfer_needs_person", "A new account needs a name")
+    if recipient is not None and not (recipient.is_active and recipient.has_account):
         raise ApiError(400, "transfer_inactive_user", "The account cannot take the apartment")
     try:
         with transaction.atomic():
@@ -633,7 +776,7 @@ def _hand_over(apartment: Apartment, old: User, new: User, today: date) -> None:
     )
     # The role follows who owns the apartment, for every stay (also the archived ones: the
     # old owner can then be cut off). The new owner pays no rent to himself
-    apartment.tenancies.filter(user=old).update(role=Tenancy.Role.TENANT)
-    apartment.tenancies.filter(user=new).update(role=Tenancy.Role.OWNER_RESIDENT)
+    apartment.tenancies.filter(user=old).update(role=Tenancy.Role.TENANT, manages=[])
+    apartment.tenancies.filter(user=new).update(role=Tenancy.Role.OWNER_RESIDENT, manages=[])
     _not_ended(apartment.tenancies.filter(user=new), today).update(monthly_rent=None)
     ensure_apartment_user_color(new, apartment)

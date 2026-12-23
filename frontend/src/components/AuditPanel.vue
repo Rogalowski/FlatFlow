@@ -115,13 +115,13 @@ function label(entry: Entry): string {
   <section :class="plain ? 'border-t border-line' : 'card'">
     <button
       type="button"
-      class="flex w-full items-center gap-2 text-left font-semibold text-forest"
+      class="flex w-full items-center gap-2 text-left font-semibold text-brand"
       :class="plain ? 'py-2 text-sm' : 'px-5 py-3'"
       :aria-expanded="open"
       :aria-controls="bodyId"
       @click="toggle"
     >
-      <History class="size-4 text-sage" />
+      <History class="size-4 text-accent" />
       <span class="mr-auto">{{ title || t('audit.title') }}</span>
       <ChevronDown class="size-4 transition-transform" :class="open ? 'rotate-180' : ''" />
     </button>

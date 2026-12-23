@@ -32,9 +32,10 @@ const form = reactive({
 })
 
 const assigned = computed(() => props.assignment?.users ?? [])
+/** Only who can answer: a person without an account (a child in a family) has nowhere to. */
 const people = computed(() =>
   props.assignment
-    ? residentsOfWeek(props.tenancies, props.assignment.week_start).filter((p) => !assigned.value.some((u) => u.id === p.id))
+    ? residentsOfWeek(props.tenancies.filter((x) => x.has_account), props.assignment.week_start).filter((p) => !assigned.value.some((u) => u.id === p.id))
     : [],
 )
 /** Their pending duties (that are theirs and not mine) I could take in exchange. */

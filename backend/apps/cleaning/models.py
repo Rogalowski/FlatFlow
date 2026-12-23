@@ -1,4 +1,4 @@
-"""Weekly cleaning calendar: duties, weeks (Mon-Sun), assignments and swap requests."""
+"""Weekly cleaning calendar: duties, weeks, assignments and swap requests."""
 
 from typing import TYPE_CHECKING
 
@@ -33,7 +33,8 @@ class CleaningDutyType(models.Model):
 
 
 class CleaningScheduleSlot(models.Model):
-    """One week (Monday to Sunday) of the calendar; ``is_skipped`` is the sheet's 'NIKT'."""
+    """One week of the calendar, from ``Apartment.week_starts_on`` (Monday by default);
+    ``is_skipped`` is the sheet's 'NIKT'."""
 
     apartment = models.ForeignKey(
         Apartment, on_delete=models.CASCADE, related_name="cleaning_slots"

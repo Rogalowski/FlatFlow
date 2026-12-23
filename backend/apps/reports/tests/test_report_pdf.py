@@ -198,7 +198,7 @@ def test_english_and_the_endpoint(
     assert response.status_code == 200
     assert response["Content-Type"] == "application/pdf"
     assert response["Content-Disposition"] == (
-        'attachment; filename="kwaternik-na-krzywka-report-2026-08.pdf"'
+        'attachment; filename="mieszkownik-na-krzywka-report-2026-08.pdf"'
     )
     assert response.content.startswith(b"%PDF-")
     assert b"Report 08/2026" in response.content  # the title in her language

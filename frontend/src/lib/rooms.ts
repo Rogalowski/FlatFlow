@@ -9,6 +9,7 @@ export type Room =
   | 'desk'
   | 'hall'
   | 'armchair'
+  | 'yard'
   | 'cover-modern'
   | 'cover-green'
   | 'cover-loft'

@@ -990,7 +990,7 @@
             }
           }
         },
-        "description": "New stay; mails an invitation (``send_invite``) unless the person is the owner.",
+        "description": "New stay; mails an invitation (``send_invite``) unless the person is the owner or has no\ne-mail address (only in a family).",
         "tags": [
           "apartments"
         ],
@@ -2765,37 +2765,6 @@
         ]
       }
     },
-    "/api/shares/{share_id}/payment-qr/": {
-      "get": {
-        "operationId": "apps_utilities_api_payment_qr",
-        "summary": "Payment Qr",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "share_id",
-            "schema": {
-              "title": "Share Id",
-              "type": "integer"
-            },
-            "required": true
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        },
-        "description": "SVG of the ZBP bank-transfer QR code for the amount still to pay.",
-        "tags": [
-          "utilities"
-        ],
-        "security": [
-          {
-            "SessionAuth": []
-          }
-        ]
-      }
-    },
     "/api/shares/{share_id}/export-pdf/": {
       "get": {
         "operationId": "apps_utilities_api_export_pdf",
@@ -3809,6 +3778,47 @@
         ]
       }
     },
+    "/api/apartments/{apartment_id}/cleaning-week/": {
+      "put": {
+        "operationId": "apps_cleaning_api_set_week_start",
+        "summary": "Set Week Start",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "apartment_id",
+            "schema": {
+              "title": "Apartment Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "description": "Another first day of the week; every week of the calendar moves to it.",
+        "tags": [
+          "cleaning"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WeekIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
     "/api/apartments/{apartment_id}/cleaning-slots/generate-rotation/": {
       "post": {
         "operationId": "apps_cleaning_api_generate_rotation",
@@ -4130,7 +4140,7 @@
             }
           }
         },
-        "description": "Tick a duty off (DONE) - the assigned people or the owner.",
+        "description": "Tick a duty off (DONE) - the assigned people or a manager.",
         "tags": [
           "cleaning"
         ],
@@ -4290,7 +4300,7 @@
             }
           }
         },
-        "description": "Swaps the user asked for, was asked about or owns the apartment of; optionally of one\napartment and in one status (the calendar asks for its own).",
+        "description": "Swaps the user asked for, was asked about or manages the apartment of; optionally of one\napartment and in one status (the calendar asks for its own).",
         "tags": [
           "cleaning"
         ],
@@ -4650,6 +4660,287 @@
           },
           "required": true
         },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
+    "/api/apartments/{apartment_id}/waste/": {
+      "get": {
+        "operationId": "apps_waste_api_list_pickups",
+        "summary": "List Pickups",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "apartment_id",
+            "schema": {
+              "title": "Apartment Id",
+              "type": "integer"
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "date_from",
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Date From"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "date_to",
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Date To"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PickupOut"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            }
+          }
+        },
+        "description": "The collections of the range, soonest first; by default from today on.",
+        "tags": [
+          "waste"
+        ],
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      },
+      "post": {
+        "operationId": "apps_waste_api_add_pickups",
+        "summary": "Add Pickups",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "apartment_id",
+            "schema": {
+              "title": "Apartment Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PickupsAddedOut"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "waste"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PickupsIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      },
+      "delete": {
+        "operationId": "apps_waste_api_clear_upcoming",
+        "summary": "Clear Upcoming",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "apartment_id",
+            "schema": {
+              "title": "Apartment Id",
+              "type": "integer"
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "fraction",
+            "schema": {
+              "description": "The kinds of the Polish sorting system; ``OTHER`` has a name of its own (``label``).",
+              "enum": [
+                "MIXED",
+                "PLASTIC",
+                "PAPER",
+                "GLASS",
+                "BIO",
+                "ASH",
+                "BULKY",
+                "OTHER"
+              ],
+              "title": "WasteFraction",
+              "type": "string"
+            },
+            "required": true,
+            "description": "The kinds of the Polish sorting system; ``OTHER`` has a name of its own (``label``)."
+          },
+          {
+            "in": "query",
+            "name": "label",
+            "schema": {
+              "default": "",
+              "title": "Label",
+              "type": "string"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PickupsRemovedOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "Every upcoming collection of one kind; the past ones stay.",
+        "tags": [
+          "waste"
+        ],
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
+    "/api/apartments/{apartment_id}/waste/{pickup_id}/": {
+      "patch": {
+        "operationId": "apps_waste_api_move_pickup",
+        "summary": "Move Pickup",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "apartment_id",
+            "schema": {
+              "title": "Apartment Id",
+              "type": "integer"
+            },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "pickup_id",
+            "schema": {
+              "title": "Pickup Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PickupOut"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "waste"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PickupPatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      },
+      "delete": {
+        "operationId": "apps_waste_api_delete_pickup",
+        "summary": "Delete Pickup",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "apartment_id",
+            "schema": {
+              "title": "Apartment Id",
+              "type": "integer"
+            },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "pickup_id",
+            "schema": {
+              "title": "Pickup Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "tags": [
+          "waste"
+        ],
         "security": [
           {
             "SessionAuth": []
@@ -5201,12 +5492,17 @@
             },
             "title": "Languages",
             "type": "array"
+          },
+          "donate_url": {
+            "title": "Donate Url",
+            "type": "string"
           }
         },
         "required": [
           "app_name",
           "allow_public_signup",
-          "languages"
+          "languages",
+          "donate_url"
         ],
         "title": "ConfigOut",
         "type": "object"
@@ -5244,6 +5540,28 @@
         ],
         "title": "EmailIn",
         "type": "object"
+      },
+      "ApartmentKind": {
+        "description": "Who uses it (D1 of stage 13): it decides about shares, rent and who may edit.",
+        "enum": [
+          "FAMILY",
+          "SHARED",
+          "RENTAL"
+        ],
+        "title": "ApartmentKind",
+        "type": "string"
+      },
+      "ApartmentModule": {
+        "description": "The parts of the app an apartment uses. A part switched off is not shown and sends no\nreminders; its data stays.",
+        "enum": [
+          "BILLING",
+          "EXPENSES",
+          "CLEANING",
+          "MAINTENANCE",
+          "WASTE"
+        ],
+        "title": "ApartmentModule",
+        "type": "string"
       },
       "MeOut": {
         "properties": {
@@ -5322,6 +5640,7 @@
         "type": "object"
       },
       "MembershipOut": {
+        "description": "``manages``: the parts the person edits (the owner all, a manager the ones given to them);\nthe settings are the owner's. ``week_starts_on``: the first day of a cleaning week, 0 =\nMonday.",
         "properties": {
           "id": {
             "title": "Id",
@@ -5334,12 +5653,37 @@
           "is_owner": {
             "title": "Is Owner",
             "type": "boolean"
+          },
+          "manages": {
+            "items": {
+              "$ref": "#/components/schemas/ApartmentModule"
+            },
+            "title": "Manages",
+            "type": "array"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ApartmentKind"
+          },
+          "modules": {
+            "items": {
+              "$ref": "#/components/schemas/ApartmentModule"
+            },
+            "title": "Modules",
+            "type": "array"
+          },
+          "week_starts_on": {
+            "title": "Week Starts On",
+            "type": "integer"
           }
         },
         "required": [
           "id",
           "name",
-          "is_owner"
+          "is_owner",
+          "manages",
+          "kind",
+          "modules",
+          "week_starts_on"
         ],
         "title": "MembershipOut",
         "type": "object"
@@ -5380,17 +5724,6 @@
             "title": "Display Name",
             "type": "string"
           },
-          "last_name": {
-            "maxLength": 100,
-            "minLength": 1,
-            "title": "Last Name",
-            "type": "string"
-          },
-          "phone": {
-            "maxLength": 30,
-            "title": "Phone",
-            "type": "string"
-          },
           "preferred_language": {
             "allOf": [
               {
@@ -5402,9 +5735,7 @@
         },
         "required": [
           "email",
-          "display_name",
-          "last_name",
-          "phone"
+          "display_name"
         ],
         "title": "SignupIn",
         "type": "object"
@@ -5548,7 +5879,7 @@
         "type": "object"
       },
       "ApartmentCardOut": {
-        "description": "One apartment in the switcher; ``amount``: to collect (owner) or to pay (resident).",
+        "description": "One apartment in the switcher; ``amount``: to collect (owner) or to pay (resident),\n``null`` where nobody pays (a family, bills switched off).",
         "properties": {
           "id": {
             "title": "Id",
@@ -5565,6 +5896,9 @@
           "is_owner": {
             "title": "Is Owner",
             "type": "boolean"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ApartmentKind"
           },
           "role": {
             "title": "Role",
@@ -5586,8 +5920,15 @@
             "title": "Residents Count"
           },
           "amount": {
-            "title": "Amount",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount"
           },
           "overdue": {
             "title": "Overdue",
@@ -5609,6 +5950,7 @@
           "name",
           "address",
           "is_owner",
+          "kind",
           "role",
           "theme_preset",
           "residents_count",
@@ -5841,12 +6183,8 @@
             "title": "Has Duties",
             "type": "boolean"
           },
-          "weeks": {
-            "items": {
-              "$ref": "#/components/schemas/WeekOut"
-            },
-            "title": "Weeks",
-            "type": "array"
+          "week": {
+            "$ref": "#/components/schemas/WeekOut"
           },
           "unplanned_weeks": {
             "title": "Unplanned Weeks",
@@ -5873,7 +6211,7 @@
         },
         "required": [
           "has_duties",
-          "weeks",
+          "week",
           "unplanned_weeks",
           "current_done",
           "current_total",
@@ -5888,10 +6226,6 @@
             "format": "date",
             "title": "Today",
             "type": "string"
-          },
-          "is_owner": {
-            "title": "Is Owner",
-            "type": "boolean"
           },
           "utilities": {
             "$ref": "#/components/schemas/UtilitiesTileOut"
@@ -5912,6 +6246,9 @@
             "title": "Maintenance",
             "type": "array"
           },
+          "waste": {
+            "$ref": "#/components/schemas/WasteTileOut"
+          },
           "activity": {
             "items": {
               "$ref": "#/components/schemas/AuditOut"
@@ -5922,12 +6259,12 @@
         },
         "required": [
           "today",
-          "is_owner",
           "utilities",
           "payments",
           "expenses",
           "cleaning",
           "maintenance",
+          "waste",
           "activity"
         ],
         "title": "DashboardOut",
@@ -5952,7 +6289,7 @@
         "type": "object"
       },
       "ExpensesTileOut": {
-        "description": "``*_spent``: purchases only; ``ranking``: the yearly balance of the queue, highest first.",
+        "description": "``*_spent``: purchases only; ``next_user``: with his balance of the year in the queue.",
         "properties": {
           "billing_year": {
             "title": "Billing Year",
@@ -5975,21 +6312,13 @@
                 "type": "null"
               }
             ]
-          },
-          "ranking": {
-            "items": {
-              "$ref": "#/components/schemas/RankOut"
-            },
-            "title": "Ranking",
-            "type": "array"
           }
         },
         "required": [
           "billing_year",
           "year_spent",
           "month_spent",
-          "next_user",
-          "ranking"
+          "next_user"
         ],
         "title": "ExpensesTileOut",
         "type": "object"
@@ -6126,6 +6455,52 @@
         "title": "MonthCostOut",
         "type": "object"
       },
+      "OpenShareOut": {
+        "properties": {
+          "share_id": {
+            "title": "Share Id",
+            "type": "integer"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "display_name": {
+            "title": "Display Name",
+            "type": "string"
+          },
+          "color_hex": {
+            "title": "Color Hex",
+            "type": "string"
+          },
+          "due_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due Date"
+          },
+          "remaining_amount": {
+            "title": "Remaining Amount",
+            "type": "string"
+          }
+        },
+        "required": [
+          "share_id",
+          "label",
+          "display_name",
+          "color_hex",
+          "due_date",
+          "remaining_amount"
+        ],
+        "title": "OpenShareOut",
+        "type": "object"
+      },
       "OwnShareOut": {
         "properties": {
           "billing_period_id": {
@@ -6168,7 +6543,7 @@
         "type": "object"
       },
       "PaymentsTileOut": {
-        "description": "``own_*``: the user's own shares (he has a stay here); the rest: the owner's view of\nthe others' shares (``paid_count`` / ``share_count`` of the last published period).",
+        "description": "``own_*``: the user's own shares (he has a stay here); the rest: the owner's (or a\nmanager's) view of the others' shares (``paid_count`` / ``share_count`` of the last\npublished period; ``open``: the first of the ``open_count`` unpaid ones, the oldest term\nfirst).",
         "properties": {
           "own_due": {
             "anyOf": [
@@ -6213,28 +6588,6 @@
             ],
             "title": "To Collect"
           },
-          "overdue_amount": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Overdue Amount"
-          },
-          "overdue_count": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Overdue Count"
-          },
           "paid_count": {
             "anyOf": [
               {
@@ -6256,6 +6609,31 @@
               }
             ],
             "title": "Share Count"
+          },
+          "open_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Open Count"
+          },
+          "open": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/OpenShareOut"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Open"
           }
         },
         "required": [
@@ -6263,10 +6641,10 @@
           "own_overdue_count",
           "own_next",
           "to_collect",
-          "overdue_amount",
-          "overdue_count",
           "paid_count",
-          "share_count"
+          "share_count",
+          "open_count",
+          "open"
         ],
         "title": "PaymentsTileOut",
         "type": "object"
@@ -6292,6 +6670,34 @@
           "color_hex"
         ],
         "title": "PersonOut",
+        "type": "object"
+      },
+      "PickupOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "fraction": {
+            "$ref": "#/components/schemas/WasteFraction"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "fraction",
+          "label",
+          "date"
+        ],
+        "title": "PickupOut",
         "type": "object"
       },
       "RankOut": {
@@ -6334,16 +6740,6 @@
               }
             ]
           },
-          "previous": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/MonthCostOut"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
           "change_percent": {
             "anyOf": [
               {
@@ -6375,12 +6771,83 @@
         },
         "required": [
           "latest",
-          "previous",
           "change_percent",
           "series",
           "draft"
         ],
         "title": "UtilitiesTileOut",
+        "type": "object"
+      },
+      "WasteDayOut": {
+        "properties": {
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "pickups": {
+            "items": {
+              "$ref": "#/components/schemas/PickupOut"
+            },
+            "title": "Pickups",
+            "type": "array"
+          }
+        },
+        "required": [
+          "date",
+          "pickups"
+        ],
+        "title": "WasteDayOut",
+        "type": "object"
+      },
+      "WasteFraction": {
+        "description": "The kinds of the Polish sorting system; ``OTHER`` has a name of its own (``label``).",
+        "enum": [
+          "MIXED",
+          "PLASTIC",
+          "PAPER",
+          "GLASS",
+          "BIO",
+          "ASH",
+          "BULKY",
+          "OTHER"
+        ],
+        "title": "WasteFraction",
+        "type": "string"
+      },
+      "WasteTileOut": {
+        "description": "The next days of collection; ``ends_soon``: time to add the next timetable\n(``last_date`` ``null``: the calendar is empty).",
+        "properties": {
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/WasteDayOut"
+            },
+            "title": "Days",
+            "type": "array"
+          },
+          "last_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Date"
+          },
+          "ends_soon": {
+            "title": "Ends Soon",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "days",
+          "last_date",
+          "ends_soon"
+        ],
+        "title": "WasteTileOut",
         "type": "object"
       },
       "WeekOut": {
@@ -6430,6 +6897,16 @@
           "name": {
             "title": "Name",
             "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ApartmentKind"
+          },
+          "modules": {
+            "items": {
+              "$ref": "#/components/schemas/ApartmentModule"
+            },
+            "title": "Modules",
+            "type": "array"
           },
           "address": {
             "title": "Address",
@@ -6502,6 +6979,8 @@
         "required": [
           "id",
           "name",
+          "kind",
+          "modules",
           "address",
           "billing_day",
           "default_payment_due_days",
@@ -6538,6 +7017,22 @@
             "minLength": 1,
             "title": "Name",
             "type": "string"
+          },
+          "kind": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ApartmentKind"
+              }
+            ],
+            "default": "RENTAL"
+          },
+          "modules": {
+            "items": {
+              "$ref": "#/components/schemas/ApartmentModule"
+            },
+            "minItems": 1,
+            "title": "Modules",
+            "type": "array"
           },
           "address": {
             "default": "",
@@ -6646,6 +7141,31 @@
               }
             ],
             "title": "Name"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ApartmentKind"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "modules": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ApartmentModule"
+                },
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Modules"
           },
           "address": {
             "anyOf": [
@@ -7007,7 +7527,7 @@
         "type": "object"
       },
       "TenancyOut": {
-        "description": "A stay. For a co-tenant the private fields are ``null``: e-mail, last name, phone and rent\nare visible to the owner and to the person themselves (the rent also when the owner shares\nrents with the residents, R1 of stage 8), the access flags only to the owner. A deleted\naccount (``account_removed``) has no contact data for anybody.",
+        "description": "A stay. For a co-tenant the private fields are ``null``: e-mail, last name, phone and rent\nare visible to the owner and to the person themselves (the rent also when the owner shares\nrents with the residents, R1 of stage 8), the access flags only to the owner. A deleted\naccount (``account_removed``) has no contact data for anybody, nor has a person without an\naccount (``has_account``).",
         "properties": {
           "id": {
             "title": "Id",
@@ -7069,6 +7589,17 @@
           "role": {
             "title": "Role",
             "type": "string"
+          },
+          "manages": {
+            "items": {
+              "$ref": "#/components/schemas/ApartmentModule"
+            },
+            "title": "Manages",
+            "type": "array"
+          },
+          "has_account": {
+            "title": "Has Account",
+            "type": "boolean"
           },
           "start_date": {
             "format": "date",
@@ -7141,6 +7672,8 @@
           "last_name",
           "phone",
           "role",
+          "manages",
+          "has_account",
           "start_date",
           "end_date",
           "monthly_rent",
@@ -7153,16 +7686,23 @@
         "type": "object"
       },
       "TenancyCreateIn": {
-        "description": "New stay; ``monthly_rent`` omitted = the room's base rent, ``null`` = no rent. Last name\nand phone are required (K7 of stage 7); an existing account keeps what it has.",
+        "description": "New stay; ``monthly_rent`` omitted = the room's base rent, ``null`` = no rent. A tenant of\na rental needs a last name and a phone, everybody outside a family an e-mail (D5, D6 of stage\n13); an existing account keeps what it has.",
         "properties": {
           "room_id": {
             "title": "Room Id",
             "type": "integer"
           },
           "email": {
-            "maxLength": 254,
-            "title": "Email",
-            "type": "string"
+            "anyOf": [
+              {
+                "maxLength": 254,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
           },
           "display_name": {
             "maxLength": 100,
@@ -7171,15 +7711,29 @@
             "type": "string"
           },
           "last_name": {
-            "maxLength": 100,
-            "minLength": 1,
-            "title": "Last Name",
-            "type": "string"
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Name"
           },
           "phone": {
-            "maxLength": 30,
-            "title": "Phone",
-            "type": "string"
+            "anyOf": [
+              {
+                "maxLength": 30,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
           },
           "preferred_language": {
             "allOf": [
@@ -7225,21 +7779,26 @@
             "default": true,
             "title": "Send Invite",
             "type": "boolean"
+          },
+          "manages": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ApartmentModule"
+            },
+            "title": "Manages",
+            "type": "array"
           }
         },
         "required": [
           "room_id",
-          "email",
           "display_name",
-          "last_name",
-          "phone",
           "start_date"
         ],
         "title": "TenancyCreateIn",
         "type": "object"
       },
       "TenancyPatch": {
-        "description": "``last_name`` / ``phone``: the owner fills an empty field of the person (K9).",
+        "description": "``last_name`` / ``phone``: the owner fills an empty field of the person (K9); ``email``:\na person without an account gets one and an invitation; ``display_name``: only of a person\nwithout an account (nobody else can correct it).",
         "properties": {
           "start_date": {
             "anyOf": [
@@ -7279,6 +7838,45 @@
               }
             ],
             "title": "Monthly Rent"
+          },
+          "manages": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ApartmentModule"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Manages"
+          },
+          "display_name": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Display Name"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "maxLength": 254,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
           },
           "last_name": {
             "anyOf": [
@@ -7348,9 +7946,16 @@
             "type": "string"
           },
           "email": {
-            "maxLength": 254,
-            "title": "Email",
-            "type": "string"
+            "anyOf": [
+              {
+                "maxLength": 254,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
           },
           "display_name": {
             "maxLength": 100,
@@ -7359,15 +7964,29 @@
             "type": "string"
           },
           "last_name": {
-            "maxLength": 100,
-            "minLength": 1,
-            "title": "Last Name",
-            "type": "string"
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Name"
           },
           "phone": {
-            "maxLength": 30,
-            "title": "Phone",
-            "type": "string"
+            "anyOf": [
+              {
+                "maxLength": 30,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
           },
           "preferred_language": {
             "allOf": [
@@ -7412,10 +8031,7 @@
         },
         "required": [
           "end_date",
-          "email",
-          "display_name",
-          "last_name",
-          "phone"
+          "display_name"
         ],
         "title": "ReplaceIn",
         "type": "object"
@@ -7523,7 +8139,7 @@
         "type": "object"
       },
       "TransferIn": {
-        "description": "The next owner by e-mail. An address without an account needs the person's name, last\nname and phone (K5, K7 of stage 7); an existing account keeps its data.",
+        "description": "The next owner by e-mail. An address without an account needs the person's name (K5 of\nstage 7, D6 of stage 13); an existing account keeps its data.",
         "properties": {
           "email": {
             "maxLength": 254,
@@ -8808,7 +9424,7 @@
         "type": "object"
       },
       "PeriodOut": {
-        "description": "A period with its entries; ``shares`` are all of them for the owner, the own one for a\nparticipant, who also gets the others in ``other_shares`` when the owner shares them.\n``missing_utilities``: active utilities without an entry (drafts only).",
+        "description": "A period with its entries; ``shares`` are all of them for the owner and the managers, the\nown one for a participant, who also gets the others in ``other_shares`` when the owner shares\nthem. ``missing_utilities``: active utilities without an entry (drafts only).",
         "properties": {
           "id": {
             "title": "Id",
@@ -10478,7 +11094,7 @@
         "type": "object"
       },
       "SlotIn": {
-        "description": "``week_start`` must be a Monday.",
+        "description": "``week_start``: the first day of a week of this apartment (a Monday by default).",
         "properties": {
           "week_start": {
             "format": "date",
@@ -10504,8 +11120,24 @@
         "title": "SlotIn",
         "type": "object"
       },
+      "WeekIn": {
+        "description": "The first day of a cleaning week: 0 = Monday ... 6 = Sunday.",
+        "properties": {
+          "week_starts_on": {
+            "maximum": 6,
+            "minimum": 0,
+            "title": "Week Starts On",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "week_starts_on"
+        ],
+        "title": "WeekIn",
+        "type": "object"
+      },
       "RotationIn": {
-        "description": "``weeks`` weeks from ``week_start`` (a Monday), ``people_per_week`` people in turn from\n``user_ids`` (default: the residents of the first week, longest stay first).",
+        "description": "``weeks`` weeks from ``week_start`` (as in ``SlotIn``), ``people_per_week`` people in turn\nfrom ``user_ids`` (default: the residents of the first week, longest stay first).",
         "properties": {
           "week_start": {
             "format": "date",
@@ -10703,7 +11335,7 @@
         "type": "object"
       },
       "BookingIn": {
-        "description": "A resident takes a duty for himself (H6 of stage 10): ``assigned_date`` omitted = the\nwhole week starting on ``week_start`` (a Monday).",
+        "description": "A resident takes a duty for himself (H6 of stage 10): ``assigned_date`` omitted = the\nwhole week starting on ``week_start`` (as in ``SlotIn``).",
         "properties": {
           "week_start": {
             "format": "date",
@@ -10856,7 +11488,7 @@
         "type": "object"
       },
       "SwapIn": {
-        "description": "``target_assignment_id``: a duty of the target given in exchange (optional).\n``from_user_id``: only the owner, for one of the assigned people (his request, H5 of stage\n10, with ``message`` as the note); default: the requester himself.",
+        "description": "``target_assignment_id``: a duty of the target given in exchange (optional).\n``from_user_id``: only a manager, for one of the assigned people (his request, H5 of stage\n10, with ``message`` as the note); default: the requester himself.",
         "properties": {
           "source_assignment_id": {
             "title": "Source Assignment Id",
@@ -11068,6 +11700,95 @@
           }
         },
         "title": "MarkDoneIn",
+        "type": "object"
+      },
+      "PickupsAddedOut": {
+        "description": "``skipped``: the ones already in the calendar.",
+        "properties": {
+          "added": {
+            "title": "Added",
+            "type": "integer"
+          },
+          "skipped": {
+            "title": "Skipped",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "added",
+          "skipped"
+        ],
+        "title": "PickupsAddedOut",
+        "type": "object"
+      },
+      "PickupIn": {
+        "description": "``label``: the name of the waste, only (and always) for ``OTHER``.",
+        "properties": {
+          "fraction": {
+            "$ref": "#/components/schemas/WasteFraction"
+          },
+          "label": {
+            "default": "",
+            "maxLength": 80,
+            "title": "Label",
+            "type": "string"
+          },
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "fraction",
+          "date"
+        ],
+        "title": "PickupIn",
+        "type": "object"
+      },
+      "PickupsIn": {
+        "properties": {
+          "pickups": {
+            "items": {
+              "$ref": "#/components/schemas/PickupIn"
+            },
+            "maxItems": 200,
+            "minItems": 1,
+            "title": "Pickups",
+            "type": "array"
+          }
+        },
+        "required": [
+          "pickups"
+        ],
+        "title": "PickupsIn",
+        "type": "object"
+      },
+      "PickupsRemovedOut": {
+        "properties": {
+          "removed": {
+            "title": "Removed",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "removed"
+        ],
+        "title": "PickupsRemovedOut",
+        "type": "object"
+      },
+      "PickupPatch": {
+        "properties": {
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "date"
+        ],
+        "title": "PickupPatch",
         "type": "object"
       },
       "Action": {
@@ -11328,6 +12049,7 @@
           "EXPENSES",
           "CLEANING",
           "MAINTENANCE",
+          "WASTE",
           "ACCOUNT"
         ],
         "title": "Category",

@@ -150,7 +150,7 @@ function remove(r: Room) {
     </div>
     <p
       class="mt-3 flex items-center gap-1.5 text-sm"
-      :class="sameDecimal(weightSum, '1') ? 'text-sage' : 'text-warn'"
+      :class="sameDecimal(weightSum, '1') ? 'text-ok' : 'text-warn'"
     >
       <TriangleAlert v-if="!sameDecimal(weightSum, '1')" class="size-4" />
       {{ t('settings.weightSum', { sum: fixed(weightSum, 4, lang) }) }}

@@ -69,7 +69,7 @@ function release(event: MouseEvent) {
   <dialog
     ref="dialog"
     :aria-labelledby="header ? title : undefined"
-    class="max-w-none overflow-y-auto overscroll-contain border border-line bg-surface p-0 text-ink shadow-xl backdrop:bg-ink/40"
+    class="max-w-none overflow-y-auto overscroll-contain border border-line bg-surface p-0 text-ink shadow-xl backdrop:bg-black/50"
     :class="side ? 'my-0 mr-0 ml-auto h-dvh max-h-dvh w-full rounded-none sm:w-[34rem]' : ['m-auto max-h-[92dvh] w-[calc(100vw-1.5rem)] rounded-xl', WIDTHS[width]]"
     @cancel.prevent="visible = false"
     @pointerdown="press"
@@ -77,7 +77,7 @@ function release(event: MouseEvent) {
   >
     <template v-if="visible">
       <header class="sticky top-0 z-10 flex items-center gap-3 border-b border-line bg-surface px-5 py-3">
-        <h2 :id="title" class="mr-auto font-semibold text-forest">
+        <h2 :id="title" class="mr-auto font-semibold text-brand">
           {{ header }}
         </h2>
         <button

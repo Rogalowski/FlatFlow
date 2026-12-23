@@ -62,6 +62,11 @@ export function day(iso: string | null | undefined): string {
   return `${date}.${month}.${year}`
 }
 
+/** A calendar date in words: `czwartek, 24 grudnia`, `Thursday 24 December`. */
+export function longDay(iso: string, locale: Locale): string {
+  return new Intl.DateTimeFormat(TAGS[locale], { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(iso))
+}
+
 /** A moment (ISO with time zone) in local time: `DD.MM.YYYY HH:MM`. */
 export function moment(iso: string | null | undefined): string {
   if (!iso) return DASH

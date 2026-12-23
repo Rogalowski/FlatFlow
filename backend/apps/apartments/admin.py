@@ -10,9 +10,11 @@ class RoomInline(admin.TabularInline):
 
 @admin.register(Apartment)
 class ApartmentAdmin(admin.ModelAdmin):
-    """Apartments with their rooms inline."""
+    """Apartments with their rooms inline. The first day of the week only through the app: it moves
+    the whole cleaning calendar."""
 
     list_display = ("name", "owner", "theme_preset", "created_at")
+    readonly_fields = ("week_starts_on",)
     inlines = (RoomInline,)
 
 

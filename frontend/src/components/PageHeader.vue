@@ -17,7 +17,7 @@ defineProps<{ title: string; description?: string; photo: Room }>()
     >
     <div class="relative flex flex-col gap-4 p-5 sm:p-6 md:min-h-40 md:pr-[46%]">
       <div class="pr-20 md:pr-0">
-        <h1 class="text-2xl font-bold tracking-tight text-balance text-forest sm:text-3xl">
+        <h1 class="text-2xl font-extrabold tracking-tight text-balance text-brand sm:text-3xl">
           {{ title }}
         </h1>
         <p v-if="description" class="mt-1.5 text-sm text-pretty text-muted">

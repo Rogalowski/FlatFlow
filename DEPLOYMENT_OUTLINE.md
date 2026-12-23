@@ -65,11 +65,11 @@
 4. **Komendy pomocnicze (`config/management/commands/`):**
    - `runserver.py` — dedykowany domyślny port lokalny dla FlatFlow (np. `40088`, aby nie kolidował z `40077` Imponderium).
    - `backup_alert.py` — powiadomienie właściciela o nieudanym backupie bazy.
-   - `send_reminders.py` (wymagany w specyfikacji FlatFlow) — wywoływany cyklicznie przez timer `systemd --user`: zaległe wpłaty po `due_date`, harmonogram sprzątania (niedziela 18:00 + konkretny dzień 08:00), alerty serwisowe (7 dni przed i po terminie, max co 14 dni).
+   - `send_reminders.py` (wymagany w specyfikacji FlatFlow) — wywoływany cyklicznie przez timer `systemd --user`: zaległe wpłaty po `due_date`, harmonogram sprzątania (niedziela 18:00 + konkretny dzień 08:00), alerty serwisowe (7 dni przed i po terminie, max co 14 dni), wywóz śmieci (18:00 dnia poprzedniego).
 
 ### 2.4. Zarządzanie zależnościami, jakością i higieną gita
 
-- **`backend/requirements.txt`** — zakresy paczek runtime (np. `Django~=5.2`, `django-ninja`, `psycopg[binary]`, `WeasyPrint` lub `reportlab`, `segno`/`qrcode`, `openpyxl`, `django-environ`, `whitenoise`).
+- **`backend/requirements.txt`** — zakresy paczek runtime (np. `Django~=5.2`, `django-ninja`, `psycopg[binary]`, `WeasyPrint` lub `reportlab`, `openpyxl`, `django-environ`, `whitenoise`).
 - **`backend/requirements-prod.txt`** — zależności wyłącznie produkcyjne (np. `gunicorn`), ponieważ `gunicorn` nie uruchamia się natywnie na Windows, ale trafia do wspólnego `requirements-lock.txt`.
 - **`backend/requirements-dev.txt`** — przypięte narzędzia jakości (`ruff`, `mypy`, `django-stubs`, `pytest`, `pytest-django`, `bandit`, `pip-audit`, `pre-commit`).
 - **`backend/requirements-lock.txt`** — wygenerowany przez `uv pip compile --universal --generate-hashes` (sumy SHA-256).

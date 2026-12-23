@@ -185,15 +185,16 @@ def content(report: Report, language: str, today: date) -> Content:
             part = report.utilities
             tables: list[Grid] = []
             hidden = False
+            family = apartment.is_family
             if part.periods:
-                period_rows = [[t["period"], t["dates"], t["due"], t["cost"]]]
+                period_rows = [[t["period"], t["dates"], "" if family else t["due"], t["cost"]]]
                 costs = [period_total(p) for p in part.periods]
                 for period, cost in zip(part.periods, costs, strict=True):
                     period_rows.append(
                         [
                             period.label,
                             f"{pdf.day(period.date_from)} \N{EN DASH} {pdf.day(period.date_to)}",
-                            pdf.day(period.due_date),
+                            "" if family else pdf.day(period.due_date),
                             money(cost),
                         ]
                     )
@@ -212,6 +213,7 @@ def content(report: Report, language: str, today: date) -> Content:
                 )
                 tables.append(Grid(t["costs"], cost_rows, COSTS))
 
+            if part.people:
                 rent = part.with_rent
                 head = [t["person"], t["days"], t["media"]]
                 head += [t["rent"], t["adjustment"]] if rent else []
@@ -311,9 +313,9 @@ def render(document_content: Content) -> bytes:
 
 
 def filename(report: Report, language: str) -> str:
-    """``kwaternik-na-krzywka-raport-2026-11.pdf``; a part only: ``-media`` / ``-zakupy``."""
+    """``mieszkownik-na-krzywka-raport-2026-11.pdf``; a part only: ``-media`` / ``-zakupy``."""
     t = TEXT[_language(language)]
-    parts = [slugify(settings.APP_NAME) or "kwaternik", slugify(report.apartment.name), t["file"]]
+    parts = [slugify(settings.APP_NAME) or "mieszkownik", slugify(report.apartment.name), t["file"]]
     parts.append(f"{report.year}-{report.month:02d}" if report.month else str(report.year))
     if report.scope != "all":
         parts.append(t[f"file_{report.scope}"])

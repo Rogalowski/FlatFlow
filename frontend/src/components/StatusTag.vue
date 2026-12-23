@@ -7,11 +7,11 @@ const props = defineProps<{ status: string }>()
 const { t } = useI18n()
 
 const TONES: Record<string, string> = {
-  PAID: 'bg-leaf text-sage',
-  DONE: 'bg-leaf text-sage',
-  OK: 'bg-leaf text-sage',
-  PUBLISHED: 'bg-leaf text-sage',
-  ACCEPTED: 'bg-leaf text-sage',
+  PAID: 'bg-ok-tint text-ok',
+  DONE: 'bg-ok-tint text-ok',
+  OK: 'bg-ok-tint text-ok',
+  PUBLISHED: 'bg-ok-tint text-ok',
+  ACCEPTED: 'bg-ok-tint text-ok',
   PARTIAL: 'bg-warn-tint text-warn',
   DUE_SOON: 'bg-warn-tint text-warn',
   PENDING: 'bg-warn-tint text-warn',

@@ -53,7 +53,7 @@ def test_new_tenancy_invites_the_tenant_in_their_language(
         "Pokój 2",
     )
     assert User.objects.get(email="kamil@example.com").preferred_language == "en"
-    assert mail.outbox[0].subject == "Kwaternik: invitation to the apartment Na Krzywka"
+    assert mail.outbox[0].subject == "Mieszkownik: invitation to the apartment Na Krzywka"
     assert "Jacek invites you" in str(mail.outbox[0].body)
     token = MagicLoginToken.objects.get(purpose=MagicLoginToken.Purpose.INVITE)
     assert token.apartment_id == apartment.pk
@@ -238,9 +238,8 @@ def test_invitation_link_logs_the_tenant_in(
     client = Client()
     response = client.post("/api/auth/verify-token/", {"token": token}, content_type=JSON)
     assert response.status_code == 200
-    assert response.json()["apartments"] == [
-        {"id": apartment.pk, "name": "Na Krzywka", "is_owner": False}
-    ]
+    joined = response.json()["apartments"]
+    assert [(a["id"], a["is_owner"], a["manages"]) for a in joined] == [(apartment.pk, False, [])]
 
 
 def test_former_tenant_sees_only_their_own_history(
@@ -335,12 +334,14 @@ def test_last_name_and_phone_of_a_new_resident(
     make_tenancy: Callable[..., Tenancy],
     api: Callable[[User], Client],
 ) -> None:
-    """K7 / K9 of stage 7: required for an invitation, private, never overwritten."""
+    """K7 / K9 of stage 7, D6 of stage 13: required for a tenant of a rental, private, never
+    overwritten."""
     url = tenancies_url(apartment)
     for missing in ("last_name", "phone"):
         body = stay(rooms[1], "kamil@example.com", "Kamil")
         del body[missing]
-        assert owner_client.post(url, body, content_type=JSON).status_code == 422
+        refused = owner_client.post(url, body, content_type=JSON)
+        assert (refused.status_code, refused.json()["code"]) == (400, "person_data_required")
     bad = stay(rooms[1], "kamil@example.com", "Kamil", phone="600 100 200")
     assert owner_client.post(url, bad, content_type=JSON).status_code == 422
 

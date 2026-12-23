@@ -5,7 +5,7 @@ import UiDialog from '@/components/ui/UiDialog.vue'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import PersonBadge from '@/components/PersonBadge.vue'
+import PersonPill from '@/components/PersonPill.vue'
 import StatusTag from '@/components/StatusTag.vue'
 import { addDays } from '@/lib/dates'
 import { day, moment } from '@/lib/format'
@@ -43,12 +43,7 @@ const when = computed(() => {
           {{ t('cleaning.who') }}
         </dt>
         <dd class="flex flex-wrap gap-2">
-          <PersonBadge
-            v-for="u in assignment.users"
-            :key="u.id"
-            :name="u.display_name"
-            :color="u.color_hex"
-          />
+          <PersonPill v-for="u in assignment.users" :key="u.id" :name="u.display_name" :color="u.color_hex" />
         </dd>
         <dt class="text-muted">
           {{ t('cleaning.status') }}
@@ -68,7 +63,7 @@ const when = computed(() => {
         {{ t('cleaning.bookedBy', { name: booker }) }}
       </p>
       <div class="flex flex-wrap gap-2">
-        <template v-if="mine || session.isOwner">
+        <template v-if="mine || session.canManage('CLEANING')">
           <UiButton v-if="assignment.status !== 'DONE'" @click="emit('status', 'DONE')">
             {{ t('cleaning.markDone') }}
           </UiButton>
@@ -82,7 +77,7 @@ const when = computed(() => {
         <UiButton v-if="myBooking" variant="ghost" @click="emit('unbook')">
           {{ t('cleaning.unbook') }}
         </UiButton>
-        <template v-if="session.isOwner">
+        <template v-if="session.canManage('CLEANING')">
           <UiButton v-if="assignment.status === 'PENDING'" variant="outline" @click="emit('ask')">
             {{ t('cleaning.ownerRequest') }}
           </UiButton>

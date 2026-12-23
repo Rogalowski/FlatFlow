@@ -8,8 +8,6 @@ psycopg[binary]~=3.3
 Pillow~=13.0
 # seed_2026: odczyt arkusza NaKrzywka_Wydatki_Sprzątanko.xlsx (także na serwerze, import danych 2026)
 openpyxl~=3.1
-# Kod QR ZBP do przelewu (czysty Python, bez zależności systemowych)
-segno~=1.6
 # PDF rachunku PL/EN (czysty Python, bez Pango/GTK; czcionka TTF z polskimi znakami w repo)
 reportlab~=5.1
 # Powłoka SPA: skrypty Vue z serwera Vite (DEBUG) albo z manifestu frontend/dist (build)

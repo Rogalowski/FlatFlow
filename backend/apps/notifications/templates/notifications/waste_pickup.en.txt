@@ -1,0 +1,2 @@
+{% autoescape off %}Waste collection tomorrow: {{ waste }}
+Collected on {{ day|date:"d.m.Y" }}: {{ waste }}. Put the bins or bags out this evening.{% endautoescape %}

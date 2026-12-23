@@ -15,7 +15,7 @@ const waiting = computed(() => store.canDecide(props.item))
 </script>
 
 <template>
-  <li class="px-2 py-3" :class="item.is_read ? '' : 'bg-leaf'">
+  <li class="px-2 py-3" :class="item.is_read ? '' : 'bg-tint'">
     <button type="button" class="block w-full text-left" @click="emit('open')">
       <span class="block text-sm font-medium">{{ item.title }}</span>
       <span class="mt-0.5 block text-sm whitespace-pre-line text-muted">{{ item.body }}</span>

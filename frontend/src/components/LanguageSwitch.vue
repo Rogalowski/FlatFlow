@@ -29,7 +29,7 @@ async function choose(value: Locale) {
       :key="value"
       type="button"
       class="rounded-md px-2 py-1 transition-colors"
-      :class="value === locale ? 'bg-forest text-white' : 'text-muted hover:text-ink'"
+      :class="value === locale ? 'bg-brand text-on-fill' : 'text-muted hover:text-ink'"
       :aria-pressed="value === locale"
       @click="choose(value)"
     >

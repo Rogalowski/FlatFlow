@@ -57,6 +57,9 @@ class User(AbstractBaseUser, PermissionsMixin):
     is_active = models.BooleanField(default=True)
     is_staff = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
+    # False: a person added by name only (a child in a family, D5 of stage 13). The e-mail is
+    # then a placeholder; nobody can log in until a real one is added
+    has_account = models.BooleanField(default=True)
     # Set when the person deleted the account (K6 of stage 7): only the first name stays
     removed_at = models.DateTimeField(null=True, blank=True)
 
