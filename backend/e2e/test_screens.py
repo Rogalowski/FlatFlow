@@ -115,7 +115,7 @@ def test_screens_of_a_home(
     context = browser.new_context(viewport=SIZES[size], locale="pl-PL")
     try:
         page = context.new_page()
-        log_in(page, live_server.url, "anna@demo.invalid")
+        log_in(page, live_server.url, "mieszko@demo.invalid")
         shoot(page, f"{name}-1-dashboard")
         for number, path in enumerate(
             ["waste", "billing", f"billing/{newest}", "expenses", "settings"], start=2
@@ -174,7 +174,7 @@ def test_screens_of_the_themes(
     context = browser.new_context(viewport=SIZES[size], locale="pl-PL")
     try:
         page = context.new_page()
-        log_in(page, live_server.url, "anna@demo.invalid")
+        log_in(page, live_server.url, "mieszko@demo.invalid")
         if theme == "dark":
             if size == "phone":
                 page.get_by_role("button", name="Więcej").click()

@@ -7,13 +7,13 @@
 # Środowiska — każde na własnym użytkowniku bez roota (katalogi pod REMOTE_BASE,
 # domyślnie /cytrus):
 #   prod → VPS mikr.us zack264 (alias SSH "flatflow"), użytkownik flatflow,
-#          /cytrus/flatflow, usługa flatflow-prod, gunicorn na porcie 20264
-#   test → użytkownik flatflow-test, /cytrus/flatflow-test, usługa flatflow-test
+#          /cytrus/mieszkownik, usługa flatflow-prod, gunicorn na porcie 20264
+#   test → użytkownik flatflow-test, /cytrus/mieszkownik-test, usługa flatflow-test
 #          (na razie nieużywane: tylko prod; serwer, port i baza do ustalenia)
 # Kroki roota na serwerze i plik backend/.env: README, „Serwer (mikr.us)”.
 #
 # Połączenie SSH:
-#   Domyślnie alias z ~/.ssh/config o nazwie katalogu: "flatflow-test" / "flatflow"
+#   Domyślnie alias z ~/.ssh/config o nazwie użytkownika: "flatflow-test" / "flatflow"
 #   (nadpisz przez SSH_ALIAS). Tryb jawny: ustaw SSH_USER (+ opcjonalnie SSH_HOST,
 #   SSH_PORT — domyślnie host i port SSH danego środowiska).
 #
@@ -72,13 +72,13 @@
 set -euo pipefail
 
 ENVIRONMENT="${1:-}"
-# APP_NAME = katalog na serwerze = użytkownik = domyślny alias SSH. PORT = port gunicorna
+# APP_NAME = użytkownik na serwerze = domyślny alias SSH. DIR_NAME = katalog w REMOTE_BASE. PORT = port gunicorna
 # (mikr.us przekierowuje go: IPv6 VPS-a i IPv4 srvNN.mikr.us:PORT; HTTPS daje proxy hostingu).
 # Domena żyje tylko w backend/.env na serwerze (SITE_URL); smoke test ją sprawdza i wypisuje.
 # TODO(deploy): test — na razie tylko prod (user 2026-12-20); VPS, port i baza do ustalenia.
 case "${ENVIRONMENT}" in
-  test) PORT="${PORT:-}"; APP_NAME=flatflow-test; DEFAULT_HOST="${DEFAULT_HOST:-}"; DEFAULT_SSH_PORT="${DEFAULT_SSH_PORT:-}" ;;
-  prod) PORT="${PORT:-20264}"; APP_NAME=flatflow; DEFAULT_HOST="${DEFAULT_HOST:-zack264.mikrus.xyz}"; DEFAULT_SSH_PORT="${DEFAULT_SSH_PORT:-}" ;;
+  test) PORT="${PORT:-}"; APP_NAME=flatflow-test; DIR_NAME=mieszkownik-test; DEFAULT_HOST="${DEFAULT_HOST:-}"; DEFAULT_SSH_PORT="${DEFAULT_SSH_PORT:-}" ;;
+  prod) PORT="${PORT:-20264}"; APP_NAME=flatflow; DIR_NAME=mieszkownik; DEFAULT_HOST="${DEFAULT_HOST:-zack264.mikrus.xyz}"; DEFAULT_SSH_PORT="${DEFAULT_SSH_PORT:-}" ;;
   *) echo "Użycie: $0 <test|prod> [--with-audit|--skip-audit|--audit-only]"; exit 1 ;;
 esac
 
@@ -106,7 +106,7 @@ if [ -z "${PORT}" ] || { [ -n "${SSH_USER:-}" ] && { [ -z "${SSH_HOST:-}${DEFAUL
 fi
 
 REMOTE_BASE="${REMOTE_BASE:-/cytrus}"
-APP_DIR="${REMOTE_BASE}/${APP_NAME}"
+APP_DIR="${REMOTE_BASE}/${DIR_NAME}"
 SERVICE="flatflow-${ENVIRONMENT}"
 ARCHIVE="${SERVICE}-src.tar.gz"
 
@@ -187,7 +187,11 @@ if [ -n "${OTHERS}" ]; then
   echo "  Dublują aplikację i zajmują RAM. Zatrzymaj je raz jako root: kill <PID>"
   exit 1
 fi
-mkdir -p "${APP_DIR}"
+if ! mkdir -p "${APP_DIR}" 2>/dev/null; then
+  echo "BŁĄD: nie ma ${APP_DIR}, a ${ME} nie może go założyć."
+  echo "  Raz jako root: README, „Serwer”, krok 1 (nowy serwer) albo 9 (przeniesienie starego katalogu)"
+  exit 1
+fi
 if [ ! -w "${APP_DIR}" ] || [ -n "$(find "${APP_DIR}" ! -user "${ME}" -print -quit 2>/dev/null)" ]; then
   echo "BŁĄD: ${APP_DIR} (albo coś w nim) nie należy do ${ME}."
   echo "  Raz jako root: chown -R ${ME}: ${APP_DIR}"
@@ -489,9 +493,11 @@ fi
 cd backend
 
 # venv z Pythona toolchainu; nowa wersja (inny katalog) = venv od nowa.
-# A venv cut off mid-creation already has pyvenv.cfg, so pip is checked as well.
+# A venv cut off mid-creation already has pyvenv.cfg, so pip is checked as well. The programs in
+# it (gunicorn, pip) start with the full path of its Python: a moved directory = built anew.
 if ! grep -qxF "home = ${PY_HOME}/bin" .venv/pyvenv.cfg 2>/dev/null \
-  || ! ./.venv/bin/python -m pip --version >/dev/null 2>&1; then
+  || ! ./.venv/bin/python -m pip --version >/dev/null 2>&1 \
+  || ! head -n 1 .venv/bin/pip 2>/dev/null | grep -qF "#!$(pwd -P)/.venv/bin/"; then
   echo "    (od)budowa venv → $("${PY_HOME}/bin/python3" -V)"
   rm -rf .venv
   "${PY_HOME}/bin/python3" -m venv .venv

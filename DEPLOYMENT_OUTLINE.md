@@ -8,7 +8,7 @@
 ## 1. Założenia główne (model wdrożenia z Imponderium)
 
 1. **Bezpośredni deploy na VPS (mikr.us / Ubuntu) — bez Dockera w produkcji:**
-   - Aplikacja działa pod dedykowanym użytkownikiem systemowym **bez uprawnień `root`** i bez `sudo` (np. `flatflow-test` oraz `flatflow`), w izolowanym katalogu (`/cytrus/flatflow-test`, `/cytrus/flatflow`, uprawnienia `chmod 700`).
+   - Aplikacja działa pod dedykowanym użytkownikiem systemowym **bez uprawnień `root`** i bez `sudo` (np. `flatflow-test` oraz `flatflow`), w izolowanym katalogu (`/cytrus/mieszkownik-test`, `/cytrus/mieszkownik`, uprawnienia `chmod 700`).
    - Usługi zarządzane są przez **user systemd** (`~/.config/systemd/user`, polecenia `systemctl --user`, wymagane jednorazowo `loginctl enable-linger <user>`).
    - Serwer WSGI to **`gunicorn`** za reverse-proxy hostingu (np. mikr.us proxy terminujące HTTPS z `X-Forwarded-Proto` i `X-Forwarded-For`).
 2. **Python bez roota na serwerze (`~/.local/opt`):**

@@ -232,7 +232,9 @@ COVER_IMAGE_MAX_BYTES = 5 * 1024 * 1024
 # (check --deploy E009); empty = no link
 DONATE_URL = env("DONATE_URL", default="").strip()
 # Problems, ideas and questions: shown on the public pages, and the app writes there
-CONTACT_EMAIL = env("CONTACT_EMAIL", default="").strip() or "mieszkownik@zack264.mikr.dev"
+CONTACT_EMAIL = env("CONTACT_EMAIL", default="").strip() or "kontakt@mieszkownik.pl"
+# The code from Google Search Console ("HTML tag"): proves there that the site is ours
+GOOGLE_SITE_VERIFICATION = env("GOOGLE_SITE_VERIFICATION", default="").strip()
 
 # Telegram bot of the notifications (K3 of stage 7): both empty = the channel is off
 TELEGRAM_BOT_TOKEN = env("TELEGRAM_BOT_TOKEN", default="")
@@ -246,3 +248,6 @@ if NUM_PROXIES:
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 SECURE_SSL_REDIRECT = env.bool("SECURE_SSL_REDIRECT", default=False)
 SECURE_HSTS_SECONDS = env.int("SECURE_HSTS_SECONDS", default=0)
+# Both cover every subdomain and are hard to take back: on only when all of them have https
+SECURE_HSTS_INCLUDE_SUBDOMAINS = env.bool("SECURE_HSTS_INCLUDE_SUBDOMAINS", default=False)
+SECURE_HSTS_PRELOAD = env.bool("SECURE_HSTS_PRELOAD", default=False)

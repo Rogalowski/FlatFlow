@@ -34,7 +34,7 @@ def test_landing_shots(
     context = browser.new_context(viewport=SIZES[size], locale="pl-PL", device_scale_factor=1)
     try:
         page = context.new_page()
-        log_in(page, live_server.url, "anna@demo.invalid")
+        log_in(page, live_server.url, "mieszko@demo.invalid")
         page.wait_for_load_state("networkidle")
         page.wait_for_timeout(500)  # the chart settles
         shot = page.screenshot(full_page=False)

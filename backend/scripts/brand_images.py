@@ -3,15 +3,16 @@ from the logo of the app (``frontend/src/components/BrandMark.vue``).
 
     .venv\\Scripts\\python.exe scripts\\brand_images.py      (cwd backend; rerun after a change)
 
-The logo is two houses under one wall with the light in the doors: neighbours, or two homes in one
-app; their roofs make the M of the name. Every wall and door stands on a whole, even number of the
-grid, so that the logo (40 x 32) and the tab icon (32, and 16 = half of it) have sharp edges.
+The logo is Mieszko, the king in the name of the app, made of two homes: two houses under one wall,
+whose lit windows are his eyes, a crown between the roofs and a moustache cut out of both walls. The
+walls, the windows and the crown stand on whole, even numbers of the grid wherever they can, so that
+the logo (40 x 32) and the tab icon (32, and 16 = half of it) have sharp edges.
 
 Writes into ``frontend/public/`` (Vite copies it into the build, served under ``/static/``):
 ``favicon.svg``, ``favicon.ico``, ``apple-touch-icon.png``, ``icon-512.png``, ``og-image.jpg``,
-``site.webmanifest``. The files are committed; the app does not run this. The share image needs
-the font of the app (``pnpm install``). Prints the paths for ``BrandMark.vue`` and
-``config/templates/public/base.html``.
+``og-image-en.jpg``, ``site.webmanifest``. The files are committed; the app does not run this. The
+share images need the font of the app (``pnpm install``). Prints the paths for ``BrandMark.vue``
+and ``config/templates/public/base.html``.
 """
 
 import json
@@ -33,23 +34,40 @@ Point = tuple[float, float]
 Corner = tuple[float, float, float]  # x, y and how far from it the rounding starts
 
 
+Cubic = tuple[Point, Point, Point]  # two control points and the end
+
+# The right half of the moustache, from the dip under the nose to the one above the mouth, in units
+# of half its width and of its height; the left half is its mirror image
+DIP: Point = (0, 0.23)
+MOUSTACHE: tuple[Cubic, ...] = (
+    ((0.09, 0.05), (0.31, -0.02), (0.48, 0.19)),
+    ((0.61, 0.37), (0.81, 0.43), (1, 0.11)),
+    ((0.98, 0.66), (0.69, 1), (0.41, 0.98)),
+    ((0.21, 0.95), (0.07, 0.83), (0, 0.61)),
+)
+
+
 @dataclass(frozen=True)
-class Houses:
+class King:
     """Two houses of the ``width``, the first with its corner at ``x``; the second covers the last
-    unit of the first, so no light shows through the shared wall."""
+    unit of the first, so no light shows through the shared wall. The crown stands behind them."""
 
     x: float
+    width: float
     top: float
     eaves: float
     foot: float
-    width: float
-    door: float  # its width
-    door_top: float
+    window: tuple[float, float, float]  # its width, top and height
+    crown: tuple[float, float, float, float]  # half its width; the middle point, the outer, between
+    moustache: tuple[float, float, float]  # its width, top and height
     soft: float
 
+    @property
+    def middle(self) -> float:
+        return self.x + self.width
+
     def walls(self) -> tuple[list[Corner], list[Corner]]:
-        x, soft = self.x, self.soft
-        shared, end = x + self.width, x + 2 * self.width
+        x, soft, shared, end = self.x, self.soft, self.middle, self.middle + self.width
         first = [
             (x, self.eaves, soft),
             (x + self.width / 2, self.top, soft),
@@ -67,13 +85,61 @@ class Houses:
         ]
         return first, second
 
-    def doors(self) -> tuple[float, float]:
-        first = self.x + (self.width - self.door) / 2
+    def crown_corners(self) -> list[Corner]:
+        """Down to a point behind the walls: the roofs cut its lower edge."""
+        half, top, side, valley = self.crown
+        middle, soft, hidden = self.middle, self.soft / 2, self.top + 2
+        return [
+            (middle - half, side, soft),
+            (middle - half / 2, valley, 0),
+            (middle, top, soft),
+            (middle + half / 2, valley, 0),
+            (middle + half, side, soft),
+            (middle + half, hidden, 0),
+            (middle, self.eaves + 2, 0),
+            (middle - half, hidden, 0),
+        ]
+
+    def windows(self) -> tuple[float, float]:
+        first = self.x + (self.width - self.window[0]) / 2
         return first, first + self.width
 
+    def whiskers(self) -> tuple[Point, list[Cubic]]:
+        """The outline of the moustache: its start and the curves around it."""
+        width, top, height = self.moustache
 
-LOGO = Houses(x=0, top=0, eaves=14, foot=32, width=20, door=8, door_top=18, soft=1.4)
-ICON = Houses(x=4, top=6, eaves=14, foot=26, width=12, door=4, door_top=17, soft=0.9)  # on 32 x 32
+        def at(point: Point, side: int) -> Point:
+            return self.middle + side * point[0] * width / 2, top + point[1] * height
+
+        curves = [(at(a, 1), at(b, 1), at(end, 1)) for a, b, end in MOUSTACHE]
+        starts = [DIP, *(end for _, _, end in MOUSTACHE[:-1])]
+        for (a, b, _), start in reversed(list(zip(MOUSTACHE, starts, strict=True))):
+            curves.append((at(b, -1), at(a, -1), at(start, -1)))
+        return at(DIP, 1), curves
+
+
+LOGO = King(
+    x=2,
+    width=18,
+    top=7,
+    eaves=15,
+    foot=32,
+    window=(4, 13, 6),
+    crown=(8, 0, 2, 6),
+    moustache=(33, 20.2, 9.6),
+    soft=1.2,
+)
+ICON = King(  # on 32 x 32
+    x=4,
+    width=12,
+    top=8,
+    eaves=14,
+    foot=28,
+    window=(4, 13, 5),
+    crown=(6, 2.5, 4, 7),
+    moustache=(22, 19.4, 7),
+    soft=0.8,
+)
 
 
 def _curves(corners: list[Corner]) -> list[tuple[Point, Point, Point]]:
@@ -92,7 +158,7 @@ def _n(value: float) -> str:
     return f"{value:.2f}".rstrip("0").rstrip(".")
 
 
-def wall_path(corners: list[Corner]) -> str:
+def corner_path(corners: list[Corner]) -> str:
     parts: list[str] = []
     for start, corner, end in _curves(corners):
         parts.append(f"{'L' if parts else 'M'}{_n(start[0])} {_n(start[1])}")
@@ -101,54 +167,81 @@ def wall_path(corners: list[Corner]) -> str:
     return "".join(parts) + "z"
 
 
-def door_path(mark: Houses) -> str:
-    r = _n(mark.door / 2)
-    straight = _n(mark.foot - mark.door_top - mark.door / 2)
+def whiskers_path(mark: King) -> str:
+    (x, y), curves = mark.whiskers()
+    lines = ("C" + " ".join(_n(v) for point in curve for v in point) for curve in curves)
+    return f"M{_n(x)} {_n(y)}{''.join(lines)}z"
+
+
+def windows_path(mark: King) -> str:
+    width, top, height = mark.window
+    r, straight = _n(width / 2), _n(height - width / 2)
     return "".join(
-        f"M{_n(x)} {_n(mark.foot)}v-{straight}a{r} {r} 0 0 1 {_n(mark.door)} 0v{straight}z"
-        for x in mark.doors()
+        f"M{_n(x)} {_n(top + height)}v-{straight}a{r} {r} 0 0 1 {_n(width)} 0v{straight}z"
+        for x in mark.windows()
     )
 
 
-def paths(mark: Houses, first: str) -> str:
+def paths(mark: King, first: str, background: str) -> str:
+    """The ``first`` house has the colour of the text, the moustache that of the ``background``."""
     one, two = mark.walls()
-    return (
-        f'<path d="{wall_path(one)}" fill="{first}"/><path d="{wall_path(two)}" fill="{CORAL}"/>'
-        f'<path d="{door_path(mark)}" fill="{YELLOW}"/>'
-    )
+    shapes = [
+        (corner_path(mark.crown_corners()), YELLOW),
+        (corner_path(one), first),
+        (corner_path(two), CORAL),
+        (windows_path(mark), YELLOW),
+        (whiskers_path(mark), background),
+    ]
+    return "".join(f'<path d="{path}" fill="{colour}"/>' for path, colour in shapes)
 
 
 SVG = (
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">'
-    f'<rect width="32" height="32" rx="8" fill="{AUBERGINE}"/>{paths(ICON, WHITE)}</svg>\n'
+    f'<rect width="32" height="32" rx="8" fill="{AUBERGINE}"/>'
+    f"{paths(ICON, WHITE, AUBERGINE)}</svg>\n"
 )
 
 
-def draw_houses(
-    draw: ImageDraw.ImageDraw, mark: Houses, x: float, y: float, scale: float, first: str
+def draw_king(
+    draw: ImageDraw.ImageDraw,
+    mark: King,
+    corner: Point,
+    scale: float,
+    first: str,
+    background: str,
 ) -> None:
-    """The houses with the grid's corner at ``x``, ``y``; the ``first`` one has the colour of the
-    text."""
+    """``paths()`` in pixels, with the grid's corner at ``corner``."""
+    x, y = corner
+    steps = [step / 16 for step in range(17)]  # the curves of the SVG in 16 pieces
 
-    def at(px: float, py: float) -> Point:
-        return x + px * scale, y + py * scale
+    def fill(outline: list[Point], colour: str) -> None:
+        points = [(x + px * scale, y + py * scale) for px, py in outline]
+        # Pillow draws the last pixel too: one less keeps the edges on the grid
+        end, foot = max(px for px, _ in points) - 1, max(py for _, py in points) - 1
+        draw.polygon([(min(px, end), min(py, foot)) for px, py in points], fill=colour)
 
-    for corners, colour in zip(mark.walls(), (first, CORAL), strict=True):
+    one, two = mark.walls()
+    for corners, colour in ((mark.crown_corners(), YELLOW), (one, first), (two, CORAL)):
         outline: list[Point] = []
         for (ax, ay), (bx, by), (cx, cy) in _curves(corners):
-            for step in range(9):  # the quadratic curve of the SVG in 8 pieces
-                t = step / 8
+            for t in steps:
                 a, b, c = (1 - t) ** 2, 2 * t * (1 - t), t * t
-                outline.append(at(a * ax + b * bx + c * cx, a * ay + b * by + c * cy))
-        # Pillow draws the last pixel too: one less keeps the edges on the grid
-        end, foot = max(px for px, _ in outline) - 1, max(py for _, py in outline) - 1
-        draw.polygon([(min(px, end), min(py, foot)) for px, py in outline], fill=colour)
-    for left in mark.doors():
-        right, middle = left + mark.door, mark.door_top + mark.door / 2
-        (x0, y0), (x1, y1) = at(left, mark.door_top), at(right, mark.door_top + mark.door)
-        draw.ellipse((x0, y0, x1 - 1, y1 - 1), fill=YELLOW)
-        (x0, y0), (x1, y1) = at(left, middle), at(right, mark.foot)
-        draw.rectangle((x0, y0, x1 - 1, y1 - 1), fill=YELLOW)
+                outline.append((a * ax + b * bx + c * cx, a * ay + b * by + c * cy))
+        fill(outline, colour)
+    width, top, height = mark.window
+    for left in mark.windows():
+        arch = [math.pi * (1 + step / 32) for step in range(33)]
+        middle, r = left + width / 2, width / 2
+        outline = [(middle + r * math.cos(a), top + r + r * math.sin(a)) for a in arch]
+        fill([*outline, (left + width, top + height), (left, top + height)], YELLOW)
+    (px, py), curves = mark.whiskers()
+    outline = []
+    for (ax, ay), (bx, by), (cx, cy) in curves:
+        for t in steps:
+            p, a, b, c = (1 - t) ** 3, 3 * t * (1 - t) ** 2, 3 * t * t * (1 - t), t**3
+            outline.append((p * px + a * ax + b * bx + c * cx, p * py + a * ay + b * by + c * cy))
+        px, py = cx, cy
+    fill(outline, background)
 
 
 def icon(size: int, *, rounded: bool = True) -> Image.Image:
@@ -159,7 +252,7 @@ def icon(size: int, *, rounded: bool = True) -> Image.Image:
     draw = ImageDraw.Draw(image)
     radius = round(8 * scale) if rounded else 0
     draw.rounded_rectangle((0, 0, full - 1, full - 1), radius=radius, fill=AUBERGINE)
-    draw_houses(draw, ICON, 0, 0, scale, WHITE)
+    draw_king(draw, ICON, (0, 0), scale, WHITE, AUBERGINE)
     return image.resize((size, size), Image.Resampling.BOX)
 
 
@@ -169,16 +262,15 @@ def text_font(size: int, weight: int) -> ImageFont.FreeTypeFont:
     return font
 
 
-def share_image() -> Image.Image:
-    """1200 x 630 for link previews: the name, what the app is for, and the two houses standing on
+def share_image(lines: tuple[str, ...]) -> Image.Image:
+    """1200 x 630 for link previews: the name, what the app is for, and the king standing on
     the lower edge."""
     big = Image.new("RGB", (2400, 1260), PINK)
     draw = ImageDraw.Draw(big)
-    draw_houses(draw, LOGO, 1430, 1260 - 32 * 22.5, 22.5, AUBERGINE)
+    draw_king(draw, LOGO, (1430, 1260 - 32 * 22.5), 22.5, AUBERGINE, PINK)
     image = big.resize((1200, 630), Image.Resampling.LANCZOS)
     draw = ImageDraw.Draw(image)
     draw.text((72, 78), NAME, font=text_font(52, 800), fill=AUBERGINE)
-    lines = ("Wszystko, co", "dotyczy mieszkania,", "w jednym miejscu")
     for number, line in enumerate(lines):
         draw.text((71, 318 + number * 74), line, font=text_font(62, 800), fill=AUBERGINE)
     return image
@@ -194,7 +286,11 @@ def main() -> None:
     # iOS rounds the corners itself and shows no transparency
     icon(180, rounded=False).convert("RGB").save(OUT / "apple-touch-icon.png", optimize=True)
     icon(512).save(OUT / "icon-512.png", optimize=True)
-    share_image().save(OUT / "og-image.jpg", quality=86, optimize=True)
+    for name, *lines in (
+        ("og-image", "Wszystko, co", "dotyczy mieszkania,", "w jednym miejscu"),
+        ("og-image-en", "Everything", "about your home", "in one place"),
+    ):
+        share_image(tuple(lines)).save(OUT / f"{name}.jpg", quality=86, optimize=True)
     manifest = {
         "name": NAME,
         "short_name": NAME,
@@ -210,7 +306,7 @@ def main() -> None:
     (OUT / "site.webmanifest").write_text(
         json.dumps(manifest, indent=2) + "\n", encoding="utf-8", newline="\n"
     )
-    print(paths(LOGO, "currentColor"))
+    print(paths(LOGO, "currentColor", "var(--color-surface)"))
     print(f"Wrote the brand images to {OUT}")
 
 

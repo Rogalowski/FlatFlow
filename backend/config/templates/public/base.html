@@ -6,6 +6,7 @@
     <meta name="theme-color" content="#3b0f1c">
     <title>{{ title }} · {{ app_name }}</title>
     <meta name="description" content="{{ description }}">
+    {% if google_verification %}<meta name="google-site-verification" content="{{ google_verification }}">{% endif %}
     <link rel="canonical" href="{{ canonical }}">
     <link rel="alternate" hreflang="pl" href="{{ alternates.pl }}">
     <link rel="alternate" hreflang="en" href="{{ alternates.en }}">
@@ -19,7 +20,9 @@
     <meta property="og:image" content="{{ og_image }}">
     <meta property="og:image:width" content="1200">
     <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="{{ app_name }}">
     <meta name="twitter:card" content="summary_large_image">
+    {% if structured_data %}<script type="application/ld+json">{{ structured_data }}</script>{% endif %}
     {% include "icons.html" %}
     {% comment %}A plain stylesheet, also from the Vite dev server: the browser draws nothing before it
     (loaded by a script, the page showed for a moment without styles, the logo as wide as the window).{% endcomment %}
@@ -32,9 +35,11 @@
       <div class="mx-auto flex max-w-7xl items-center gap-3 px-4 py-3 sm:px-6">
         <a href="{{ home_url }}" class="inline-flex items-center gap-2 text-xl font-extrabold tracking-tight text-brand">
           <svg width="40" height="32" viewBox="0 0 40 32" class="h-[32px] w-[40px]" aria-hidden="true">
-            <path d="M0 15.4Q0 14 0.81 12.86L9.19 1.14Q10 0 10.81 1.14L20 14L21 14L21 32L1.4 32Q0 32 0 30.6z" fill="#3b0f1c" />
-            <path d="M20 14L29.19 1.14Q30 0 30.81 1.14L39.19 12.86Q40 14 40 15.4L40 30.6Q40 32 38.6 32L20 32z" fill="#ff5a3c" />
-            <path d="M6 32v-10a4 4 0 0 1 8 0v10zM26 32v-10a4 4 0 0 1 8 0v10z" fill="#ffd75e" />
+            <path d="M12 2.6Q12 2 12.42 2.42L16 6L19.67 0.5Q20 0 20.33 0.5L24 6L27.58 2.42Q28 2 28 2.6L28 9L20 17L12 9z" fill="#ffd75e" />
+            <path d="M2 16.2Q2 15 2.9 14.2L10.1 7.8Q11 7 11.9 7.8L20 15L21 15L21 32L3.2 32Q2 32 2 30.8z" fill="#3b0f1c" />
+            <path d="M20 15L28.1 7.8Q29 7 29.9 7.8L37.1 14.2Q38 15 38 16.2L38 30.8Q38 32 36.8 32L20 32z" fill="#ff5a3c" />
+            <path d="M9 19v-4a2 2 0 0 1 4 0v4zM27 19v-4a2 2 0 0 1 4 0v4z" fill="#ffd75e" />
+            <path d="M20 22.41C21.48 20.68 25.12 20.01 27.92 22.02C30.06 23.75 33.37 24.33 36.5 21.26C36.17 26.54 31.38 29.8 26.77 29.61C23.46 29.32 21.16 28.17 20 26.06C18.84 28.17 16.54 29.32 13.23 29.61C8.62 29.8 3.83 26.54 3.5 21.26C6.63 24.33 9.94 23.75 12.08 22.02C14.88 20.01 18.52 20.68 20 22.41z" fill="#ffffff" />
           </svg>
           <span translate="no">{{ app_name }}</span>
         </a>

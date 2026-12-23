@@ -5,10 +5,9 @@ rozliczania mediów i najmu, wspólnych zakupów, sprzątania, serwisu i wywozu 
 współlokatorów i wynajmujących. Specyfikacja: `FlatFlow_Specyfikacja_Final.docx` (kopia: `docs/FlatFlow_Specyfikacja.md`),
 plan etapów i decyzje: `.kiro/specs/`.
 
-Stan: backend (API + panel admina), frontend Vue 3 i publiczna strona główna (Etapy 1–13). `prod`
-działa pod https://flatflow.mikrus.dev (sekcja „Serwer (mikr.us)”); na serwerze jest wersja z Etapów
-1–11 (sprawdzone 22.12.2026). Etapy 12 i 13 czekają na deploy, razem z nową nazwą i adresem
-`https://mieszkownik.mikrus.dev` (kroki: `.kiro/specs/etap-13-dla-kogo/design.md`, „Zmiana domeny”).
+Stan: backend (API + panel admina), frontend Vue 3 i publiczna strona główna (Etapy 1–14, na
+serwerze od 23.12.2026). Adres `prod`: https://mieszkownik.pl, także z `www` (sekcja „Serwer (mikr.us)”;
+przełączenie: `.kiro/specs/etap-13-dla-kogo/design.md`, „Zmiana domeny”).
 
 ## Wymagane wersje
 
@@ -142,12 +141,11 @@ SkillSpectorem i Snykiem (`snyk agent-scan`). Lista, wersje, instalacja i audyt:
 ## Serwer (mikr.us)
 
 `prod`: VPS zack264 (alias SSH `flatflow`, `zack264.mikrus.xyz`), użytkownik `flatflow`, katalog
-`/cytrus/flatflow`, gunicorn na porcie 20264 (IPv6 `[2a01:4f9:3a:2345::264]:20264`, IPv4
+`/cytrus/mieszkownik`, gunicorn na porcie 20264 (IPv6 `[2a01:4f9:3a:2345::264]:20264`, IPv4
 `srv57.mikr.us:20264`). Baza: PostgreSQL mikr.us `mws03.mikr.us:53337` (baza i użytkownik
-`flatflow`). Poczta: `mail.zack264.mikr.dev:587` (STARTTLS). HTTPS: `https://flatflow.mikrus.dev`
-(Cloudflare i proxy mikr.us przed portem 20264; ta domena idzie do `SITE_URL`; po zmianie nazwy
-`https://mieszkownik.mikrus.dev`, Etap 13). Na razie tylko
-`prod`, bez `test`.
+`flatflow`). Poczta: `mail.zack264.mikr.dev:587` (STARTTLS). HTTPS: `https://mieszkownik.pl`
+(ten adres idzie do `SITE_URL`) i `https://www.mieszkownik.pl`: DNS w OVH, dalej proxy mikr.us przed
+portem 20264. Na razie tylko `prod`, bez `test`.
 
 ### 1. Raz, jako root na VPS
 
@@ -157,7 +155,7 @@ install -d -m 700 -o flatflow -g flatflow /home/flatflow/.ssh
 install -m 600 -o flatflow -g flatflow ~/.ssh/authorized_keys /home/flatflow/.ssh/authorized_keys
 loginctl enable-linger flatflow            # usługi bez sesji SSH i po restarcie serwera
 install -d -m 755 /cytrus
-install -d -m 700 -o flatflow -g flatflow /cytrus/flatflow
+install -d -m 700 -o flatflow -g flatflow /cytrus/mieszkownik
 apt-get update && apt-get install -y curl tar rsync postgresql-client
 # pg_dump musi mieć wersję główną >= serwera bazy (inaczej odmówi zrzutu):
 pg_dump --version
@@ -179,8 +177,8 @@ Host flatflow
 
 ```bash
 ssh flatflow
-install -d -m 700 /cytrus/flatflow/backend
-nano /cytrus/flatflow/backend/.env
+install -d -m 700 /cytrus/mieszkownik/backend
+nano /cytrus/mieszkownik/backend/.env
 ```
 
 Treść: `backend/.env.example` z wartościami z linii „Prod:” (tylko znaki ASCII). Deploy go nie
@@ -194,7 +192,7 @@ https, `CHANGE_ME` w sekretach, `NUM_PROXIES=0` i inne braki, zanim cokolwiek zm
 ```
 
 Bramka lokalnie (z testem E2E), wysyłka, venv z locka, `check --deploy`, kopia bazy (tylko gdy są
-nowe migracje: `backup_db.sh` do `~/backups/flatflow`; nieudana przerywa deploy przed migracją),
+nowe migracje: `backup_db.sh` do `~/backups/mieszkownik`; nieudana przerywa deploy przed migracją),
 migracje, build, restart gunicorna, timery, smoke test (`smoke_live`: strona, API, statyka, SMTP,
 `SITE_URL` po HTTPS).
 
@@ -205,7 +203,7 @@ Nowe klucze `backend/.env` od pierwszego deployu (Etapy 6–14), dopisz przed `.
 - `?sslmode=require` w `DATABASE_URL` (na końcu; gdy URL ma już `?`, to `&sslmode=require`). Baza
   mikr.us jest na innej maszynie; bez tego ostrzeżenie `flatflow.W002`. Najpierw sprawdź na VPS,
   że baza przyjmuje TLS, na danych z `backend/.env` (hasło nie trafia do historii):
-  `(cd /cytrus/flatflow/backend && eval "$(.venv/bin/python scripts/db_env.py)" && PGSSLMODE=require psql -tAc 'show ssl')`.
+  `(cd /cytrus/mieszkownik/backend && eval "$(.venv/bin/python scripts/db_env.py)" && PGSSLMODE=require psql -tAc 'show ssl')`.
   Odpowiedź `on` = dopisz; `server does not support SSL, but SSL was required` = zostaw
   `DATABASE_URL` bez zmian i daj znać;
 - opcjonalnie `TELEGRAM_BOT_TOKEN` i `TELEGRAM_BOT_NAME` (krok 7);
@@ -226,23 +224,28 @@ względem serwera bazy) oraz połączenie z nowym `DATABASE_URL`, zanim deploy b
 Pierwszy deploy z `SECURE_SSL_REDIRECT=False` i `SECURE_HSTS_SECONDS=0`. Gdy smoke test przejdzie
 (`ok public https`), ustaw `SECURE_SSL_REDIRECT=True` i deploy jeszcze raz (smoke sprawdzi
 przekierowanie i to, że proxy podaje `X-Forwarded-Proto`), a po kilku dniach bez problemów
-`SECURE_HSTS_SECONDS=31536000`.
+`SECURE_HSTS_SECONDS=31536000`. Gdy każda subdomena (także `www`) ma ważny certyfikat, dołóż
+`SECURE_HSTS_INCLUDE_SUBDOMAINS=True` i na końcu `SECURE_HSTS_PRELOAD=True`: to zgoda na stałą listę
+domen w przeglądarkach. Domenę zgłasza się na hstspreload.org, a wypisanie trwa miesiącami. Bez tych
+dwóch kluczy `check --deploy` ostrzega (`security.W005`, `security.W021`), ale nie zatrzymuje deployu.
 
-Liczba proxy (`NUM_PROXIES`): przed aplikacją są Cloudflare i (prawdopodobnie) proxy mikr.us, a
-limit logowań bierze IP klienta z `X-Forwarded-For`. Po pierwszym deployu poproś o link do
-logowania z telefonu (bez Wi-Fi) i porównaj zapisany adres z IP telefonu:
+Liczba proxy (`NUM_PROXIES`): limity logowań i demo biorą IP klienta z `X-Forwarded-For`.
+`mieszkownik.pl` wskazuje wprost na proxy mikr.us, więc powinno być `1` (dawne adresy `mikrus.dev` szły
+jeszcze przez Cloudflare). Za dużo też szkodzi: każdy mógłby wtedy podać zmyślone IP. Po pierwszym deployu i po zmianie domeny poproś o link do logowania na
+`https://mieszkownik.pl` z telefonu (bez Wi-Fi) i porównaj zapisany adres z IP telefonu:
 
 ```bash
-cd /cytrus/flatflow/backend
+cd /cytrus/mieszkownik/backend
 .venv/bin/python manage.py shell -c "from apps.accounts.models import LinkRequest; print(LinkRequest.objects.order_by('-created_at').values_list('ip', flat=True).first())"
 ```
 
-Adres Cloudflare albo mikr.us zamiast telefonu: `NUM_PROXIES=2` i deploy jeszcze raz.
+Adres proxy zamiast telefonu: `NUM_PROXIES=2` i restart
+(`systemctl --user restart flatflow-prod`).
 
 ### 4. Pierwszy właściciel i dane 2026 (raz, `ssh flatflow`)
 
 ```bash
-cd /cytrus/flatflow/backend
+cd /cytrus/mieszkownik/backend
 DJANGO_SUPERUSER_EMAIL=ty@example.com DJANGO_SUPERUSER_DISPLAY_NAME=Jacek \
   .venv/bin/python manage.py createsuperuser --noinput
 ```
@@ -260,22 +263,22 @@ panelu admina (`/admin/`, Użytkownicy), potem zaproszenie z ustawień mieszkani
 
 ### 5. Kopie bazy
 
-Timer `flatflow-prod-backup.timer` codziennie ok. 03:30: `pg_dump` do `~/backups/flatflow`
+Timer `flatflow-prod-backup.timer` codziennie ok. 03:30: `pg_dump` do `~/backups/mieszkownik`
 (30 dni), błąd = mail do superuserów (`backup_alert`). Test kopii:
 
 ```bash
-ssh flatflow 'cd /cytrus/flatflow/backend && bash scripts/backup_db.sh && bash scripts/restore_check.sh'
+ssh flatflow 'cd /cytrus/mieszkownik/backend && bash scripts/backup_db.sh && bash scripts/restore_check.sh'
 ```
 
 Bez prawa `CREATEDB` (baza współdzielona mikr.us) `restore_check.sh` sprawdza tylko czytelność
 archiwum. Pełne odtworzenie raz na jakiś czas lokalnie:
-`scp flatflow:backups/flatflow/db-<data>.dump .` i `pg_restore --no-owner -d <pusta baza> db-<data>.dump`.
+`scp flatflow:backups/mieszkownik/db-<data>.dump .` i `pg_restore --no-owner -d <pusta baza> db-<data>.dump`.
 
 Powrót na produkcji. Nieudana migracja na PostgreSQL cofa się sama (każda w transakcji), a deploy
 staje przed restartem. Po udanym wdrożeniu powrót do poprzedniej wersji: najpierw nowym kodem cofnij
 migracje (`.venv/bin/python manage.py showmigrations`, potem `manage.py migrate <aplikacja>
 <ostatnia migracja poprzedniej wersji>`, `zero` dla nowej aplikacji), dopiero potem wgraj poprzedni
-kod. Kopia z `~/backups/flatflow` jest na utratę albo zepsucie danych: przy zatrzymanych usługach
+kod. Kopia z `~/backups/mieszkownik` jest na utratę albo zepsucie danych: przy zatrzymanych usługach
 (`systemctl --user stop flatflow-prod flatflow-prod-reminders.timer flatflow-prod-deliver.timer`)
 `pg_restore --clean --if-exists --no-owner --no-acl` z danymi z `scripts/db_env.py` przywraca tabele
 z kopii, ale nie usuwa tabel dodanych po niej.
@@ -332,3 +335,31 @@ przeszyfrowuje zapisanych danych); usunięty za wcześnie = jego dane WhatsApp p
 kanał się odłącza. Użytkownik
 aktywuje CallMeBot sam (wiadomość „I allow callmebot to send me messages” do bota z
 callmebot.com), wpisuje numer i swój klucz w „Moje konto” i wysyła test.
+
+### 8. Google Search Console (raz, po deployu na docelowej domenie)
+
+Dzięki temu Google szybciej znajdzie stronę, a Ty zobaczysz, na jakie hasła się pokazuje.
+
+1. [search.google.com/search-console](https://search.google.com/search-console) → „Prefiks URL” → adres
+   z `SITE_URL` → metoda „Tag HTML”.
+2. Z tagu skopiuj sam kod z `content="…"` do `backend/.env`: `GOOGLE_SITE_VERIFICATION=<kod>`, potem
+   `./deploy.sh prod` i „Zweryfikuj”. Kod zostaje w `.env`: Google sprawdza go co jakiś czas.
+3. „Mapy witryn” → `sitemap.xml` → „Prześlij”, a w „Sprawdzenie adresu URL” poproś o zindeksowanie `/`
+   i `/en/`.
+
+### 9. Przeniesienie z `/cytrus/flatflow` do `/cytrus/mieszkownik` (raz)
+
+Tylko gdy na serwerze jest stary katalog. Użytkownik, alias SSH, usługi (`flatflow-prod`) i baza
+zachowują nazwę `flatflow`. Aplikacja nie działa od pierwszego polecenia do końca deployu.
+
+```bash
+# 1. jako flatflow (ssh flatflow)
+systemctl --user stop flatflow-prod-reminders.timer flatflow-prod-deliver.timer flatflow-prod-backup.timer flatflow-prod
+# 2. jako root: razem z backend/.env i zdjęciami okładek
+mv /cytrus/flatflow /cytrus/mieszkownik
+# 3. jako flatflow: kopie bazy
+[ ! -d ~/backups/flatflow ] || mv ~/backups/flatflow ~/backups/mieszkownik
+```
+
+Potem lokalnie `./deploy.sh prod`: zbuduje `.venv` od nowa i zapisze usługi z nową ścieżką. Powrót,
+dopóki nie było deployu: `mv` w drugą stronę i `systemctl --user start` tych samych czterech nazw.

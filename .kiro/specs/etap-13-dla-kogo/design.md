@@ -14,7 +14,7 @@
 | Pierwszy dzień tygodnia | `apps/apartments/models.py`, `apps/cleaning/services.py` | `Apartment.week_starts_on` (0 = poniedziałek), `set_week_start()` przesuwa cały grafik, `PUT /api/apartments/{id}/cleaning-week/`; migracja `apartments/0006` |
 | Motyw i paleta | `frontend/src/styles/main.css`, `lib/theme.ts`, `lib/chart.ts` | tokeny nazwane rolą (`brand`, `accent`, `tint`, `ok`…), ciemny motyw w `:root[data-theme='dark']`, kolory wykresów |
 | Pulpit | `apps/reports/dashboard.py`, `DashboardView.vue`, `DashboardTile.vue`, `TileArt.vue`, `CostBars.vue` | kolorowe kafle z rysunkami, lista niezapłaconych udziałów z „Dodaj wpłatę” (`PaymentForm.vue`) |
-| Marka | `components/BrandMark.vue`, `backend/scripts/brand_images.py`, `apps/core/pdf.py` | dwa domki, ikony i obraz podglądu linku, kolory PDF |
+| Marka | `components/BrandMark.vue`, `backend/scripts/brand_images.py`, `apps/core/pdf.py` | Mieszko (E10 Etapu 14; wcześniej dwa domki), ikony i obraz podglądu linku, kolory PDF |
 
 ## Decyzje i założenia
 
@@ -91,14 +91,32 @@ Szczegóły ustalone przy pisaniu kodu:
 
 ## Zmiana domeny (kroki usera)
 
-1. Panel mikr.us: subdomena `mieszkownik.mikrus.dev` na port 20264. Stare adresy zostaw.
-2. `backend/.env` na serwerze: `APP_NAME=Mieszkownik`, `SITE_URL=https://mieszkownik.mikrus.dev`,
-   `DEFAULT_FROM_EMAIL=Mieszkownik <…>` (ten sam adres co dotąd), a w `ALLOWED_HOSTS` i
-   `CSRF_TRUSTED_ORIGINS` nowa domena obok dotychczasowych. Lokalnie wystarczą `APP_NAME` i nadawca.
-3. Deploy (README, „Serwer (mikr.us)”) i `smoke_live`.
+Docelowo `https://mieszkownik.pl` i `https://www.mieszkownik.pl` (user 23.12.2026).
+Subdomenę `mieszkownik.mikrus.dev` user usunął tego samego dnia.
 
-Po zmianie każdy loguje się od nowa (sesja jest przypisana do domeny), a linki logowania wysłane przed
-zmianą działają dalej na starym adresie. Nie sprawdzono, czy nazwa jest wolna (inne aplikacje, domeny,
+1. DNS w OVH, dla `mieszkownik.pl` i `www`: rekord A na proxy mikr.us (`135.181.95.85`), bez rekordów A i
+   AAAA serwera OVH. MX i SPF zostają: obsługują `kontakt@mieszkownik.pl`.
+2. Panel mikr.us: obie nazwy na port 20264. Dalej dopiero, gdy obie otwierają się po HTTPS bez błędu
+   certyfikatu: linki w mailach prowadzą pod `SITE_URL`.
+3. `backend/.env` na serwerze:
+   ```
+   APP_NAME=Mieszkownik
+   SITE_URL=https://mieszkownik.pl
+   ALLOWED_HOSTS=mieszkownik.pl,www.mieszkownik.pl
+   CSRF_TRUSTED_ORIGINS=https://mieszkownik.pl,https://www.mieszkownik.pl
+   CONTACT_EMAIL=kontakt@mieszkownik.pl
+   NUM_PROXIES=1
+   ```
+   Adres w `DEFAULT_FROM_EMAIL` bez zmian: pocztę wysyła serwer mikr.us, a SPF `mieszkownik.pl` wymienia
+   tylko OVH. Lokalnie wystarczą `APP_NAME` i nadawca.
+4. Deploy (README, „Serwer (mikr.us)”); smoke test ma pokazać `ok   public https (https://mieszkownik.pl)`.
+5. Sprawdzenie `NUM_PROXIES` telefonem na nowym adresie (README, „Serwer”, krok 3): nowa domena omija
+   Cloudflare. Próbna wiadomość z „Kontakt”: smoke test sprawdza tylko logowanie do SMTP.
+
+`www` pokazuje tę samą aplikację; adres kanoniczny, mapa witryny i linki w mailach są zawsze bez `www`.
+
+Po zmianie każdy loguje się od nowa (sesja jest przypisana do domeny), a linki logowania i
+zaproszenia wysłane przed zmianą prowadzą na usunięty adres (trzeba wysłać je ponownie). Nie sprawdzono, czy nazwa jest wolna (inne aplikacje, domeny,
 znaki towarowe).
 
 ## Skąd terminy śmieci (sprawdzone 23.12.2026)

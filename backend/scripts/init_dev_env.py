@@ -42,13 +42,13 @@ DEBUG=True
 #   backend\\.venv\\Scripts\\python.exe -c "import secrets; print(secrets.token_urlsafe(50))"
 SECRET_KEY={secret_key}
 # Host names the app answers to, comma separated, without scheme or port.
-# Prod: the domain, e.g. mieszkownik.example.pl
+# Prod: mieszkownik.pl,www.mieszkownik.pl
 ALLOWED_HOSTS=localhost,127.0.0.1
 # Origins (scheme://host:port) allowed to send POST / PATCH / DELETE with the session cookie.
-# Prod: https://mieszkownik.example.pl
+# Prod: https://mieszkownik.pl,https://www.mieszkownik.pl
 CSRF_TRUSTED_ORIGINS=http://localhost:40088,http://127.0.0.1:40088,http://localhost:5173
 # Public address of the app: the links in mails point here (/auth/magic?token=...).
-# Prod: https://mieszkownik.example.pl
+# Prod: https://mieszkownik.pl
 SITE_URL=http://localhost:40088
 
 # Voluntary donations: the https address of a page such as buycoffee.to/<name>. The app and the
@@ -57,6 +57,8 @@ DONATE_URL=
 # Where problems, ideas and questions go: shown on the public pages, and the contact form of the
 # app writes there; empty = the address in config/settings.py.
 CONTACT_EMAIL=
+# Google Search Console, "HTML tag": only the code from content="..."; empty = no tag.
+GOOGLE_SITE_VERIFICATION=
 
 # --- Database -----------------------------------------------------------------------------
 # PostgreSQL: postgres://USER:PASSWORD@HOST:5432/DBNAME (USER needs CREATEDB for pytest).
@@ -92,6 +94,12 @@ SECURE_SSL_REDIRECT=False
 # Seconds browsers keep to https only (HSTS). Local: 0. Prod: 31536000 (a year), set once the
 # site works over https: a browser that saw it refuses plain http to the domain that long.
 SECURE_HSTS_SECONDS=0
+# The same for every subdomain. Local: False. Prod: True, once all of them (www too) have a valid
+# certificate: a browser that saw it opens none of them without one.
+SECURE_HSTS_INCLUDE_SUBDOMAINS=False
+# Consent to the list of https-only domains built into browsers (hstspreload.org, where the domain
+# is submitted by hand); leaving it takes months. Local: False. Prod: True, as the last step.
+SECURE_HSTS_PRELOAD=False
 
 # --- Mail ---------------------------------------------------------------------------------
 # Sender of all mails; the SMTP account must be allowed to send as this address.

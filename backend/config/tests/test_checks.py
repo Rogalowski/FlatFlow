@@ -1,9 +1,14 @@
+import runpy
+
 import pytest
+from django.conf import settings
+from django.core.checks import run_checks
 from django.core.management import call_command
 from django.core.management.base import SystemCheckError
-from django.test import override_settings
+from django.test import Client, override_settings
 
 from config.checks import check_server_settings, database_without_tls
+from config.test_profile import TEST_ENV
 
 SERVER = {
     "DEBUG": False,
@@ -99,6 +104,26 @@ def test_the_session_cookie_takes_the_host_prefix_on_the_server() -> None:
     """H3 of stage 10: only on https with the Secure flag (the prefix needs both)."""
     from config.settings import session_cookie_name
 
-    assert session_cookie_name(True, "https://mieszkownik.mikrus.dev") == "__Host-sessionid"
-    assert session_cookie_name(False, "https://mieszkownik.mikrus.dev") == "sessionid"
+    assert session_cookie_name(True, "https://mieszkownik.pl") == "__Host-sessionid"
+    assert session_cookie_name(False, "https://mieszkownik.pl") == "sessionid"
     assert session_cookie_name(True, "http://localhost:40088") == "sessionid"
+
+
+def test_hsts_for_subdomains_and_preload_come_from_the_env(
+    db: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The keys of ``.env`` reach the settings: the header is whole and Django has no W005, W021."""
+    keys = {
+        "SECURE_HSTS_SECONDS": "31536000",
+        "SECURE_HSTS_INCLUDE_SUBDOMAINS": "True",
+        "SECURE_HSTS_PRELOAD": "True",
+    }
+    for key, value in keys.items():
+        monkeypatch.setitem(TEST_ENV, key, value)
+        monkeypatch.setenv(key, value)  # the settings copy TEST_ENV there: put back afterwards
+    loaded = runpy.run_path(str(settings.BASE_DIR / "config" / "settings.py"))
+    with override_settings(**{key: loaded[key] for key in keys}):
+        found = {message.id for message in run_checks(include_deployment_checks=True)}
+        header = Client().get("/login", secure=True)["Strict-Transport-Security"]
+    assert not found & {"security.W004", "security.W005", "security.W021"}
+    assert header == "max-age=31536000; includeSubDomains; preload"

@@ -335,13 +335,11 @@ def test_the_expired_copies_go_each_on_its_own(
         services, "wipe", lambda found: 1 / 0 if found.filter(owner=broken) else wipe(found)
     )
     call_command("prune_demo", verbosity=0)
-    assert set(User.objects.filter(display_name="Alex").values_list("pk", flat=True)) == {
-        broken,
-        running,
-    }
+    visitors = User.objects.filter(display_name="Mieszko").values_list("pk", flat=True)
+    assert set(visitors) == {broken, running}
     monkeypatch.undo()
     call_command("prune_demo", verbosity=0)
-    assert list(User.objects.filter(display_name="Alex").values_list("pk", flat=True)) == [running]
+    assert list(visitors.all()) == [running]
     assert Apartment.objects.count() == 3
     assert clients[1].get("/api/auth/me/").status_code == 401
 

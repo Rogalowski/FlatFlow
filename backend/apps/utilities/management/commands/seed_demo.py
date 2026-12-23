@@ -1,7 +1,7 @@
 """``manage.py seed_demo``: a fictional apartment for the screenshots of the public pages (B10 of
 stage 9), never the real data of "Na Krzywka".
 
-"Słoneczna 12" with Anna (owner, living there), Bartek and Celina: four utilities, the six months
+"Słoneczna 12" with Mieszko (owner, living there), Bartek and Celina: four utilities, the six months
 before the current one published (before the 10th: before the previous one; the last one partly
 unpaid and overdue), purchases of the year, a cleaning schedule of the coming weeks, maintenance
 items, half a year of waste collections and a few change-log entries. Dates are relative to
@@ -36,7 +36,7 @@ NAME = "Słoneczna 12"
 ADDRESS = "ul. Słoneczna 12, Kraków"
 # name, last name, e-mail, room index, rent
 PEOPLE = [
-    ("Anna", "Nowicka", "anna@demo.invalid", 0, None),
+    ("Mieszko", "Nowicki", "mieszko@demo.invalid", 0, None),
     ("Bartek", "Zieliński", "bartek@demo.invalid", 1, Decimal("1100.00")),
     ("Celina", "Wróbel", "celina@demo.invalid", 2, Decimal("950.00")),
 ]
@@ -97,7 +97,7 @@ class Command(BaseCommand):
             address=ADDRESS,
             theme_preset=Apartment.Theme.FOREST_HOUSE,
             bank_account_iban="PL61109010140000071219812874",
-            bank_recipient_name="Anna Nowicka",
+            bank_recipient_name="Mieszko Nowicki",
         )
         rooms = [
             Room.objects.create(

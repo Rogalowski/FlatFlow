@@ -1,14 +1,17 @@
 """The public pages (B1, B6-B8 of stage 9): home and privacy policy in both languages, rendered
 without the app; robots.txt, sitemap.xml and the favicon in the root."""
 
+import json
 import re
 from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 from django.test import Client
 from pytest_django import Settings
 
 from apps.accounts.models import User
+from config.public import META
 
 SITE = "http://testserver"
 
@@ -20,7 +23,7 @@ def test_a_guest_gets_the_polish_home_page_with_its_seo_tags(
     assert response.status_code == 200
     page = response.content.decode()
     assert '<html lang="pl">' in page
-    assert "<title>Domowe rachunki, zakupy, sprzątanie i serwis · Mieszkownik</title>" in page
+    assert "<title>Rozliczanie mediów, zakupy i grafik sprzątania · Mieszkownik</title>" in page
     assert f'<link rel="canonical" href="{SITE}/">' in page
     assert f'<link rel="alternate" hreflang="en" href="{SITE}/en/">' in page
     assert f'<link rel="alternate" hreflang="x-default" href="{SITE}/">' in page
@@ -150,12 +153,45 @@ def test_no_page_shows_oversized_icons_before_its_stylesheet(
     for path in ("/", "/en/", "/prywatnosc", "/en/privacy"):
         page = client.get(path).content.decode()
         assert '<link rel="stylesheet" href="/static/assets/public-def456.css"' in page, path
-        assert "<script" not in page, path  # the styles do not wait for a script
-        assert 'rel="icon" href="/static/favicon.svg?v=5"' in page, path
+        # The styles do not wait for a script: there is only the data for search engines
+        assert re.findall(r"<script[^>]*>", page) in ([], ['<script type="application/ld+json">'])
+        assert 'rel="icon" href="/static/favicon.svg?v=6"' in page, path
         icons = re.findall(r"<svg\b[^>]*>", page)
         assert icons, path
         for icon in icons:
             assert re.search(r'\bwidth="\d+" height="\d+"', icon), (path, icon)
+
+
+def test_the_home_page_tells_search_engines_what_it_is(
+    db: None, client: Client, vite_build: Path, settings: Settings
+) -> None:
+    """JSON-LD with the name of the site at the root only (where Google reads it), the code of
+    Search Console, a share image in the language of the page."""
+    settings.APP_NAME = "Dom </script>"  # a name cannot end the element
+
+    def graph(path: str) -> list[dict[str, Any]]:
+        page = client.get(path).content.decode()
+        found = re.findall(r'<script type="application/ld\+json">(.*?)</script>', page)
+        return json.loads(found[0])["@graph"] if found else []
+
+    site, app = graph("/")
+    assert site == {"@type": "WebSite", "name": "Dom </script>", "url": f"{SITE}/"}
+    assert (app["@type"], app["url"], app["offers"]["price"]) == ("WebApplication", f"{SITE}/", "0")
+    assert [item["url"] for item in graph("/en/")] == [f"{SITE}/en/"]
+    assert graph("/prywatnosc") == []
+
+    assert "google-site-verification" not in client.get("/").content.decode()
+    settings.GOOGLE_SITE_VERIFICATION = "abc-123"
+    english = client.get("/en/").content.decode()
+    assert '<meta name="google-site-verification" content="abc-123">' in english
+    assert f'content="{SITE}/static/og-image-en.jpg"' in english
+    assert (settings.FRONTEND_DIR / "public" / "og-image-en.jpg").is_file()
+
+
+def test_titles_and_descriptions_fit_in_the_search_results() -> None:
+    for (page, language), (title, description) in META.items():
+        assert len(f"{title} · Mieszkownik") <= 60, (page, language)
+        assert len(description) <= 160, (page, language)
 
 
 def test_robots_sitemap_and_favicon(db: None, client: Client) -> None:

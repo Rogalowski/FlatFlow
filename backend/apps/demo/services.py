@@ -28,7 +28,7 @@ LIFETIME = timedelta(hours=24)
 MAX_COPIES = 50  # at a time on the server
 MAX_PER_NETWORK = 5  # at a time, next to the rate limit of new ones (as for login links)
 MAX_WRITES = 300  # changes and PDF files of one copy
-VISITOR = "Alex"
+VISITOR = "Mieszko"  # the king of the logo
 ADDRESS = {Language.PL: "ul. Przykładowa 1", Language.EN: "1 Example Street"}
 
 

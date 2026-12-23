@@ -22,6 +22,8 @@ TEST_ENV = {
     "NUM_PROXIES": "0",
     "SECURE_SSL_REDIRECT": "False",
     "SECURE_HSTS_SECONDS": "0",
+    "SECURE_HSTS_INCLUDE_SUBDOMAINS": "False",
+    "SECURE_HSTS_PRELOAD": "False",
     "DEFAULT_FROM_EMAIL": "Mieszkownik <noreply@testserver>",
     "EMAIL_HOST": "localhost",
     "EMAIL_PORT": "25",
@@ -31,6 +33,7 @@ TEST_ENV = {
     "EMAIL_TIMEOUT": "20",
     "DONATE_URL": "",
     "CONTACT_EMAIL": "kontakt@example.com",
+    "GOOGLE_SITE_VERIFICATION": "",
     "TELEGRAM_BOT_TOKEN": "",
     "TELEGRAM_BOT_NAME": "",
     # base64 of 32 ASCII "0" characters: a valid Fernet key, never a real one

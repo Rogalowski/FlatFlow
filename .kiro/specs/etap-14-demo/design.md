@@ -25,3 +25,4 @@ Status: **U** uzgodnione z userem, **P** propozycja do potwierdzenia.
 | E7 | „Zakończ demo” usuwa kopię od razu | P |
 | E8 | Demo nie wchodzi do statystyk użytkowania | P |
 | E9 | Numery kont i telefonów w przykładach są nieistniejące (`PL04 0000…`, `+48 000…`), żeby nikt nie wysłał pieniędzy obcej osobie | P |
+| E10 | Logo: Mieszko z dwóch domków (D13 Etapu 13): oświetlone okna to oczy, korona stoi między dachami, a wąsy są wycięte w ścianach; osoba zalogowana w demo i w `seed_demo` ma na imię Mieszko | U |

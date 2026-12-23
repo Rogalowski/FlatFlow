@@ -4,12 +4,14 @@ home page (``/`` for guests, ``/en/``), the privacy policy, ``robots.txt``, ``si
 A logged-in user gets the app at ``/`` as before; the English home page and the policy are for
 everybody (their button then opens the app)."""
 
+import json
 from typing import Any
 
 from django.conf import settings
 from django.http import HttpRequest, HttpResponse, HttpResponsePermanentRedirect
 from django.shortcuts import render
 from django.templatetags.static import static
+from django.utils.safestring import SafeString, mark_safe
 from django.views.decorators.http import require_safe
 
 from config.views import spa
@@ -28,14 +30,14 @@ PRIVATE = ("/apartments", "/api/", "/admin/", "/auth/", "/notifications")
 # results cut the brand off) and the description of each page (also Open Graph)
 META: dict[tuple[str, str], tuple[str, str]] = {
     ("home", "pl"): (
-        "Domowe rachunki, zakupy, sprzątanie i serwis",
-        "Darmowa aplikacja dla rodziny, współlokatorów i właścicieli mieszkań: koszty mediów, "
-        "wspólne zakupy, grafik sprzątania, serwis i terminy wywozu śmieci.",
+        "Rozliczanie mediów, zakupy i grafik sprzątania",
+        "Darmowa aplikacja dla rodziny, współlokatorów i wynajmujących: podział rachunków za "
+        "media, wspólne zakupy, grafik sprzątania, serwis i wywóz śmieci.",
     ),
     ("home", "en"): (
-        "Home bills, shopping, cleaning and maintenance",
-        "A free app for families, flatmates and landlords: utility costs, shared shopping, a "
-        "cleaning rota, maintenance and waste collection dates.",
+        "Household bills, shopping and a cleaning rota",
+        "A free app for families, flatmates and landlords: split utility bills, shared shopping, "
+        "a cleaning rota, maintenance and waste collection dates.",
     ),
     ("privacy", "pl"): (
         "Polityka prywatności",
@@ -46,6 +48,28 @@ META: dict[tuple[str, str], tuple[str, str]] = {
         "What data Mieszkownik processes, why, who receives it and what your rights are.",
     ),
 }
+
+
+def _structured_data(language: str, description: str) -> SafeString:
+    """The home page for search engines (JSON-LD, schema.org): the name of the site, which Google
+    reads at the root of the domain only, and what the app is. No ratings: there are none."""
+    name, root = settings.APP_NAME, f"{settings.SITE_URL}/"
+    app = {
+        "@type": "WebApplication",
+        "name": name,
+        "url": settings.SITE_URL + PAGES["home", language],
+        "description": description,
+        "applicationCategory": "LifestyleApplication",
+        "operatingSystem": "Any",
+        "inLanguage": ["pl", "en"],
+        "isAccessibleForFree": True,
+        "offers": {"@type": "Offer", "price": "0", "priceCurrency": "PLN"},
+    }
+    site = {"@type": "WebSite", "name": name, "url": root}
+    graph = [site, app] if language == "pl" else [app]
+    text = json.dumps({"@context": "https://schema.org", "@graph": graph}, ensure_ascii=False)
+    # "<" could end the script element: a name or a description must not
+    return mark_safe(text.replace("<", "\\u003c"))  # noqa: S308
 
 
 def _page(request: HttpRequest, page: str, language: str) -> HttpResponse:
@@ -70,7 +94,9 @@ def _page(request: HttpRequest, page: str, language: str) -> HttpResponse:
         "allow_demo": settings.ALLOW_DEMO,
         "donate_url": settings.DONATE_URL,
         "contact_email": settings.CONTACT_EMAIL,
-        "og_image": site + static("og-image.jpg"),
+        "google_verification": settings.GOOGLE_SITE_VERIFICATION,
+        "structured_data": _structured_data(language, description) if page == "home" else "",
+        "og_image": site + static("og-image.jpg" if language == "pl" else "og-image-en.jpg"),
     }
     return render(request, f"public/{page}.{language}.html", context)
 

@@ -16,7 +16,7 @@ def test_the_demo_apartment_is_complete_fictional_and_seeded_once(db: None) -> N
     call_command("seed_demo", verbosity=0)
     apartment = Apartment.objects.get(name="Słoneczna 12")
     people = set(apartment.tenancies.values_list("user__email", flat=True))
-    assert people == {"anna@demo.invalid", "bartek@demo.invalid", "celina@demo.invalid"}
+    assert people == {"mieszko@demo.invalid", "bartek@demo.invalid", "celina@demo.invalid"}
     periods = list(apartment.billing_periods.all())
     assert len(periods) == 6
     assert {p.status for p in periods} == {BillingPeriod.Status.PUBLISHED}

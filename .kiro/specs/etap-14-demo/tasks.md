@@ -6,3 +6,8 @@
 - [x] 71. `/owasp-security`, pełna bramka, E2E, widoki w obu motywach (1440 px, 390 px), `/review-ff`
 - [ ] 72. [user] zapora na port gunicorna (S2 w `docs/SECURITY_AUDIT.md`), `ALLOW_DEMO=True` w `.env`, `.env.example` od nowa, deploy z migracjami; po deployu zmierzyć czas „Rozpocznij demo” (ok. 1800 zapytań do zdalnej bazy)
 - [x] 73. Po etapie: równe logo (dwa domki na siatce 40×32, `scripts/brand_images.py`) z ikoną karty na każdej stronie, nowe kosze (`TileArt`, `WasteName`), kontakt: `CONTACT_EMAIL`, sekcja i stopka stron publicznych, formularz `POST /api/contact/` w menu i w „Moje konto”; tam też rola w każdym mieszkaniu (`RolesPanel`); szkic wiadomości zostaje w karcie przeglądarki; historia zmian (`AuditPanel`): wpis w jednej linii
+- [x] 74. SEO po Etapach 13–14 (podstawy: Etap 9): JSON-LD `WebSite` i `WebApplication` (bez FAQ: Google wycofał te wyniki w maju 2026; bez ocen, bo ich nie ma), `GOOGLE_SITE_VERIFICATION`, tytuły i opisy pod wyszukiwane frazy (limit 60 / 160 znaków w teście), `og-image-en.jpg`, nowe zrzuty pulpitu
+- [ ] 75. [user] po deployu: Google Search Console (README, krok 8)
+- [x] 76. Domena `mieszkownik.pl` (też `www`) i `kontakt@mieszkownik.pl` w dokumentacji, szablonie `.env` i testach; logo Mieszko (`scripts/brand_images.py`, `BrandMark.vue`, `public/base.html`, ikony, obrazy podglądu), Mieszko w demo i na zrzutach strony głównej
+- [x] 78. HSTS dla subdomen i preload z `.env` (dotąd klucze były pomijane), `/review-ff` zadań 74–76 (8/10, bez blokerów): nowa wersja ikon (`?v=6`), `NUM_PROXIES=1` przy zmianie domeny
+- [ ] 77. [user] przełączenie domeny (Etap 13, „Zmiana domeny”)

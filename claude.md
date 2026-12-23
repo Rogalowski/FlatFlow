@@ -2,7 +2,7 @@
 
 ## 1. Przegląd projektu
 
-**Mieszkownik** (nazwa dla użytkownika i domena, od Etapu 13; repo, baza i serwer: nazwa kodowa **FlatFlow**) to dwujęzyczna (PL/EN), darmowa aplikacja webowa do zarządzania mediami, najmem, wspólnymi zakupami domowymi, kalendarzem sprzątania, serwisem i wywozem śmieci w jednym lub wielu mieszkaniach: dla rodzin, współlokatorów i wynajmujących (Etap 13).
+**Mieszkownik** (nazwa dla użytkownika i domena, od Etapu 13; repo, baza i użytkownik na serwerze: nazwa kodowa **FlatFlow**; katalog na serwerze: `/cytrus/mieszkownik`) to dwujęzyczna (PL/EN), darmowa aplikacja webowa do zarządzania mediami, najmem, wspólnymi zakupami domowymi, kalendarzem sprzątania, serwisem i wywozem śmieci w jednym lub wielu mieszkaniach: dla rodzin, współlokatorów i wynajmujących (Etap 13).
 
 * **Źródła prawdy w repozytorium:**
   * `FlatFlow_Specyfikacja_Final.docx` (v3.1) — pełna specyfikacja modeli, API, UI, powiadomień i testów.
