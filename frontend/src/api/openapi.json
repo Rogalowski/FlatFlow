@@ -26,6 +26,37 @@
         "description": "Public settings for the SPA; also sets the CSRF cookie it sends back as X-CSRFToken."
       }
     },
+    "/api/contact/": {
+      "post": {
+        "operationId": "config_api_contact",
+        "summary": "Contact",
+        "parameters": [],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "description": "A problem, an idea or a question to the people who run the service.",
+        "tags": [
+          "config"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContactIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "AccountAuth": []
+          }
+        ]
+      }
+    },
     "/api/auth/request-link/": {
       "post": {
         "operationId": "apps_accounts_api_request_link",
@@ -5534,6 +5565,10 @@
           "donate_url": {
             "title": "Donate Url",
             "type": "string"
+          },
+          "contact_email": {
+            "title": "Contact Email",
+            "type": "string"
           }
         },
         "required": [
@@ -5541,9 +5576,25 @@
           "allow_public_signup",
           "allow_demo",
           "languages",
-          "donate_url"
+          "donate_url",
+          "contact_email"
         ],
         "title": "ConfigOut",
+        "type": "object"
+      },
+      "ContactIn": {
+        "properties": {
+          "message": {
+            "maxLength": 5000,
+            "minLength": 1,
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "message"
+        ],
+        "title": "ContactIn",
         "type": "object"
       },
       "DevLinkOut": {

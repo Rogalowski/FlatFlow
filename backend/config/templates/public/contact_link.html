@@ -1,0 +1,3 @@
+{% comment %}The contact address as a mailto link: {% include "public/contact_link.html" with look="..." label="..." %}
+(no label: the address itself). Cloudflare replaces addresses in a page with "[email protected]" and a
+script; the email_off comments keep it away.{% endcomment %}<!--email_off--><a href="mailto:{{ contact_email }}" class="{{ look }}">{{ label|default:contact_email }}</a><!--/email_off-->

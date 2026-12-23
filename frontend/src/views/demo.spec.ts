@@ -9,7 +9,7 @@ import { router } from '@/router'
 import { leaveToLogin } from '@/session-end'
 import { useOverlayStore } from '@/stores/overlays'
 import { useSessionStore } from '@/stores/session'
-import { ME, membership } from '@/test/fixtures'
+import { CONFIG as BASE, ME, membership } from '@/test/fixtures'
 import { freshPinia, mountApp, settle } from '@/test/mount'
 import { answers, Reply, requests } from '@/test/setup'
 import DemoView from '@/views/DemoView.vue'
@@ -17,7 +17,7 @@ import LoginView from '@/views/LoginView.vue'
 
 vi.mock('@/session-end', () => ({ leaveToLogin: vi.fn() }))
 
-const CONFIG = { app_name: 'Mieszkownik', allow_public_signup: false, allow_demo: true, languages: ['pl', 'en'], donate_url: '' }
+const CONFIG = { ...BASE, allow_demo: true }
 const VISITOR = { ...ME, demo_until: '2026-12-24T11:30:00Z', apartments: [membership({ is_owner: true })] }
 
 /** A pinia with the public config, and the visitor of the demo or a real user (or nobody) logged in. */

@@ -143,6 +143,8 @@
   },
   "account": {
     "title": "My account",
+    "roles": "Your role in the apartments",
+    "manages": "Manages: {parts}",
     "displayName": "Name",
     "language": "UI and notifications language",
     "color": "Your color",
@@ -224,6 +226,15 @@
       "notify_email_enabled": "E-mail reminders",
       "done_on": "Done on"
     }
+  },
+  "contact": {
+    "title": "Contact",
+    "hint": "Something does not work, or you have an idea? Write to us and we will answer to the e-mail address of your account.",
+    "message": "Message",
+    "send": "Send message",
+    "sent": "Message sent. We will answer to {email}.",
+    "byMail": "Prefer your own e-mail? Write to",
+    "demo": "The demo sends nothing. Write from your own e-mail to"
   },
   "demo": {
     "label": "Demo version",
@@ -819,6 +830,7 @@
     "addExclusion": "Add opt-out"
   },
   "errors": {
+    "mail_failed": "The message could not be sent. Try later or write from your own e-mail.",
     "demo_disabled": "The demo is switched off.",
     "demo_unavailable": "Not in the demo: it sends nothing and is not connected to real accounts.",
     "demo_full": "Too many people are trying the demo right now. Please try later.",

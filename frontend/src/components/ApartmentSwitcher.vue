@@ -18,7 +18,7 @@ import { isLocale, type Locale } from '@/i18n'
 import { compare } from '@/lib/decimal'
 import { day, money } from '@/lib/format'
 import { useLoad } from '@/lib/useLoad'
-import { roleKey } from '@/navigation'
+import { cardRoleKey, roleKey } from '@/navigation'
 import { useSessionStore } from '@/stores/session'
 
 type Card = Schemas['ApartmentCardOut']
@@ -48,10 +48,8 @@ const plain = computed<Card[]>(() =>
 const detailed = computed(() => !!cards.data.value)
 const list = computed(() => cards.data.value ?? plain.value)
 
-/** ``FORMER`` and the owner living in a rental come from the card, the rest from `/me`. */
 function role(card: Card): string {
-  const mine = session.me?.apartments.find((a) => a.id === card.id)
-  return mine && card.kind !== 'RENTAL' && card.role !== 'FORMER' ? roleKey(mine) : `shell.role.${card.role}`
+  return cardRoleKey(card, session.me?.apartments.find((a) => a.id === card.id))
 }
 
 /** Nothing to pay or collect in a family, and without bills. */

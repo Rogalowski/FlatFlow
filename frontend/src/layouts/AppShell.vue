@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ChartColumn, Coffee, Ellipsis, LogOut, Moon, Plus, Sun, User } from '@lucide/vue'
+import { ChartColumn, Coffee, Ellipsis, LogOut, Mail, Moon, Plus, Sun, User } from '@lucide/vue'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
@@ -7,12 +7,14 @@ import { useRoute, useRouter } from 'vue-router'
 import AccountDialog from '@/components/AccountDialog.vue'
 import ApartmentSwitcher from '@/components/ApartmentSwitcher.vue'
 import BrandMark from '@/components/BrandMark.vue'
+import ContactPanel from '@/components/ContactPanel.vue'
 import DemoBanner from '@/components/DemoBanner.vue'
 import LanguageSwitch from '@/components/LanguageSwitch.vue'
 import NewApartmentDialog from '@/components/NewApartmentDialog.vue'
 import NotificationBell from '@/components/NotificationBell.vue'
 import SectionIcon from '@/components/SectionIcon.vue'
 import UiButton from '@/components/ui/UiButton.vue'
+import UiDialog from '@/components/ui/UiDialog.vue'
 import UiMenu, { type MenuItem } from '@/components/ui/UiMenu.vue'
 import { useConfirm } from '@/lib/confirm'
 import { useFeedback } from '@/lib/feedback'
@@ -33,6 +35,7 @@ const feedback = useFeedback()
 const confirm = useConfirm()
 const creating = ref(false)
 const accountOpen = ref(false)
+const contactOpen = ref(false)
 
 watch(
   () => session.apartmentId,
@@ -58,6 +61,7 @@ const moreItems = computed<MenuItem[]>(() => [
   ...(session.canCreateApartment ? [{ label: t('shell.newApartment'), command: () => (creating.value = true) }] : []),
   ...(session.me?.is_superuser ? [{ label: t('nav.usage'), command: () => void router.push({ name: 'usage' }) }] : []),
   ...(session.me ? [{ label: t('account.title'), command: () => (accountOpen.value = true) }] : []),
+  { label: t('contact.title'), command: () => (contactOpen.value = true) },
   { label: themeLabel.value, command: () => setDark(!isDark.value) },
   ...(donateUrl.value ? [{ label: t('nav.donate'), command: () => void window.open(donateUrl.value, '_blank', 'noopener,noreferrer') }] : []),
   { label: logoutLabel.value, command: logout },
@@ -146,6 +150,14 @@ onBeforeUnmount(() => {
       <button
         type="button"
         class="mx-0.5 mt-auto flex items-center gap-3 rounded-lg px-3 py-2.5 font-medium text-ink/75 transition-colors hover:bg-tint hover:text-brand focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
+        @click="contactOpen = true"
+      >
+        <Mail class="size-5" />
+        {{ t('contact.title') }}
+      </button>
+      <button
+        type="button"
+        class="mx-0.5 flex items-center gap-3 rounded-lg px-3 py-2.5 font-medium text-ink/75 transition-colors hover:bg-tint hover:text-brand focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
         @click="setDark(!isDark)"
       >
         <component :is="isDark ? Sun : Moon" class="size-5" />
@@ -261,5 +273,8 @@ onBeforeUnmount(() => {
 
     <NewApartmentDialog v-model:visible="creating" />
     <AccountDialog v-model:visible="accountOpen" />
+    <UiDialog v-model:visible="contactOpen" :header="t('contact.title')">
+      <ContactPanel @sent="contactOpen = false" />
+    </UiDialog>
   </div>
 </template>

@@ -6,8 +6,10 @@ import { useI18n } from 'vue-i18n'
 
 import { api, call, type Schemas } from '@/api/client'
 import ChannelsPanel from '@/components/ChannelsPanel.vue'
+import ContactPanel from '@/components/ContactPanel.vue'
 import DeleteAccountPanel from '@/components/DeleteAccountPanel.vue'
 import PersonBadge from '@/components/PersonBadge.vue'
+import RolesPanel from '@/components/RolesPanel.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiDialog from '@/components/ui/UiDialog.vue'
 import UiSegmented from '@/components/ui/UiSegmented.vue'
@@ -108,6 +110,7 @@ async function save() {
         <PersonBadge :name="form.display_name.trim() || session.me.display_name" :color="form.color_hex" bold />
         <span class="truncate text-xs text-muted">{{ session.me.email }}</span>
       </div>
+      <RolesPanel />
 
       <label class="flex flex-col gap-1.5 text-sm font-medium">
         {{ t('account.displayName') }}
@@ -201,6 +204,12 @@ async function save() {
     <template v-else>
       <div class="mt-5 border-t border-line pt-4">
         <ChannelsPanel />
+      </div>
+      <div class="mt-5 border-t border-line pt-4">
+        <h3 class="mb-1.5 text-sm font-medium">
+          {{ t('contact.title') }}
+        </h3>
+        <ContactPanel />
       </div>
       <div class="mt-5 border-t border-line pt-4">
         <DeleteAccountPanel />

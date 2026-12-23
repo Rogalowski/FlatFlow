@@ -143,6 +143,8 @@
   },
   "account": {
     "title": "Moje konto",
+    "roles": "Twoja rola w mieszkaniach",
+    "manages": "Prowadzi: {parts}",
     "displayName": "Imię lub nazwa",
     "language": "Język interfejsu i powiadomień",
     "color": "Twój kolor w aplikacji",
@@ -224,6 +226,15 @@
       "notify_email_enabled": "Przypomnienia e-mailem",
       "done_on": "Data wykonania"
     }
+  },
+  "contact": {
+    "title": "Kontakt",
+    "hint": "Coś nie działa albo masz pomysł? Napisz, a odpowiemy na adres e-mail Twojego konta.",
+    "message": "Wiadomość",
+    "send": "Wyślij wiadomość",
+    "sent": "Wiadomość wysłana. Odpowiemy na {email}.",
+    "byMail": "Wolisz zwykły e-mail? Pisz na",
+    "demo": "Demo niczego nie wysyła. Napisz ze swojej poczty na"
   },
   "demo": {
     "label": "Wersja demo",
@@ -819,6 +830,7 @@
     "addExclusion": "Dodaj wykluczenie"
   },
   "errors": {
+    "mail_failed": "Nie udało się wysłać wiadomości. Spróbuj później albo napisz ze swojej poczty.",
     "demo_disabled": "Demo jest wyłączone.",
     "demo_unavailable": "To nie działa w demo: niczego nie wysyłamy i nie łączymy z prawdziwymi kontami.",
     "demo_full": "Za dużo osób ogląda teraz demo. Spróbuj później.",

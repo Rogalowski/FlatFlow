@@ -1,6 +1,7 @@
 /** The sections of an apartment in the side bar (desktop) and the bottom bar (phone). */
 import { CalendarDays, FileText, House, Recycle, Settings, ShoppingCart, Wrench, Zap, type LucideIcon } from '@lucide/vue'
 
+import type { Schemas } from '@/api/client'
 import type { Membership, Module } from '@/stores/session'
 
 /** The colour of a section (`SectionIcon.vue`, `--color-tone-*` in main.css). */
@@ -63,4 +64,10 @@ export function roleKey(m: Pick<Membership, 'is_owner' | 'manages' | 'kind'>): s
   if (m.is_owner) return 'shell.lead'
   if (m.manages.length) return 'shell.coLead'
   return m.kind === 'FAMILY' ? 'shell.member' : 'shell.resident'
+}
+
+/** The same from a card of the overview, which also knows a former tenant and an owner living in
+ *  their rental. */
+export function cardRoleKey(card: Pick<Schemas['ApartmentCardOut'], 'kind' | 'role'>, mine?: Membership): string {
+  return mine && card.kind !== 'RENTAL' && card.role !== 'FORMER' ? roleKey(mine) : `shell.role.${card.role}`
 }

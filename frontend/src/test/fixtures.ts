@@ -35,6 +35,16 @@ export const ME: Schemas['MeOut'] = {
   demo_until: null,
 }
 
+/** The public settings of the server: no sign-up, no demo, no donations. */
+export const CONFIG: Schemas['ConfigOut'] = {
+  app_name: 'Mieszkownik',
+  allow_public_signup: false,
+  allow_demo: false,
+  languages: ['pl', 'en'],
+  donate_url: '',
+  contact_email: 'kontakt@example.com',
+}
+
 /** Log ``ME`` in on apartment 1, as its owner or as a resident; ``fields``: its kind, modules... */
 export function signIn(pinia: Pinia, owner = false, fields: Partial<Membership> = {}): void {
   const session = useSessionStore(pinia)

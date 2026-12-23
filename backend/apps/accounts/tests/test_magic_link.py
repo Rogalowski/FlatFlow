@@ -277,6 +277,7 @@ def test_public_config(db: None, client: Client) -> None:
         "allow_demo": False,
         "languages": ["pl", "en"],
         "donate_url": "",
+        "contact_email": "kontakt@example.com",
     }
 
 

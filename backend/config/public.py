@@ -69,6 +69,7 @@ def _page(request: HttpRequest, page: str, language: str) -> HttpResponse:
         "allow_signup": settings.ALLOW_PUBLIC_SIGNUP,
         "allow_demo": settings.ALLOW_DEMO,
         "donate_url": settings.DONATE_URL,
+        "contact_email": settings.CONTACT_EMAIL,
         "og_image": site + static("og-image.jpg"),
     }
     return render(request, f"public/{page}.{language}.html", context)

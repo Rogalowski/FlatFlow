@@ -54,6 +54,9 @@ SITE_URL=http://localhost:40088
 # Voluntary donations: the https address of a page such as buycoffee.to/<name>. The app and the
 # public pages then show a "Buy me a coffee" link; empty = no link.
 DONATE_URL=
+# Where problems, ideas and questions go: shown on the public pages, and the contact form of the
+# app writes there; empty = the address in config/settings.py.
+CONTACT_EMAIL=
 
 # --- Database -----------------------------------------------------------------------------
 # PostgreSQL: postgres://USER:PASSWORD@HOST:5432/DBNAME (USER needs CREATEDB for pytest).

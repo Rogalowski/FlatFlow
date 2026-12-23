@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 
 import AppShell from '@/layouts/AppShell.vue'
 import { useSessionStore } from '@/stores/session'
-import { ME, membership, signIn } from '@/test/fixtures'
+import { CONFIG, ME, membership, signIn } from '@/test/fixtures'
 import { freshPinia, mountApp } from '@/test/mount'
 import { answers, requests } from '@/test/setup'
 
@@ -36,7 +36,7 @@ describe('the app shell', () => {
     expect(side!.findAll('a').map((a) => a.text())).toEqual(['Pulpit', 'Zakupy', 'Serwis', 'Raporty', 'Ustawienia'])
     expect(bar!.findAll('a').map((a) => a.text())).toEqual(['Pulpit', 'Zakupy', 'Serwis'])
     await bar!.get('button[aria-haspopup="menu"]').trigger('click')
-    expect(bar!.findAll('li').map((li) => li.text())).toEqual(['Raporty', 'Ustawienia', 'Moje konto', 'Ciemny motyw', 'Wyloguj'])
+    expect(bar!.findAll('li').map((li) => li.text())).toEqual(['Raporty', 'Ustawienia', 'Moje konto', 'Kontakt', 'Ciemny motyw', 'Wyloguj'])
   })
 
   it('switches the dark theme from the side bar and keeps the choice on the device', async () => {
@@ -62,12 +62,21 @@ describe('the app shell', () => {
     }
   })
 
+  it('opens the contact form from the side bar', async () => {
+    const pinia = freshPinia()
+    signIn(pinia)
+    const wrapper = await mountApp(AppShell, {}, pinia)
+    expect(wrapper.find('dialog textarea').exists()).toBe(false)
+    await wrapper.findAll('aside button').find((b) => b.text() === 'Kontakt')!.trigger('click')
+    expect(wrapper.find('dialog textarea').exists()).toBe(true)
+  })
+
   it('links to the donation page only when the server has one', async () => {
     for (const donate_url of ['', 'https://buycoffee.to/mieszkownik']) {
       const pinia = freshPinia()
       const session = useSessionStore(pinia)
       session.me = ME
-      session.config = { app_name: 'Mieszkownik', allow_public_signup: false, allow_demo: false, languages: ['pl', 'en'], donate_url }
+      session.config = { ...CONFIG, donate_url }
       const link = (await mountApp(AppShell, {}, pinia)).find('aside a[target="_blank"]')
       expect(link.exists()).toBe(donate_url !== '')
       if (donate_url) expect([link.attributes('href'), link.attributes('rel')]).toEqual([donate_url, 'noopener noreferrer'])

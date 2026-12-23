@@ -5,17 +5,20 @@ Every error leaves the API as ``{"code": ..., "detail": ...}`` (``apps/core/erro
 
 import json
 from decimal import Decimal
-from typing import Any, NoReturn, cast
+from typing import Annotated, Any, NoReturn, cast
 
 from django.conf import settings
 from django.http import Http404, HttpRequest, HttpResponse
 from django.middleware.csrf import get_token
-from ninja import NinjaAPI, Schema
+from ninja import NinjaAPI, Schema, Status
 from ninja.errors import HttpError, ValidationError
 from ninja.parser import Parser
+from pydantic import StringConstraints
 
 from apps.accounts.api import router as auth_router
 from apps.accounts.auth import AccountAuth
+from apps.accounts.contact import write_to_us
+from apps.accounts.services import client_ip, current_user
 from apps.apartments.api import router as apartments_router
 from apps.apartments.api import transfers_router
 from apps.audit.api import router as audit_router
@@ -94,6 +97,11 @@ class ConfigOut(Schema):
     allow_demo: bool
     languages: list[str]
     donate_url: str
+    contact_email: str
+
+
+class ContactIn(Schema):
+    message: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=5000)]
 
 
 @api.get("/config/", auth=None, response=ConfigOut)
@@ -106,4 +114,12 @@ def public_config(request: HttpRequest) -> dict[str, Any]:
         "allow_demo": settings.ALLOW_DEMO,
         "languages": [code for code, _ in settings.LANGUAGES],
         "donate_url": settings.DONATE_URL,
+        "contact_email": settings.CONTACT_EMAIL,
     }
+
+
+@api.post("/contact/", response={204: None}, tags=["config"])
+def contact(request: HttpRequest, payload: ContactIn) -> Status[None]:
+    """A problem, an idea or a question to the people who run the service."""
+    write_to_us(current_user(request), payload.message, client_ip(request))
+    return Status(204, None)

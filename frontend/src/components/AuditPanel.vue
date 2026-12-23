@@ -1,8 +1,9 @@
 <script setup lang="ts">
 /**
  * "Change history" of a module (purchases, maintenance), folded: loads on the first unfold, then
- * page by page while scrolling. Each entry: what happened, to what, who and when, and the fields
- * with the old and the new value (a deleted object keeps its last values).
+ * page by page while scrolling. An entry is one line, wrapped only when it does not fit: who, what
+ * happened to what, the fields with the old and the new value (a deleted object keeps its last
+ * values) and when.
  */
 import { ChevronDown, History } from '@lucide/vue'
 import { computed, ref, useId, watch } from 'vue'
@@ -93,17 +94,20 @@ function fieldName(field: string): string {
   return te(`audit.field.${field}`) ? t(`audit.field.${field}`) : field
 }
 
-/** What a line shows: created → the new value, deleted → the old one, else old → new. */
-function lines(entry: Entry): { field: string; text: string }[] {
-  return Object.entries(entry.changes).map(([field, [before, after]]) => {
-    const text =
-      entry.action === 'CREATED' || entry.action === 'DONE'
-        ? value(entry, field, after)
-        : entry.action === 'DELETED'
-          ? value(entry, field, before)
-          : `${value(entry, field, before)} → ${value(entry, field, after)}`
-    return { field: fieldName(field), text }
-  })
+/** The fields of an entry: created → the new value, deleted → the old one, else old → new. The
+ *  name of a created or deleted object is its label already. */
+function fields(entry: Entry): { field: string; text: string }[] {
+  return Object.entries(entry.changes)
+    .map(([field, [before, after]]) => {
+      const text =
+        entry.action === 'CREATED' || entry.action === 'DONE'
+          ? value(entry, field, after)
+          : entry.action === 'DELETED'
+            ? value(entry, field, before)
+            : `${value(entry, field, before)} → ${value(entry, field, after)}`
+      return { field: fieldName(field), text }
+    })
+    .filter(({ text }) => text !== entry.object_label)
 }
 
 function label(entry: Entry): string {
@@ -133,19 +137,16 @@ function label(entry: Entry): string {
         {{ t('audit.empty') }}
       </p>
       <ol class="divide-y divide-line">
-        <li v-for="entry in pages.items.value" :key="entry.id" class="py-3 text-sm">
-          <p>
+        <li v-for="entry in pages.items.value" :key="entry.id" class="flex flex-wrap items-center gap-x-3 gap-y-0.5 py-1.5 text-sm">
+          <PersonBadge :name="entry.actor_name" :color="entry.actor_color" />
+          <!-- The title of a list of one kind of change of one item says both -->
+          <span v-if="!action" class="min-w-0 break-words">
             <span class="font-medium">{{ t(`audit.action.${entry.action}`) }}</span> {{ label(entry) }}
-          </p>
-          <p class="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-muted">
-            <PersonBadge :name="entry.actor_name" :color="entry.actor_color" />
-            <span>{{ moment(entry.created_at) }}</span>
-          </p>
-          <ul v-if="Object.keys(entry.changes).length" class="mt-1.5 flex flex-col gap-0.5 text-xs">
-            <li v-for="line in lines(entry)" :key="line.field" class="num">
-              <span class="text-muted">{{ line.field }}:</span> {{ line.text }}
-            </li>
-          </ul>
+          </span>
+          <span v-for="f in fields(entry)" :key="f.field" class="num min-w-0 text-xs break-words">
+            <span class="text-muted">{{ f.field }}:</span> {{ f.text }}
+          </span>
+          <time :datetime="entry.created_at" class="num ml-auto text-xs text-muted">{{ moment(entry.created_at) }}</time>
         </li>
       </ol>
       <p v-if="pages.error.value" class="pt-2 text-sm text-alert">

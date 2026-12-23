@@ -213,6 +213,8 @@ Nowe klucze `backend/.env` od pierwszego deployu (Etapy 6–14), dopisz przed `.
   kopię trzech przykładowych mieszkań na 24 godziny, bez e-maila (Etap 14). Najpierw zapora i
   `NUM_PROXIES` z uwagi S2 w `docs/SECURITY_AUDIT.md`;
 - opcjonalnie `DONATE_URL=https://…` — link „Postaw kawę” w aplikacji i na stronie głównej (puste = ukryty);
+- opcjonalnie `CONTACT_EMAIL=…` — adres na problemy i pomysły, widoczny na stronach publicznych; na niego
+  idą też wiadomości z formularza „Kontakt” w aplikacji (puste = adres z `config/settings.py`);
 - zmiana istniejących: `APP_NAME=Mieszkownik`, nadawca w `DEFAULT_FROM_EMAIL`, nowa domena w `SITE_URL`,
   `ALLOWED_HOSTS` i `CSRF_TRUSTED_ORIGINS` (`.kiro/specs/etap-13-dla-kogo/design.md`, „Zmiana domeny”).
   Bez `APP_NAME` strona główna mówi „Mieszkownik”, a logo, maile i PDF dalej „FlatFlow”.

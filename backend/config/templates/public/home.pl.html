@@ -3,10 +3,12 @@
 {% block open_app %}Otwórz aplikację{% endblock %}
 {% block privacy_label %}Polityka prywatności{% endblock %}
 {% block donate_label %}Postaw kawę{% endblock %}
+{% block contact %}{% include "public/contact_link.html" with look="hover:text-white" label="Kontakt" %}{% endblock %}
 {% block nav_links %}
 <a href="#dla-kogo" class="hidden rounded-lg px-2.5 py-1.5 font-medium text-muted hover:text-brand md:inline">Dla kogo</a>
 <a href="#funkcje" class="hidden rounded-lg px-2.5 py-1.5 font-medium text-muted hover:text-brand md:inline">Funkcje</a>
 <a href="#pytania" class="hidden rounded-lg px-2.5 py-1.5 font-medium text-muted hover:text-brand md:inline">Pytania</a>
+<a href="#kontakt" class="hidden rounded-lg px-2.5 py-1.5 font-medium text-muted hover:text-brand md:inline">Kontakt</a>
 {% endblock %}
 {% block content %}
 <section class="overflow-hidden bg-yellow-100">
@@ -186,6 +188,16 @@
     <details class="py-4"><summary class="cursor-pointer py-1 text-lg font-semibold marker:text-accent hover:text-brand">Czy właściciel wynajmowanego mieszkania musi w&nbsp;nim mieszkać?</summary><p class="mt-2 text-pretty text-muted">Nie. Właściciel może rozliczać mieszkanie na odległość, nie płacąc za media, albo mieszkać razem z&nbsp;lokatorami i&nbsp;płacić swoją część jak inni.</p></details>
     <details class="py-4"><summary class="cursor-pointer py-1 text-lg font-semibold marker:text-accent hover:text-brand">Czy działa na telefonie?</summary><p class="mt-2 text-pretty text-muted">Tak, w&nbsp;przeglądarce telefonu, bez instalowania aplikacji.</p></details>
     <details class="py-4"><summary class="cursor-pointer py-1 text-lg font-semibold marker:text-accent hover:text-brand">Co dzieje się z&nbsp;moimi danymi po usunięciu konta?</summary><p class="mt-2 text-pretty text-muted">Znikają e-mail, nazwisko, telefon i&nbsp;Twoje powiadomienia. W&nbsp;rozliczeniach pozostałych osób zostaje samo imię z&nbsp;dopiskiem „usunięty użytkownik”, żeby ich rachunki się zgadzały.</p></details>
+  </div>
+</section>
+
+<section id="kontakt" class="scroll-mt-20 border-t border-line bg-surface">
+  <div class="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-16 gap-y-7 px-4 py-14 sm:px-6">
+    <div class="max-w-prose">
+      <h2 class="text-3xl font-extrabold tracking-tight text-balance text-brand sm:text-4xl">Masz pytanie, problem albo pomysł?</h2>
+      <p class="mt-3 text-lg text-pretty text-muted">Napisz, co nie działa albo czego brakuje. Odpowiadamy po polsku i&nbsp;po angielsku.</p>
+    </div>
+    {% include "public/contact_link.html" with look="inline-flex min-h-11 max-w-full items-center rounded-lg bg-brand px-5 py-2.5 font-medium break-all text-white hover:bg-accent" %}
   </div>
 </section>
 

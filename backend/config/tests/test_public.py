@@ -101,6 +101,21 @@ def test_the_donation_link_only_when_configured(
     assert "Wpłata jest dobrowolna" in client.get("/").content.decode()
 
 
+def test_every_page_has_the_contact_address(
+    db: None, client: Client, vite_build: Path, settings: Settings
+) -> None:
+    link = f'<!--email_off--><a href="mailto:{settings.CONTACT_EMAIL}"'
+    for path, label, count in (
+        ("/", "Kontakt", 2),
+        ("/en/", "Contact", 2),
+        ("/prywatnosc", "Kontakt", 3),
+        ("/en/privacy", "Contact", 3),
+    ):
+        page = client.get(path).content.decode()
+        assert page.count(link) == count, path  # one of them in the footer
+        assert f">{label}</a><!--/email_off-->" in page, path
+
+
 def test_the_demo_is_offered_only_when_it_is_on(
     db: None,
     client: Client,
@@ -136,7 +151,7 @@ def test_no_page_shows_oversized_icons_before_its_stylesheet(
         page = client.get(path).content.decode()
         assert '<link rel="stylesheet" href="/static/assets/public-def456.css"' in page, path
         assert "<script" not in page, path  # the styles do not wait for a script
-        assert 'rel="icon" href="/static/favicon.svg?v=4"' in page, path
+        assert 'rel="icon" href="/static/favicon.svg?v=5"' in page, path
         icons = re.findall(r"<svg\b[^>]*>", page)
         assert icons, path
         for icon in icons:

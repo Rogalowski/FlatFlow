@@ -231,6 +231,8 @@ COVER_IMAGE_MAX_BYTES = 5 * 1024 * 1024
 # Voluntary donations (stage 13): a plain link in the app and on the public pages, https only
 # (check --deploy E009); empty = no link
 DONATE_URL = env("DONATE_URL", default="").strip()
+# Problems, ideas and questions: shown on the public pages, and the app writes there
+CONTACT_EMAIL = env("CONTACT_EMAIL", default="").strip() or "mieszkownik@zack264.mikr.dev"
 
 # Telegram bot of the notifications (K3 of stage 7): both empty = the channel is off
 TELEGRAM_BOT_TOKEN = env("TELEGRAM_BOT_TOKEN", default="")

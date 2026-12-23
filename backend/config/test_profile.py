@@ -30,6 +30,7 @@ TEST_ENV = {
     "EMAIL_USE_TLS": "False",
     "EMAIL_TIMEOUT": "20",
     "DONATE_URL": "",
+    "CONTACT_EMAIL": "kontakt@example.com",
     "TELEGRAM_BOT_TOKEN": "",
     "TELEGRAM_BOT_NAME": "",
     # base64 of 32 ASCII "0" characters: a valid Fernet key, never a real one

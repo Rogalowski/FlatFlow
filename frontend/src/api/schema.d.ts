@@ -24,6 +24,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/contact/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Contact
+         * @description A problem, an idea or a question to the people who run the service.
+         */
+        post: operations["config_api_contact"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/request-link/": {
         parameters: {
             query?: never;
@@ -1690,6 +1710,13 @@ export interface components {
             languages: string[];
             /** Donate Url */
             donate_url: string;
+            /** Contact Email */
+            contact_email: string;
+        };
+        /** ContactIn */
+        ContactIn: {
+            /** Message */
+            message: string;
         };
         /** DevLinkOut */
         DevLinkOut: {
@@ -4086,6 +4113,28 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ConfigOut"];
                 };
+            };
+        };
+    };
+    config_api_contact: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ContactIn"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

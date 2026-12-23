@@ -5,6 +5,12 @@
 export type Art = 'bag' | 'bucket' | 'bins' | 'tap' | 'lamp'
 
 defineProps<{ art: Art }>()
+
+const BINS = [
+  { x: 1, fill: '#2160d3', shade: '#17408f' },
+  { x: 46, fill: '#ffcc2e', shade: '#c48f00' },
+  { x: 91, fill: '#1f8a57', shade: '#14603c' },
+]
 </script>
 
 <template>
@@ -26,15 +32,28 @@ defineProps<{ art: Art }>()
     <path d="M26 68c0 38 64 38 64 0" fill="none" stroke="#3b0f1c" stroke-width="5" />
     <rect x="12" y="56" width="92" height="12" rx="6" fill="#3b0f1c" />
   </svg>
+  <!-- Paper, plastic and glass, each with what goes into it -->
   <svg v-else-if="art === 'bins'" viewBox="0 0 132 112" aria-hidden="true">
-    <path d="m14 22 24-6 5 24H16z" fill="#fff" />
-    <rect x="2" y="12" width="44" height="9" rx="2" fill="#17408f" transform="rotate(-18 24 16)" />
-    <path d="M6 40h36v72H6z" fill="#2160d3" />
-    <path d="M48 40h36v72H48z" fill="#ffcc2e" />
-    <path d="M90 40h36v72H90z" fill="#1f8a57" />
-    <rect x="45" y="32" width="42" height="9" rx="2" fill="#c48f00" />
-    <rect x="87" y="32" width="42" height="9" rx="2" fill="#14603c" />
-    <path d="M17 58h14M59 58h14M101 58h14" stroke="#fff" stroke-width="5" stroke-linecap="round" />
+    <path d="m8 17 16-5 9 34H15z" fill="#fff" />
+    <path d="m14 23 8-2.5M15.8 29l8-2.5M17.5 35l8-2.5" stroke="#a4ceff" stroke-width="2.4" stroke-linecap="round" />
+    <path d="m26 22 10 2-3 22h-9z" fill="#ffd75e" />
+    <g transform="rotate(8 66 40)">
+      <path d="M63 14h6v3c0 3 5 4 5 9v24H58V26c0-5 5-6 5-9z" fill="#a4ceff" />
+      <path d="M58 30h16v8H58z" fill="#fff" />
+      <rect x="62" y="8" width="8" height="6" rx="1.5" fill="#ff5a3c" />
+    </g>
+    <g transform="rotate(-9 111 40)">
+      <path d="M108 4h6v14c0 4 5 5 5 11v21h-16V29c0-6 5-7 5-11z" fill="#7fd6a4" />
+      <path d="M103 32h16v7h-16z" fill="#fff" />
+      <rect x="107" y="3" width="8" height="5" rx="1.5" fill="#ffd75e" />
+    </g>
+    <path v-for="x in [8, 26, 53, 71, 98, 116]" :key="x" :d="`M${x} 98h8v14h-8z`" fill="#3b0f1c" />
+    <g v-for="bin in BINS" :key="bin.x" :transform="`translate(${bin.x} 0)`">
+      <path d="M3 44h34l-3.2 57.3a5 5 0 0 1-5 4.7H11.2a5 5 0 0 1-5-4.7z" :fill="bin.fill" />
+      <path d="M28 44h9l-3.2 57.3a5 5 0 0 1-5 4.7H25z" :fill="bin.shade" fill-opacity=".45" />
+      <rect x="1" y="42" width="38" height="6" rx="3" :fill="bin.shade" />
+      <path d="M11 60h11" stroke="#fff" stroke-width="5" stroke-linecap="round" />
+    </g>
   </svg>
   <svg v-else-if="art === 'tap'" viewBox="0 0 150 126" aria-hidden="true">
     <path d="M58 18h14v26H58z" fill="#fff" />

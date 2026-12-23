@@ -159,15 +159,18 @@ function remove(i: Item) {
           <div class="h-2 overflow-hidden rounded-full bg-line">
             <div class="h-full rounded-full" :class="BAR[i.state] ?? 'bg-accent'" :style="{ width: `${elapsed(i) * 100}%` }" />
           </div>
-          <p class="mt-1.5 text-sm text-muted">
+        </div>
+        <!-- One line where the card is wide enough -->
+        <p class="flex flex-wrap justify-between gap-x-4 text-sm text-muted">
+          <span v-if="i.interval_days">
             {{ t('maintenance.next', { date: day(i.next_due_date) }) }} ·
             {{ (i.days_left ?? 0) >= 0 ? t('maintenance.daysLeft', i.days_left ?? 0) : t('maintenance.daysLate', -(i.days_left ?? 0)) }}
-          </p>
-        </div>
-        <p class="text-sm text-muted">
-          {{ t('maintenance.lastDone', { date: day(i.last_done_date) }) }}<template v-if="i.interval_days">
-            · {{ t('maintenance.every', i.interval_days ?? 0) }}
-          </template>
+          </span>
+          <span>
+            {{ t('maintenance.lastDone', { date: day(i.last_done_date) }) }}<template v-if="i.interval_days">
+              · {{ t('maintenance.every', i.interval_days) }}
+            </template>
+          </span>
         </p>
         <p v-if="i.vendor_info" class="text-sm whitespace-pre-line">
           {{ i.vendor_info }}

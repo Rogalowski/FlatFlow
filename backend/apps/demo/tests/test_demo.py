@@ -208,6 +208,7 @@ def test_what_the_demo_cannot_do(visit: Visit, settings: Settings) -> None:
             {"phone": "+48600100200", "apikey": "123456"},
             "put",
         ),
+        post(client, "/api/contact/", {"message": "Hej"}),
         post(client, f"/api/apartments/{rental}/tenancies/{nina['id']}/invite/"),
         post(client, f"/api/apartments/{home}/transfer/", {"email": "ania@example.com"}),
         client.post(
@@ -215,7 +216,7 @@ def test_what_the_demo_cannot_do(visit: Visit, settings: Settings) -> None:
             {"file": django_settings.FRONTEND_DIR.joinpath("public/og-image.jpg").open("rb")},
         ),
     ]
-    assert [(r.status_code, r.json()["code"]) for r in refused] == [(403, "demo_unavailable")] * 6
+    assert [(r.status_code, r.json()["code"]) for r in refused] == [(403, "demo_unavailable")] * 7
     assert mail.outbox == []
     assert not OwnershipTransfer.objects.exists() and not MagicLoginToken.objects.exists()
     # The usage statistics are about the real people

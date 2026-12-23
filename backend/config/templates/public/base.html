@@ -31,10 +31,10 @@
     <header class="sticky top-0 z-20 border-b border-line bg-surface/95 backdrop-blur">
       <div class="mx-auto flex max-w-7xl items-center gap-3 px-4 py-3 sm:px-6">
         <a href="{{ home_url }}" class="inline-flex items-center gap-2 text-xl font-extrabold tracking-tight text-brand">
-          <svg width="29" height="28" viewBox="0 0 40 39" class="h-7 w-auto" aria-hidden="true">
-            <path d="M0 12 9.5 0 19 12v27H0z" fill="#3b0f1c" />
-            <path d="M21 12 30.5 0 40 12v27H21z" fill="#ff5a3c" />
-            <path d="M5 23h9v9H5zM26 23h9v9h-9z" fill="#ffd75e" />
+          <svg width="40" height="32" viewBox="0 0 40 32" class="h-[32px] w-[40px]" aria-hidden="true">
+            <path d="M0 15.4Q0 14 0.81 12.86L9.19 1.14Q10 0 10.81 1.14L20 14L21 14L21 32L1.4 32Q0 32 0 30.6z" fill="#3b0f1c" />
+            <path d="M20 14L29.19 1.14Q30 0 30.81 1.14L39.19 12.86Q40 14 40 15.4L40 30.6Q40 32 38.6 32L20 32z" fill="#ff5a3c" />
+            <path d="M6 32v-10a4 4 0 0 1 8 0v10zM26 32v-10a4 4 0 0 1 8 0v10z" fill="#ffd75e" />
           </svg>
           <span translate="no">{{ app_name }}</span>
         </a>
@@ -56,6 +56,7 @@
       <div class="mx-auto flex max-w-7xl flex-wrap items-center gap-x-5 gap-y-2 px-4 py-6 text-sm sm:px-6">
         <a href="{{ privacy_url }}" class="hover:text-white">{% block privacy_label %}{% endblock %}</a>
         {% if donate_url %}<a href="{{ donate_url }}" target="_blank" rel="noopener noreferrer" class="hover:text-white">{% block donate_label %}{% endblock %}</a>{% endif %}
+        {% block contact %}{% endblock %}
         <a href="{{ paths.pl }}" lang="pl" hreflang="pl" class="hover:text-white">Polski</a>
         <a href="{{ paths.en }}" lang="en" hreflang="en" class="hover:text-white">English</a>
         <span class="ml-auto">© {{ app_name }}</span>
