@@ -3,11 +3,13 @@ from django.contrib.auth import login, logout
 from django.http import HttpRequest
 from django.utils import timezone
 from ninja import Router, Status
+from ninja.security import django_auth
 
 from apps.accounts import deletion, services
 from apps.accounts.models import User
 from apps.accounts.schemas import (
     DeletionOut,
+    DemoIn,
     DevLinkOut,
     EmailIn,
     MeOut,
@@ -16,6 +18,8 @@ from apps.accounts.schemas import (
     TokenIn,
     UserColorOut,
 )
+from apps.core.errors import ApiError
+from apps.demo import services as demo
 
 router = Router(tags=["auth"])
 
@@ -54,6 +58,20 @@ def signup(request: HttpRequest, payload: SignupIn) -> Status[None]:
     return Status(204, None)
 
 
+@router.post("/demo/", auth=None, response=MeOut)
+def start_demo(request: HttpRequest, payload: DemoIn) -> User:
+    """A visitor's own copy of the example apartments (stage 14, only with ``ALLOW_DEMO``) and a
+    session that ends together with it."""
+    services.require_csrf(request)
+    if request.user.is_authenticated:
+        raise ApiError(409, "already_logged_in", "Log out first")
+    user = demo.start(payload.language, services.client_ip(request), timezone.now())
+    login(request, user, backend="django.contrib.auth.backends.ModelBackend")
+    if user.demo is not None:
+        request.session.set_expiry(user.demo.expires_at)
+    return user
+
+
 @router.get("/me/", response=MeOut)
 def me(request: HttpRequest) -> User:
     return services.current_user(request)
@@ -69,9 +87,14 @@ def update_me(request: HttpRequest, payload: MePatch) -> User:
     return services.update_profile(services.current_user(request), payload.changes())
 
 
-@router.post("/logout/", response={204: None})
+@router.post("/logout/", auth=django_auth, response={204: None})
 def logout_view(request: HttpRequest) -> Status[None]:
+    """The demo ends for good: its copy goes too (also one that used up its changes, so not the
+    API's own ``AccountAuth`` here)."""
+    copy_id = services.current_user(request).demo_id
     logout(request)
+    if copy_id is not None:
+        demo.end(copy_id, timezone.now())
     return Status(204, None)
 
 
@@ -89,6 +112,7 @@ def deletion_state(request: HttpRequest) -> dict[str, object]:
 def delete_request(request: HttpRequest) -> Status[None]:
     """Mail the confirmation link, or 409 with the first obstacle."""
     user = services.current_user(request)
+    services.refuse_demo(user)
     deletion.request_deletion(user, services.client_ip(request), timezone.localdate())
     return Status(204, None)
 

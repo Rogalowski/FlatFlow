@@ -195,11 +195,16 @@ async function save() {
         </UiButton>
       </div>
     </form>
-    <div class="mt-5 border-t border-line pt-4">
-      <ChannelsPanel />
-    </div>
-    <div class="mt-5 border-t border-line pt-4">
-      <DeleteAccountPanel />
-    </div>
+    <p v-if="session.isDemo" class="mt-5 border-t border-line pt-4 text-sm text-muted">
+      {{ t('demo.account') }}
+    </p>
+    <template v-else>
+      <div class="mt-5 border-t border-line pt-4">
+        <ChannelsPanel />
+      </div>
+      <div class="mt-5 border-t border-line pt-4">
+        <DeleteAccountPanel />
+      </div>
+    </template>
   </UiDialog>
 </template>

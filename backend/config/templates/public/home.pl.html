@@ -9,7 +9,7 @@
 <a href="#pytania" class="hidden rounded-lg px-2.5 py-1.5 font-medium text-muted hover:text-brand md:inline">Pytania</a>
 {% endblock %}
 {% block content %}
-<section class="overflow-hidden bg-tone-waste">
+<section class="overflow-hidden bg-yellow-100">
   <div class="grid lg:grid-cols-[1fr_1fr] lg:gap-10">
     <div class="order-2 px-4 pt-8 pb-14 sm:px-6 lg:order-1 lg:py-20 lg:pr-0 lg:pl-[max(1.5rem,calc((100vw-80rem)/2+1.5rem))]">
       <h1 class="text-4xl leading-[1.08] font-extrabold tracking-tight text-balance text-brand sm:text-5xl xl:text-6xl">Wszystko, co dotyczy mieszkania, w&nbsp;jednym miejscu</h1>
@@ -18,13 +18,21 @@
         {% if signed_in %}
         <a href="/" class="inline-flex min-h-11 items-center rounded-lg bg-brand px-5 py-2.5 font-medium text-white hover:bg-accent">Otwórz aplikację</a>
         {% else %}
+        {% if allow_demo %}
+        <a href="/demo?lang=pl" class="inline-flex min-h-11 items-center rounded-lg bg-brand px-5 py-2.5 font-medium text-white hover:bg-accent">Wypróbuj demo</a>
+        <a href="/login" class="inline-flex min-h-11 items-center rounded-lg bg-surface px-5 py-2.5 font-medium text-brand hover:border-accent">Zaloguj się</a>
+        {% else %}
         <a href="/login" class="inline-flex min-h-11 items-center rounded-lg bg-brand px-5 py-2.5 font-medium text-white hover:bg-accent">Zaloguj się</a>
+        {% endif %}
         {% if allow_signup %}
         <a href="/signup" class="inline-flex min-h-11 items-center rounded-lg bg-surface px-5 py-2.5 font-medium text-brand hover:border-accent">Załóż konto</a>
         {% endif %}
         {% endif %}
         <a href="#jak-to-dziala" class="inline-flex min-h-11 items-center px-3 font-medium text-brand underline decoration-brand/40 underline-offset-4 hover:decoration-brand">Jak to działa</a>
       </div>
+      {% if allow_demo and not signed_in %}
+      <p class="mt-3 text-sm text-ink/80">Demo otwiera się od razu, bez e-maila i&nbsp;zakładania konta.</p>
+      {% endif %}
       {% if not allow_signup and not signed_in %}
       <p class="mt-3 text-sm text-ink/80">Do Mieszkownika dołącza się z&nbsp;zaproszenia osoby, która prowadzi mieszkanie.</p>
       {% endif %}
@@ -167,6 +175,9 @@
 <section id="pytania" class="mx-auto max-w-3xl scroll-mt-20 px-4 py-16 sm:px-6 lg:py-20">
   <h2 class="text-3xl font-extrabold tracking-tight text-balance text-brand sm:text-4xl">Pytania i&nbsp;odpowiedzi</h2>
   <div class="mt-8 divide-y divide-line border-y border-line">
+    {% if allow_demo %}
+    <details class="py-4"><summary class="cursor-pointer py-1 text-lg font-semibold marker:text-accent hover:text-brand">Jak działa demo?</summary><p class="mt-2 text-pretty text-muted">Dostajesz własną kopię trzech przykładowych mieszkań: rodzinnego, dzielonego ze współlokatorami i&nbsp;na wynajem. Możesz w&nbsp;niej wszystko zmieniać i&nbsp;nikt poza Tobą jej nie widzi. Demo nie wysyła wiadomości, a&nbsp;po 24 godzinach kopia znika razem ze zmianami.</p></details>
+    {% endif %}
     <details class="py-4"><summary class="cursor-pointer py-1 text-lg font-semibold marker:text-accent hover:text-brand">Czy każdy mieszkaniec musi mieć konto?</summary><p class="mt-2 text-pretty text-muted">W&nbsp;rodzinie nie: osobę, np.&nbsp;dziecko, można dodać samym imieniem, a&nbsp;e-mail dopisać później, żeby widziała wszystko na swoim telefonie. U&nbsp;współlokatorów i&nbsp;w&nbsp;wynajmie dodaje się po adresie e-mail: konto powstaje od razu, a&nbsp;zaproszenie przychodzi z&nbsp;linkiem do logowania.</p></details>
     <details class="py-4"><summary class="cursor-pointer py-1 text-lg font-semibold marker:text-accent hover:text-brand">Jak dzielone są media?</summary><p class="mt-2 text-pretty text-muted">Po równo albo według wag pokoi (na przykład metrażu), zawsze za dni pobytu każdej osoby. Para w&nbsp;jednym pokoju dzieli jego wagę. Suma udziałów zawsze równa się kwocie rachunku co do grosza.</p></details>
     <details class="py-4"><summary class="cursor-pointer py-1 text-lg font-semibold marker:text-accent hover:text-brand">Co, jeśli ktoś wyprowadzi się w&nbsp;połowie miesiąca?</summary><p class="mt-2 text-pretty text-muted">Wystarczy wpisać datę wyprowadzki: rozliczenie policzy dni pobytu. Nowa osoba może wprowadzić się następnego dnia, a&nbsp;historia rachunków i&nbsp;wpłat zostaje.</p></details>
@@ -191,6 +202,9 @@
       <a href="/login" class="inline-flex min-h-11 items-center rounded-lg border border-line bg-surface px-5 py-2.5 font-medium text-brand hover:border-accent">Zaloguj się</a>
       {% else %}
       <a href="/login" class="inline-flex min-h-11 items-center rounded-lg bg-brand px-5 py-2.5 font-medium text-white hover:bg-accent">Zaloguj się</a>
+      {% endif %}
+      {% if allow_demo and not signed_in %}
+      <a href="/demo?lang=pl" class="inline-flex min-h-11 items-center rounded-lg border border-line bg-surface px-5 py-2.5 font-medium text-brand hover:border-accent">Wypróbuj demo</a>
       {% endif %}
     </div>
     {% if not allow_signup and not signed_in %}

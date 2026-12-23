@@ -30,6 +30,9 @@
     <li>Channels you choose: the Telegram chat ID; the WhatsApp number and the CallMeBot key (encrypted).</li>
     <li>Technical data: the IP address and a hash of the e-mail address when a link is requested (login, account deletion), when an apartment transfer is offered, when an e-mail is added to a person without an account and when the Telegram connection is checked (abuse protection), server logs, the cookies below.</li>
     <li>Usage statistics: which screens you open and which buttons you click (the name of the screen or button and the time, never what you type), linked to the account.</li>
+    {% if allow_demo %}
+    <li>Demo: what you type into your copy, and the IP address (a limit on the number of copies). It needs no e-mail address and no data about you, sends nothing and collects no usage statistics. Please do not enter real data of other people.</li>
+    {% endif %}
   </ul>
 
   <h2>3. Purposes and legal bases</h2>
@@ -57,6 +60,9 @@
     <li>Link requests and the other abuse-protection records (IP, hash): up to 30 minutes; the links themselves (only a hash in the database) a day after they expired or were used.</li>
     <li>Database backups: up to 30 days.</li>
     <li>Usage statistics: 180 days; after the account is deleted they stay without a link to the person.</li>
+    {% if allow_demo %}
+    <li>Demo: the copy and the IP address stored with it are deleted when you end the demo, and at the latest about 24 hours after you started it. They may stay in a database backup for up to 30 days.</li>
+    {% endif %}
     <li>Server logs: [period to be filled in].</li>
   </ul>
 
@@ -64,7 +70,7 @@
   <p>You have the right to access your data, to rectify it, to have it erased (you delete the account yourself in “My account”), to restrict processing, to data portability (e.g. the PDF report), to object and to withdraw consent. Write to [e-mail address]; for a child, a parent or guardian does it. You may also complain to the Polish supervisory authority, the President of the Personal Data Protection Office (uodo.gov.pl).</p>
 
   <h2>7. Cookies</h2>
-  <p>Only necessary cookies: <code>__Host-sessionid</code> (being logged in, up to 30 days) and <code>csrftoken</code> (protection of forms). No advertising or third-party scripts; the usage statistics (section 3) set no cookies of their own (the session cookie links them to the account). Your browser remembers the language and the theme (light or dark) you picked.</p>
+  <p>Only necessary cookies: <code>__Host-sessionid</code> (being logged in, up to 30 days{% if allow_demo %}; in the demo up to 24 hours{% endif %}) and <code>csrftoken</code> (protection of forms). No advertising or third-party scripts; the usage statistics (section 3) set no cookies of their own (the session cookie links them to the account). Your browser remembers the language and the theme (light or dark) you picked.</p>
 
   <h2>8. Security</h2>
   <p>The connection is encrypted (HTTPS), you log in with a one-time link and no password (the database keeps only a hash), WhatsApp keys are encrypted, and only an apartment's members have access to its data.</p>

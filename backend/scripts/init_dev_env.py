@@ -70,6 +70,9 @@ DB_STATEMENT_TIMEOUT_MS=0
 # False: accounts only for invited tenants and the owner from createsuperuser (spec start).
 # True: anyone can register as an owner.
 ALLOW_PUBLIC_SIGNUP=False
+# True: a "Try the demo" button on the home and login pages. Every visitor gets an own copy of
+# three example apartments without an e-mail address; it sends nothing and goes after 24 hours.
+ALLOW_DEMO=True
 # Session length in seconds (2592000 = 30 days, spec).
 SESSION_COOKIE_AGE=2592000
 # Lifetime of a login link (minutes) and of an invitation link (hours); spec: 15 / 24.

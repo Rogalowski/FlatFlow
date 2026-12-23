@@ -86,6 +86,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/auth/demo/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start Demo
+         * @description A visitor's own copy of the example apartments (stage 14, only with ``ALLOW_DEMO``) and a
+         *     session that ends together with it.
+         */
+        post: operations["apps_accounts_api_start_demo"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/me/": {
         parameters: {
             query?: never;
@@ -130,7 +151,11 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Logout View */
+        /**
+         * Logout View
+         * @description The demo ends for good: its copy goes too (also one that used up its changes, so not the
+         *     API's own ``AccountAuth`` here).
+         */
         post: operations["apps_accounts_api_logout_view"];
         delete?: never;
         options?: never;
@@ -1659,6 +1684,8 @@ export interface components {
             app_name: string;
             /** Allow Public Signup */
             allow_public_signup: boolean;
+            /** Allow Demo */
+            allow_demo: boolean;
             /** Languages */
             languages: string[];
             /** Donate Url */
@@ -1715,6 +1742,8 @@ export interface components {
             apartments: components["schemas"]["MembershipOut"][];
             /** Unread Notifications */
             unread_notifications: number;
+            /** Demo Until */
+            demo_until: string | null;
         };
         /**
          * MembershipOut
@@ -1755,6 +1784,11 @@ export interface components {
             display_name: string;
             /** @default pl */
             preferred_language?: components["schemas"]["Language"];
+        };
+        /** DemoIn */
+        DemoIn: {
+            /** @default pl */
+            language?: components["schemas"]["Language"];
         };
         /** MePatch */
         MePatch: {
@@ -4129,6 +4163,30 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    apps_accounts_api_start_demo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DemoIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeOut"];
+                };
             };
         };
     };

@@ -67,6 +67,7 @@ def _page(request: HttpRequest, page: str, language: str) -> HttpResponse:
         "other_url": PAGES[page, "en" if language == "pl" else "pl"],
         "signed_in": request.user.is_authenticated,
         "allow_signup": settings.ALLOW_PUBLIC_SIGNUP,
+        "allow_demo": settings.ALLOW_DEMO,
         "donate_url": settings.DONATE_URL,
         "og_image": site + static("og-image.jpg"),
     }

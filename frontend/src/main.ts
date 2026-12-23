@@ -23,11 +23,12 @@ app.use(router)
 // remaining apartments, or to the login page when none is left
 handleSignedOut(async (problem) => {
   const session = useSessionStore(pinia)
+  const expired = session.isDemo ? 'demo' : 'expired'
   if (problem.code === 'access_revoked') await session.refreshMe().catch(() => {})
   if (problem.code === 'access_revoked' && session.me) {
     await router.replace({ name: 'home' })
   } else {
-    leaveToLogin(problem.code === 'access_revoked' ? 'revoked' : 'expired')
+    leaveToLogin(problem.code === 'access_revoked' ? 'revoked' : expired)
   }
 })
 

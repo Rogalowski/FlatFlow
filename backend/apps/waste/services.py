@@ -136,7 +136,7 @@ def remind(now: datetime, run: Reminders) -> None:
     tomorrow = local.date() + timedelta(days=1)
     due: dict[int, list[WastePickup]] = {}
     for pickup in WastePickup.objects.filter(
-        date=tomorrow, last_notified_at__isnull=True
+        date=tomorrow, last_notified_at__isnull=True, apartment__owner__demo=None
     ).select_related("apartment"):
         due.setdefault(pickup.apartment_id, []).append(pickup)
     for pickups in due.values():

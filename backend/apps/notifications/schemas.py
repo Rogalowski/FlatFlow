@@ -2,7 +2,7 @@ from datetime import datetime
 from typing import Annotated
 
 from ninja import Schema
-from pydantic import StringConstraints
+from pydantic import Field, StringConstraints
 
 from apps.accounts.schemas import Phone
 from apps.core import crypto
@@ -77,7 +77,10 @@ class LinkOut(Schema):
     url: str
 
 
+Chosen = Annotated[list[Category], Field(max_length=len(Category))]
+
+
 class ChannelsPatch(PatchSchema):
-    email_categories: list[Category] | None = None
-    telegram_categories: list[Category] | None = None
-    whatsapp_categories: list[Category] | None = None
+    email_categories: Chosen | None = None
+    telegram_categories: Chosen | None = None
+    whatsapp_categories: Chosen | None = None

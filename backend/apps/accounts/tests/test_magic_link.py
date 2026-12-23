@@ -274,6 +274,7 @@ def test_public_config(db: None, client: Client) -> None:
     assert config == {
         "app_name": "Mieszkownik",
         "allow_public_signup": False,
+        "allow_demo": False,
         "languages": ["pl", "en"],
         "donate_url": "",
     }

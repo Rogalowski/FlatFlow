@@ -279,7 +279,10 @@ async function save() {
         <DecimalInput v-model="form.monthly_rent" :placeholder="rentHint" />
       </label>
       <ManagerFields v-if="canHelp" v-model="form.manages" class="sm:col-span-2" />
-      <label v-if="adding && form.email.trim()" class="flex items-center gap-2 text-sm sm:col-span-2">
+      <p v-if="session.isDemo && form.email.trim() && !addsSelf && (adding || nameless)" class="text-sm text-muted sm:col-span-2">
+        {{ t('demo.email') }}
+      </p>
+      <label v-else-if="adding && form.email.trim()" class="flex items-center gap-2 text-sm sm:col-span-2">
         <input v-model="form.send_invite" type="checkbox" class="check">
         {{ t('settings.sendInvite') }}
       </label>

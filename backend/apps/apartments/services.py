@@ -26,6 +26,7 @@ from apps.accounts.services import (
     end_sessions,
     get_or_create_user,
     give_account,
+    refuse_demo,
     send_link,
 )
 from apps.apartments.access import Membership, is_locked_out, may_create_apartment
@@ -186,6 +187,7 @@ def delete_apartment(apartment: Apartment) -> None:
 def set_cover(apartment: Apartment, upload: UploadedFile[bytes]) -> None:
     """Replace the cover image under a random file name; the file is drawn again from its
     pixels (B4 of stage 9), so nothing of the upload but the picture is kept."""
+    refuse_demo(apartment.owner)
     if upload.size is None or upload.size > settings.COVER_IMAGE_MAX_BYTES:
         raise ApiError(400, "image_too_large", "The image is larger than 5 MB")
     data, extension = _redrawn(upload)
@@ -390,14 +392,27 @@ def _new_tenancy(
 
 def _person(apartment: Apartment, data: TenancyCreateIn | ReplaceIn) -> User:
     """The account of a new resident. A tenant of a rental needs a last name and a phone (D6 of
-    stage 13); only in a family a person may come without an e-mail (D5): a name, no account."""
+    stage 13); only in a family a person may come without an e-mail (D5): a name, no account. In
+    the demo (stage 14) the typed address is neither looked up nor kept."""
+    demo = apartment.owner.demo
     if data.email is None:
         if not apartment.is_family:
             raise ApiError(400, "email_required", "An e-mail address is needed")
-        return create_person(data.display_name, data.preferred_language)
+        return create_person(data.display_name, data.preferred_language, demo)
     tenant = data.email != apartment.owner.email
     if apartment.kind == ApartmentKind.RENTAL and tenant and not (data.last_name and data.phone):
         raise ApiError(400, "person_data_required", "A tenant needs a last name and a phone")
+    if demo is not None:
+        if not tenant:  # the visitor moves in
+            return apartment.owner
+        return create_person(
+            data.display_name,
+            data.preferred_language,
+            demo,
+            has_account=True,
+            last_name=data.last_name or "",
+            phone=data.phone or "",
+        )
     return get_or_create_user(
         data.email,
         data.display_name,
@@ -568,7 +583,9 @@ def replace_tenancy(tenancy: Tenancy, data: ReplaceIn, today: date) -> tuple[Ten
 
 def _invite_after_commit(user: User, apartment: Apartment) -> None:
     """The stay is saved already: a mail failure must not turn it into an error (and a retry
-    into 409). The owner sends the invitation again with ``invite/``."""
+    into 409). The owner sends the invitation again with ``invite/``. Nobody in the demo."""
+    if user.demo_id is not None:
+        return
     try:
         send_link(user, MagicLoginToken.Purpose.INVITE, apartment)
     except SMTPException, OSError:
@@ -631,6 +648,7 @@ def offer_transfer(
 ) -> OwnershipTransfer:
     """Offer the apartment to the account with ``data.email`` (a new one is made with the
     person's name); it moves when that person accepts. One waiting offer per apartment."""
+    refuse_demo(owner)
     if data.email == owner.email:
         raise ApiError(400, "transfer_to_self", "The apartment is already yours")
     # Before anything about the address: a waiting offer or the limits must not tell whether
@@ -646,7 +664,9 @@ def offer_transfer(
     recipient = User.objects.filter(email=data.email).first()
     if recipient is None and not data.display_name:
         raise ApiError(400, "transfer_needs_person", "A new account needs a name")
-    if recipient is not None and not (recipient.is_active and recipient.has_account):
+    if recipient is not None and not (
+        recipient.is_active and recipient.has_account and recipient.demo_id is None
+    ):
         raise ApiError(400, "transfer_inactive_user", "The account cannot take the apartment")
     try:
         with transaction.atomic():

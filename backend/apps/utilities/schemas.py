@@ -150,6 +150,10 @@ class ComponentOut(Schema):
     sort_order: int
 
 
+# A tariff has a few; the limit is against filling the database (a clone copies them all)
+Components = Annotated[list[ComponentIn], Field(min_length=1, max_length=30)]
+
+
 class TariffIn(Schema):
     utility_service_id: int
     name: Name
@@ -159,7 +163,7 @@ class TariffIn(Schema):
     conversion_factor: Conversion = Decimal(1)
     split_method: SplitMethod
     is_template: bool = False
-    components: Annotated[list[ComponentIn], Field(min_length=1)]
+    components: Components
 
 
 class TariffPatch(PatchSchema):
@@ -174,7 +178,7 @@ class TariffPatch(PatchSchema):
     conversion_factor: Conversion | None = None
     split_method: SplitMethod | None = None
     is_template: bool | None = None
-    components: Annotated[list[ComponentIn], Field(min_length=1)] | None = None
+    components: Components | None = None
 
 
 class TariffOut(Schema):

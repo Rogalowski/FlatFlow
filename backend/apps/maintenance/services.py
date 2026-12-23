@@ -110,7 +110,8 @@ def remind(now: datetime, run: Reminders) -> None:
     is done, again at most every 14 days; by e-mail when ``notify_email_enabled``."""
     if timezone.localtime(now).hour < REMINDER_HOUR:
         return
-    for item in MaintenanceItem.objects.select_related("apartment__owner"):
+    items = MaintenanceItem.objects.filter(apartment__owner__demo=None)
+    for item in items.select_related("apartment__owner"):
         if not item.apartment.uses(ApartmentModule.MAINTENANCE):
             continue
         run.attempt(f"maintenance {item.pk}", partial(_alert, item, now))

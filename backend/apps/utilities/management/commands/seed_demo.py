@@ -23,13 +23,13 @@ from apps.apartments.models import Apartment, Room, Tenancy
 from apps.apartments.services import save_tenancy
 from apps.audit.models import AuditEntry
 from apps.cleaning.models import CleaningDutyType, CleaningScheduleSlot, CleaningTaskAssignment
+from apps.demo.utilities import add_utilities, months_before
 from apps.expenses.models import SharedExpense
 from apps.maintenance.models import MaintenanceItem
-from apps.utilities.models import Meter, SharePayment, TariffComponent, TariffVersion
+from apps.utilities.models import Meter, SharePayment
 from apps.utilities.models import UtilityService as Service
 from apps.utilities.schemas import EntryIn, PaymentIn, PeriodIn, ReadingIn
 from apps.utilities.services import billing
-from apps.utilities.services.catalog import save_tariff
 from apps.waste.models import WasteFraction, WastePickup
 
 NAME = "Słoneczna 12"
@@ -41,62 +41,6 @@ PEOPLE = [
     ("Celina", "Wróbel", "celina@demo.invalid", 2, Decimal("950.00")),
 ]
 ROOMS = [("Pokój duży", "0.4000"), ("Pokój średni", "0.3200"), ("Pokój mały", "0.2800")]
-Kind = TariffComponent.Kind
-# code, name, unit, metered, opt-out, split, VAT, conversion, components
-UTILITIES: list[tuple[str, str, str, bool, bool, str, str, str, list[tuple[str, str, str]]]] = [
-    (
-        Service.Code.GAS,
-        "Gaz",
-        "m3",
-        True,
-        False,
-        "BY_ROOM_WEIGHT",
-        "0.23",
-        "11.533",
-        [
-            (Kind.VARIABLE_UNIT, "Paliwo gazowe", "0.239"),
-            (Kind.VARIABLE_UNIT, "Dystrybucja zmienna", "0.05682"),
-            (Kind.FIXED_MONTHLY_PRORATED, "Opłata abonamentowa", "15.49"),
-        ],
-    ),
-    (
-        Service.Code.ELECTRICITY,
-        "Prąd",
-        "kWh",
-        True,
-        False,
-        "BY_ROOM_WEIGHT",
-        "0.23",
-        "1",
-        [
-            (Kind.VARIABLE_UNIT, "Energia czynna", "0.505"),
-            (Kind.VARIABLE_UNIT, "Dystrybucja zmienna", "0.2486"),
-            (Kind.FIXED_MONTHLY_PRORATED, "Opłaty stałe", "27.75"),
-        ],
-    ),
-    (
-        Service.Code.TRASH,
-        "Śmieci",
-        "",
-        False,
-        False,
-        "EQUAL",
-        "0",
-        "1",
-        [(Kind.PER_PERSON, "Odbiór odpadów", "10.80")],
-    ),
-    (
-        Service.Code.INTERNET,
-        "Internet",
-        "",
-        False,
-        True,
-        "EQUAL",
-        "0",
-        "1",
-        [(Kind.FIXED_MONTHLY_PRORATED, "Abonament", "60.00")],
-    ),
-]
 # Usage of the six months, oldest first: gas (m3) grows into the heating season
 GAS = ["12.4", "10.1", "9.6", "17.8", "44.5", "79.2"]
 ELECTRICITY = ["141.0", "152.5", "136.2", "128.9", "149.7", "171.3"]
@@ -124,52 +68,6 @@ WASTE = [  # kind, days to the first collection, weeks between them
 ]
 # A bill is read on the 2nd of the next month and due 7 days later: overdue from the 10th
 BILL_DAYS = 9
-
-
-def months_before(today: date, count: int) -> list[tuple[int, int]]:
-    """The ``count`` calendar months before the current one, oldest first."""
-    found: list[tuple[int, int]] = []
-    year, month = today.year, today.month
-    for _ in range(count):
-        year, month = (year, month - 1) if month > 1 else (year - 1, 12)
-        found.insert(0, (year, month))
-    return found
-
-
-def add_utilities(apartment: Apartment, start: date) -> tuple[dict[str, Service], dict[str, Meter]]:
-    """``UTILITIES`` with their tariffs from ``start``, by code (also for ``seed_dev``)."""
-    services: dict[str, Service] = {}
-    meters: dict[str, Meter] = {}
-    for i, (code, name, unit, metered, opt_out, split, vat, factor, parts) in enumerate(UTILITIES):
-        service = Service.objects.create(
-            apartment=apartment,
-            code=code,
-            name=name,
-            unit=unit,
-            is_metered=metered,
-            allow_opt_out=opt_out,
-            sort_order=i,
-        )
-        services[code] = service
-        if metered:
-            meters[code] = Meter.objects.create(utility_service=service, name=f"Licznik: {name}")
-        save_tariff(
-            TariffVersion(
-                utility_service=service,
-                name=name,
-                valid_from=start,
-                vat_rate=Decimal(vat),
-                conversion_factor=Decimal(factor),
-                split_method=split,
-            ),
-            components=[
-                TariffComponent(
-                    name=label, component_type=kind, unit_price_net=Decimal(price), sort_order=j
-                )
-                for j, (kind, label, price) in enumerate(parts)
-            ],
-        )
-    return services, meters
 
 
 class Command(BaseCommand):

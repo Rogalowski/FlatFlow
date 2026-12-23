@@ -15,6 +15,7 @@ TEST_ENV = {
     "CSRF_TRUSTED_ORIGINS": "http://testserver",
     "SITE_URL": "http://testserver",
     "ALLOW_PUBLIC_SIGNUP": "False",
+    "ALLOW_DEMO": "False",
     "SESSION_COOKIE_AGE": "2592000",
     "MAGIC_LINK_LOGIN_TTL_MINUTES": "15",
     "MAGIC_LINK_INVITE_TTL_HOURS": "24",

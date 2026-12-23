@@ -56,7 +56,7 @@ const collects = computed(() => !session.isFamily && session.uses('BILLING'))
           {{ t('settings.paymentDetailsMissing') }}
         </UiAlert>
         <ApartmentForm :apartment="apartment.current" />
-        <TransferPanel :apartment-name="apartment.current.name" />
+        <TransferPanel v-if="!session.isDemo" :apartment-name="apartment.current.name" />
       </template>
       <UiSkeleton v-else height="20rem" />
     </template>

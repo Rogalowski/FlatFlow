@@ -736,8 +736,10 @@ def remind_overdue(now: datetime, run: Reminders) -> None:
     local = timezone.localtime(now)
     if local.hour < REMINDER_HOUR:
         return
-    shares = overdue_shares(local.date()).select_related(
-        "tenancy__user", "billing_period__apartment"
+    shares = (
+        overdue_shares(local.date())
+        .filter(billing_period__apartment__owner__demo=None)
+        .select_related("tenancy__user", "billing_period__apartment")
     )
     for share in shares:
         if share.billing_period.apartment.uses(ApartmentModule.BILLING):

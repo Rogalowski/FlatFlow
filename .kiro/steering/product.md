@@ -54,6 +54,8 @@ właścicielem-mieszkańcem (`OWNER_RESIDENT`) mieszkania „Na Krzywka”.
 
 ## Niezmienniki domenowe
 
+- Publiczne demo (Etap 14, `ALLOW_DEMO`): gość bez e-maila dostaje na 24 h własną kopię trzech przykładowych
+  mieszkań. Demo niczego nie wysyła, nie przyjmuje plików i nie łączy się z prawdziwymi kontami.
 - Rodzaj mieszkania (`Apartment.kind`, Etap 13): `FAMILY` — same koszty domu (bez udziałów, czynszu,
   terminów i wpłat, pokoje ukryte, zakupy bez kolejki); `SHARED` — rozliczenie jak w wynajmie, prowadzi
   jeden z mieszkańców; `RENTAL` — domyślny i dla mieszkań sprzed Etapu 13. `Apartment.modules`: co

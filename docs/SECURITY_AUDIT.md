@@ -77,6 +77,22 @@ jest względem korzenia repo (`/deploy.sh`, `/scripts/audit.sh`).
 | S19 | Pełny audyt zależności przy deployu jest opcjonalny | Akceptowane: `predeploy_check.sh` i data ostatniego audytu w raporcie deployu |
 | S20 | „Sprawdź” Telegrama bez limitu (każde wywołanie czeka na Bot API) | Poprawione: 3 / 10 min (`apps/notifications/services.py:252`) + test |
 
+## Demo (Etap 14, zadanie 71; 23.12.2026)
+
+`ALLOW_DEMO=True` daje sesję każdemu z internetu, dlatego osobny przegląd. Domyślnie wyłączone.
+
+| Ryzyko | Zabezpieczenie | Dowód | Status |
+|---|---|---|---|
+| Dostęp do prawdziwych mieszkań i do cudzej kopii (A01) | Gość jest zwykłym użytkownikiem bez pobytu poza swoją kopią: ta sama kontrola członkostwa, obce = 404 | `apps/demo/tests/test_demo.py` (izolacja dwóch kopii) | OK |
+| Wyliczanie kont i danych: wpisany w demo adres prawdziwej osoby pokazałby jej nazwisko i telefon (S1) | Adres nie jest wyszukiwany ani zapisywany, osoba dostaje zmyślony w `@demo-copy.invalid` | `apps/apartments/services.py` (`_person`), `apps/accounts/services.py` (`give_account`); test: ślad po kopii = 0 | OK |
+| Wysyłka spamu przez nasz serwer | `send_link` i kanały odmawiają (`refuse_demo`), poczta na `.invalid` nie wychodzi, przypomnienia pomijają kopie | testy blokad i przypomnień w `test_demo.py` | OK |
+| Hosting cudzych plików | Wgrywanie zdjęcia zablokowane; reszta treści widoczna tylko w sesji gościa | `set_cover` + test | OK |
+| Wejście z demo na prawdziwe konto i odwrotnie | Osoba demo nie dostaje linku, nie dołącza do mieszkań i nie przejmuje ich; zalogowany nie zakłada kopii (409) | `test_a_person_of_the_demo_joins_nothing_outside` | OK |
+| CSRF, przejęcie sesji | `require_csrf` na `POST /api/auth/demo/`, nowy klucz sesji (`login`), koniec sesji razem z kopią | `apps/accounts/api.py` (`start_demo`) | OK |
+| Zapełnienie bazy i obciążenie | 3 nowe kopie na 10 min i 5 naraz z sieci (IPv6 /64), 50 naraz na serwerze, 300 zmian i PDF w kopii, limity długości pól i list | `apps/demo/services.py`, `apps/accounts/auth.py`; test limitów; `apps/utilities/schemas.py` (`Components`) | Poprawione: licznik pomijał PDF jednego rachunku (`export-pdf/`); taryfa mogła mieć dowolnie wiele składników, a klon kopiował wszystkie (teraz do 30) |
+| Limit na sieć da się ominąć fałszywym `X-Forwarded-For`, gdy port gunicorna jest otwarty (S2) | Skutek: ktoś zajmie wszystkie 50 kopii, demo odpowiada „spróbuj później”; prawdziwe konta działają | — | User: zapora i `NUM_PROXIES` z S2 przed włączeniem demo (zła wartość liczy adresy proxy zamiast gości) |
+| Dane wpisane w demo | Kopia i sieć IP znikają po 24 h (timer co 15 min) lub od razu po „Zakończ demo”; w kopii zapasowej bazy do 30 dni | `prune_demo`; polityka prywatności, punkty 2 i 5 | OK |
+
 ## Skan dynamiczny (user)
 
 Po deployu, z komputera z Dockerem (pasywny skan bazowy, bez ataków):

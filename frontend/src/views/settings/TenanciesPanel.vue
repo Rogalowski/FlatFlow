@@ -108,7 +108,7 @@ function actionsFor(x: Tenancy): MenuItem[] {
   // Only what the backend allows for this stay (status and role), so nothing ends in 4xx
   const items: MenuItem[] = [{ label: t('settings.tenancyMode.edit'), command: () => open('edit', x) }]
   if (!archivedStay) {
-    if (tenant && x.has_account) {
+    if (tenant && x.has_account && !session.isDemo) {
       items.push({
         label: t('settings.invite'),
         command: () => act(() => call(api.POST('/api/apartments/{apartment_id}/tenancies/{tenancy_id}/invite/', { params: { path: ids } })), t('settings.invited')),

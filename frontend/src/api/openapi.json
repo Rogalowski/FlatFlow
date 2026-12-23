@@ -121,6 +121,39 @@
         }
       }
     },
+    "/api/auth/demo/": {
+      "post": {
+        "operationId": "apps_accounts_api_start_demo",
+        "summary": "Start Demo",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "A visitor's own copy of the example apartments (stage 14, only with ``ALLOW_DEMO``) and a\nsession that ends together with it.",
+        "tags": [
+          "auth"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DemoIn"
+              }
+            }
+          },
+          "required": true
+        }
+      }
+    },
     "/api/auth/me/": {
       "get": {
         "operationId": "apps_accounts_api_me",
@@ -143,7 +176,7 @@
         ],
         "security": [
           {
-            "SessionAuth": []
+            "AccountAuth": []
           }
         ]
       },
@@ -178,7 +211,7 @@
         },
         "security": [
           {
-            "SessionAuth": []
+            "AccountAuth": []
           }
         ]
       }
@@ -209,7 +242,7 @@
         ],
         "security": [
           {
-            "SessionAuth": []
+            "AccountAuth": []
           }
         ]
       }
@@ -224,6 +257,7 @@
             "description": "No Content"
           }
         },
+        "description": "The demo ends for good: its copy goes too (also one that used up its changes, so not the\nAPI's own ``AccountAuth`` here).",
         "tags": [
           "auth"
         ],
@@ -257,7 +291,7 @@
         ],
         "security": [
           {
-            "SessionAuth": []
+            "AccountAuth": []
           }
         ]
       }
@@ -278,7 +312,7 @@
         ],
         "security": [
           {
-            "SessionAuth": []
+            "AccountAuth": []
           }
         ]
       }
@@ -309,7 +343,7 @@
         },
         "security": [
           {
-            "SessionAuth": []
+            "AccountAuth": []
           }
         ]
       }
@@ -341,7 +375,7 @@
         ],
         "security": [
           {
-            "SessionAuth": []
+            "AccountAuth": []
           }
         ]
       }
@@ -379,7 +413,7 @@
         ],
         "security": [
           {
-            "SessionAuth": []
+            "AccountAuth": []
           }
         ]
       }
@@ -469,7 +503,7 @@
         ],
         "security": [
           {
-            "SessionAuth": []
+            "AccountAuth": []
           }
         ]
       }
@@ -500,7 +534,7 @@
         ],
         "security": [
           {
-            "SessionAuth": []
+            "AccountAuth": []
           }
         ]
       },
@@ -536,7 +570,7 @@
         },
         "security": [
           {
-            "SessionAuth": []
+            "AccountAuth": []
           }
         ]
       }
@@ -573,7 +607,7 @@
         ],
         "security": [
           {
-            "SessionAuth": []
+            "AccountAuth": []
           }
         ]
       },
@@ -618,7 +652,7 @@
         },
         "security": [
           {
-            "SessionAuth": []
+            "AccountAuth": []
           }
         ]
       },
@@ -646,7 +680,7 @@
         ],
         "security": [
           {
-            "SessionAuth": []
+            "AccountAuth": []
           }
         ]
       }
@@ -705,7 +739,7 @@
         },
         "security": [
           {
-            "SessionAuth": []
+            "AccountAuth": []
           }
         ]
       },
@@ -740,7 +774,7 @@
         ],
         "security": [
           {
-            "SessionAuth": []
+            "AccountAuth": []
           }
         ]
       }
@@ -781,7 +815,7 @@
         ],
         "security": [
           {
-            "SessionAuth": []
+            "AccountAuth": []
           }
         ]
       },
@@ -826,7 +860,7 @@
         },
         "security": [
           {
-            "SessionAuth": []
+            "AccountAuth": []
           }
         ]
       }
@@ -882,7 +916,7 @@
         },
         "security": [
           {
-            "SessionAuth": []
+            "AccountAuth": []
           }
         ]
       },
@@ -919,7 +953,7 @@
         ],
         "security": [
           {
-            "SessionAuth": []
+            "AccountAuth": []
           }
         ]
       }
@@ -960,7 +994,7 @@
         ],
         "security": [
           {
-            "SessionAuth": []
+            "AccountAuth": []
           }
         ]
       },
@@ -1006,7 +1040,7 @@
         },
         "security": [
           {
-            "SessionAuth": []
+            "AccountAuth": []
           }
         ]
       }
@@ -1062,7 +1096,7 @@
         },
         "security": [
           {
-            "SessionAuth": []
+            "AccountAuth": []
           }
         ]
       }
@@ -1118,7 +1152,7 @@
         },
         "security": [
           {
-            "SessionAuth": []
+            "AccountAuth": []
           }
         ]
       }
@@ -1174,7 +1208,7 @@
         },
         "security": [
           {
-            "SessionAuth": []
+            "AccountAuth": []
           }
         ]
       }
@@ -1213,7 +1247,7 @@
         ],
         "security": [
           {
-            "SessionAuth": []
+            "AccountAuth": []
           }
         ]
       }
@@ -1270,7 +1304,7 @@
         },
         "security": [
           {
-            "SessionAuth": []
+            "AccountAuth": []
           }
         ]
       }
@@ -1327,7 +1361,7 @@
         },
         "security": [
           {
-            "SessionAuth": []
+            "AccountAuth": []
           }
         ]
       }
@@ -1375,7 +1409,7 @@
         },
         "security": [
           {
-            "SessionAuth": []
+            "AccountAuth": []
           }
         ]
       }
@@ -1407,7 +1441,7 @@
         ],
         "security": [
           {
-            "SessionAuth": []
+            "AccountAuth": []
           }
         ]
       }
@@ -1455,7 +1489,7 @@
         },
         "security": [
           {
-            "SessionAuth": []
+            "AccountAuth": []
           }
         ]
       }
@@ -1493,7 +1527,7 @@
         ],
         "security": [
           {
-            "SessionAuth": []
+            "AccountAuth": []
           }
         ]
       }
@@ -1534,7 +1568,7 @@
         ],
         "security": [
           {
-            "SessionAuth": []
+            "AccountAuth": []
           }
         ]
       },
@@ -1579,7 +1613,7 @@
         },
         "security": [
           {
-            "SessionAuth": []
+            "AccountAuth": []
           }
         ]
       }
@@ -1635,7 +1669,7 @@
         },
         "security": [
           {
-            "SessionAuth": []
+            "AccountAuth": []
           }
         ]
       },
@@ -1672,7 +1706,7 @@
         ],
         "security": [
           {
-            "SessionAuth": []
+            "AccountAuth": []
           }
         ]
       }
@@ -1713,7 +1747,7 @@
         ],
         "security": [
           {
-            "SessionAuth": []
+            "AccountAuth": []
           }
         ]
       },
@@ -1758,7 +1792,7 @@
         },
         "security": [
           {
-            "SessionAuth": []
+            "AccountAuth": []
           }
         ]
       }
@@ -1815,7 +1849,7 @@
         },
         "security": [
           {
-            "SessionAuth": []
+            "AccountAuth": []
           }
         ]
       },
@@ -1852,7 +1886,7 @@
         ],
         "security": [
           {
-            "SessionAuth": []
+            "AccountAuth": []
           }
         ]
       }
@@ -1894,7 +1928,7 @@
         ],
         "security": [
           {
-            "SessionAuth": []
+            "AccountAuth": []
           }
         ]
       },
@@ -1939,7 +1973,7 @@
         },
         "security": [
           {
-            "SessionAuth": []
+            "AccountAuth": []
           }
         ]
       }
@@ -1995,7 +2029,7 @@
         },
         "security": [
           {
-            "SessionAuth": []
+            "AccountAuth": []
           }
         ]
       },
@@ -2032,7 +2066,7 @@
         ],
         "security": [
           {
-            "SessionAuth": []
+            "AccountAuth": []
           }
         ]
       }
@@ -2088,7 +2122,7 @@
         },
         "security": [
           {
-            "SessionAuth": []
+            "AccountAuth": []
           }
         ]
       }
@@ -2129,7 +2163,7 @@
         ],
         "security": [
           {
-            "SessionAuth": []
+            "AccountAuth": []
           }
         ]
       },
@@ -2174,7 +2208,7 @@
         },
         "security": [
           {
-            "SessionAuth": []
+            "AccountAuth": []
           }
         ]
       }
@@ -2220,7 +2254,7 @@
         ],
         "security": [
           {
-            "SessionAuth": []
+            "AccountAuth": []
           }
         ]
       },
@@ -2274,7 +2308,7 @@
         },
         "security": [
           {
-            "SessionAuth": []
+            "AccountAuth": []
           }
         ]
       },
@@ -2311,7 +2345,7 @@
         ],
         "security": [
           {
-            "SessionAuth": []
+            "AccountAuth": []
           }
         ]
       }
@@ -2362,7 +2396,7 @@
         ],
         "security": [
           {
-            "SessionAuth": []
+            "AccountAuth": []
           }
         ]
       }
@@ -2408,7 +2442,7 @@
         ],
         "security": [
           {
-            "SessionAuth": []
+            "AccountAuth": []
           }
         ]
       }
@@ -2464,7 +2498,7 @@
         },
         "security": [
           {
-            "SessionAuth": []
+            "AccountAuth": []
           }
         ]
       }
@@ -2510,7 +2544,7 @@
         ],
         "security": [
           {
-            "SessionAuth": []
+            "AccountAuth": []
           }
         ]
       }
@@ -2567,7 +2601,7 @@
         },
         "security": [
           {
-            "SessionAuth": []
+            "AccountAuth": []
           }
         ]
       }
@@ -2632,7 +2666,7 @@
         },
         "security": [
           {
-            "SessionAuth": []
+            "AccountAuth": []
           }
         ]
       },
@@ -2678,7 +2712,7 @@
         ],
         "security": [
           {
-            "SessionAuth": []
+            "AccountAuth": []
           }
         ]
       }
@@ -2715,7 +2749,7 @@
         ],
         "security": [
           {
-            "SessionAuth": []
+            "AccountAuth": []
           }
         ]
       },
@@ -2760,7 +2794,7 @@
         },
         "security": [
           {
-            "SessionAuth": []
+            "AccountAuth": []
           }
         ]
       }
@@ -2806,7 +2840,7 @@
         ],
         "security": [
           {
-            "SessionAuth": []
+            "AccountAuth": []
           }
         ]
       }
@@ -2864,7 +2898,7 @@
         ],
         "security": [
           {
-            "SessionAuth": []
+            "AccountAuth": []
           }
         ]
       }
@@ -2911,7 +2945,7 @@
         },
         "security": [
           {
-            "SessionAuth": []
+            "AccountAuth": []
           }
         ]
       }
@@ -2941,7 +2975,7 @@
         ],
         "security": [
           {
-            "SessionAuth": []
+            "AccountAuth": []
           }
         ]
       }
@@ -2982,7 +3016,7 @@
         ],
         "security": [
           {
-            "SessionAuth": []
+            "AccountAuth": []
           }
         ]
       },
@@ -3027,7 +3061,7 @@
         },
         "security": [
           {
-            "SessionAuth": []
+            "AccountAuth": []
           }
         ]
       }
@@ -3083,7 +3117,7 @@
         },
         "security": [
           {
-            "SessionAuth": []
+            "AccountAuth": []
           }
         ]
       },
@@ -3120,7 +3154,7 @@
         ],
         "security": [
           {
-            "SessionAuth": []
+            "AccountAuth": []
           }
         ]
       }
@@ -3179,7 +3213,7 @@
         ],
         "security": [
           {
-            "SessionAuth": []
+            "AccountAuth": []
           }
         ]
       },
@@ -3224,7 +3258,7 @@
         },
         "security": [
           {
-            "SessionAuth": []
+            "AccountAuth": []
           }
         ]
       }
@@ -3280,7 +3314,7 @@
         ],
         "security": [
           {
-            "SessionAuth": []
+            "AccountAuth": []
           }
         ]
       }
@@ -3328,7 +3362,7 @@
         },
         "security": [
           {
-            "SessionAuth": []
+            "AccountAuth": []
           }
         ]
       }
@@ -3380,7 +3414,7 @@
         },
         "security": [
           {
-            "SessionAuth": []
+            "AccountAuth": []
           }
         ]
       }
@@ -3436,7 +3470,7 @@
         },
         "security": [
           {
-            "SessionAuth": []
+            "AccountAuth": []
           }
         ]
       },
@@ -3473,7 +3507,7 @@
         ],
         "security": [
           {
-            "SessionAuth": []
+            "AccountAuth": []
           }
         ]
       }
@@ -3514,7 +3548,7 @@
         ],
         "security": [
           {
-            "SessionAuth": []
+            "AccountAuth": []
           }
         ]
       },
@@ -3559,7 +3593,7 @@
         },
         "security": [
           {
-            "SessionAuth": []
+            "AccountAuth": []
           }
         ]
       }
@@ -3615,7 +3649,7 @@
         },
         "security": [
           {
-            "SessionAuth": []
+            "AccountAuth": []
           }
         ]
       },
@@ -3652,7 +3686,7 @@
         ],
         "security": [
           {
-            "SessionAuth": []
+            "AccountAuth": []
           }
         ]
       }
@@ -3728,7 +3762,7 @@
         ],
         "security": [
           {
-            "SessionAuth": []
+            "AccountAuth": []
           }
         ]
       },
@@ -3773,7 +3807,7 @@
         },
         "security": [
           {
-            "SessionAuth": []
+            "AccountAuth": []
           }
         ]
       }
@@ -3814,7 +3848,7 @@
         },
         "security": [
           {
-            "SessionAuth": []
+            "AccountAuth": []
           }
         ]
       }
@@ -3865,7 +3899,7 @@
         },
         "security": [
           {
-            "SessionAuth": []
+            "AccountAuth": []
           }
         ]
       }
@@ -3921,7 +3955,7 @@
         },
         "security": [
           {
-            "SessionAuth": []
+            "AccountAuth": []
           }
         ]
       },
@@ -3958,7 +3992,7 @@
         ],
         "security": [
           {
-            "SessionAuth": []
+            "AccountAuth": []
           }
         ]
       }
@@ -4015,7 +4049,7 @@
         },
         "security": [
           {
-            "SessionAuth": []
+            "AccountAuth": []
           }
         ]
       }
@@ -4071,7 +4105,7 @@
         },
         "security": [
           {
-            "SessionAuth": []
+            "AccountAuth": []
           }
         ]
       },
@@ -4108,7 +4142,7 @@
         ],
         "security": [
           {
-            "SessionAuth": []
+            "AccountAuth": []
           }
         ]
       }
@@ -4156,7 +4190,7 @@
         },
         "security": [
           {
-            "SessionAuth": []
+            "AccountAuth": []
           }
         ]
       }
@@ -4204,7 +4238,7 @@
         },
         "security": [
           {
-            "SessionAuth": []
+            "AccountAuth": []
           }
         ]
       }
@@ -4235,7 +4269,7 @@
         ],
         "security": [
           {
-            "SessionAuth": []
+            "AccountAuth": []
           }
         ]
       }
@@ -4306,7 +4340,7 @@
         ],
         "security": [
           {
-            "SessionAuth": []
+            "AccountAuth": []
           }
         ]
       },
@@ -4341,7 +4375,7 @@
         },
         "security": [
           {
-            "SessionAuth": []
+            "AccountAuth": []
           }
         ]
       }
@@ -4388,7 +4422,7 @@
         },
         "security": [
           {
-            "SessionAuth": []
+            "AccountAuth": []
           }
         ]
       }
@@ -4426,7 +4460,7 @@
         ],
         "security": [
           {
-            "SessionAuth": []
+            "AccountAuth": []
           }
         ]
       }
@@ -4467,7 +4501,7 @@
         ],
         "security": [
           {
-            "SessionAuth": []
+            "AccountAuth": []
           }
         ]
       },
@@ -4512,7 +4546,7 @@
         },
         "security": [
           {
-            "SessionAuth": []
+            "AccountAuth": []
           }
         ]
       }
@@ -4568,7 +4602,7 @@
         },
         "security": [
           {
-            "SessionAuth": []
+            "AccountAuth": []
           }
         ]
       },
@@ -4605,7 +4639,7 @@
         ],
         "security": [
           {
-            "SessionAuth": []
+            "AccountAuth": []
           }
         ]
       }
@@ -4662,7 +4696,7 @@
         },
         "security": [
           {
-            "SessionAuth": []
+            "AccountAuth": []
           }
         ]
       }
@@ -4738,7 +4772,7 @@
         ],
         "security": [
           {
-            "SessionAuth": []
+            "AccountAuth": []
           }
         ]
       },
@@ -4783,7 +4817,7 @@
         },
         "security": [
           {
-            "SessionAuth": []
+            "AccountAuth": []
           }
         ]
       },
@@ -4850,7 +4884,7 @@
         ],
         "security": [
           {
-            "SessionAuth": []
+            "AccountAuth": []
           }
         ]
       }
@@ -4906,7 +4940,7 @@
         },
         "security": [
           {
-            "SessionAuth": []
+            "AccountAuth": []
           }
         ]
       },
@@ -4943,7 +4977,7 @@
         ],
         "security": [
           {
-            "SessionAuth": []
+            "AccountAuth": []
           }
         ]
       }
@@ -5059,7 +5093,7 @@
         ],
         "security": [
           {
-            "SessionAuth": []
+            "AccountAuth": []
           }
         ]
       }
@@ -5130,7 +5164,7 @@
         ],
         "security": [
           {
-            "SessionAuth": []
+            "AccountAuth": []
           }
         ]
       }
@@ -5167,7 +5201,7 @@
         },
         "security": [
           {
-            "SessionAuth": []
+            "AccountAuth": []
           }
         ]
       }
@@ -5195,7 +5229,7 @@
         ],
         "security": [
           {
-            "SessionAuth": []
+            "AccountAuth": []
           }
         ]
       },
@@ -5230,7 +5264,7 @@
         },
         "security": [
           {
-            "SessionAuth": []
+            "AccountAuth": []
           }
         ]
       }
@@ -5258,7 +5292,7 @@
         ],
         "security": [
           {
-            "SessionAuth": []
+            "AccountAuth": []
           }
         ]
       }
@@ -5286,7 +5320,7 @@
         ],
         "security": [
           {
-            "SessionAuth": []
+            "AccountAuth": []
           }
         ]
       }
@@ -5313,7 +5347,7 @@
         ],
         "security": [
           {
-            "SessionAuth": []
+            "AccountAuth": []
           }
         ]
       }
@@ -5351,7 +5385,7 @@
         },
         "security": [
           {
-            "SessionAuth": []
+            "AccountAuth": []
           }
         ]
       },
@@ -5376,7 +5410,7 @@
         ],
         "security": [
           {
-            "SessionAuth": []
+            "AccountAuth": []
           }
         ]
       }
@@ -5396,7 +5430,7 @@
         ],
         "security": [
           {
-            "SessionAuth": []
+            "AccountAuth": []
           }
         ]
       }
@@ -5427,7 +5461,7 @@
         },
         "security": [
           {
-            "SessionAuth": []
+            "AccountAuth": []
           }
         ]
       }
@@ -5468,7 +5502,7 @@
         ],
         "security": [
           {
-            "SessionAuth": []
+            "AccountAuth": []
           }
         ]
       }
@@ -5486,6 +5520,10 @@
             "title": "Allow Public Signup",
             "type": "boolean"
           },
+          "allow_demo": {
+            "title": "Allow Demo",
+            "type": "boolean"
+          },
           "languages": {
             "items": {
               "type": "string"
@@ -5501,6 +5539,7 @@
         "required": [
           "app_name",
           "allow_public_signup",
+          "allow_demo",
           "languages",
           "donate_url"
         ],
@@ -5619,6 +5658,18 @@
           "unread_notifications": {
             "title": "Unread Notifications",
             "type": "integer"
+          },
+          "demo_until": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Demo Until"
           }
         },
         "required": [
@@ -5634,7 +5685,8 @@
           "is_superuser",
           "can_create_apartment",
           "apartments",
-          "unread_notifications"
+          "unread_notifications",
+          "demo_until"
         ],
         "title": "MeOut",
         "type": "object"
@@ -5738,6 +5790,20 @@
           "display_name"
         ],
         "title": "SignupIn",
+        "type": "object"
+      },
+      "DemoIn": {
+        "properties": {
+          "language": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Language"
+              }
+            ],
+            "default": "pl"
+          }
+        },
+        "title": "DemoIn",
         "type": "object"
       },
       "MePatch": {
@@ -8815,6 +8881,7 @@
             "items": {
               "$ref": "#/components/schemas/ComponentIn"
             },
+            "maxItems": 30,
             "minItems": 1,
             "title": "Components",
             "type": "array"
@@ -8929,6 +8996,7 @@
                 "items": {
                   "$ref": "#/components/schemas/ComponentIn"
                 },
+                "maxItems": 30,
                 "minItems": 1,
                 "type": "array"
               },
@@ -12121,6 +12189,7 @@
                 "items": {
                   "$ref": "#/components/schemas/Category"
                 },
+                "maxItems": 6,
                 "type": "array"
               },
               {
@@ -12135,6 +12204,7 @@
                 "items": {
                   "$ref": "#/components/schemas/Category"
                 },
+                "maxItems": 6,
                 "type": "array"
               },
               {
@@ -12149,6 +12219,7 @@
                 "items": {
                   "$ref": "#/components/schemas/Category"
                 },
+                "maxItems": 6,
                 "type": "array"
               },
               {
@@ -12423,6 +12494,11 @@
       }
     },
     "securitySchemes": {
+      "AccountAuth": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "sessionid"
+      },
       "SessionAuth": {
         "type": "apiKey",
         "in": "cookie",

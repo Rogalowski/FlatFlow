@@ -1,4 +1,5 @@
 import re
+from datetime import datetime
 from typing import Annotated
 
 from django.core.exceptions import ValidationError as DjangoValidationError
@@ -70,6 +71,10 @@ class SignupIn(Schema):
     preferred_language: Language = Language.PL
 
 
+class DemoIn(Schema):
+    language: Language = Language.PL
+
+
 class MembershipOut(Schema):
     """``manages``: the parts the person edits (the owner all, a manager the ones given to them);
     the settings are the owner's. ``week_starts_on``: the first day of a cleaning week, 0 =
@@ -99,6 +104,8 @@ class MeOut(Schema):
     can_create_apartment: bool
     apartments: list[MembershipOut]
     unread_notifications: int
+    # The public demo (stage 14): when this copy goes away; ``null`` for a real account
+    demo_until: datetime | None
 
     @staticmethod
     def resolve_can_create_apartment(obj: User) -> bool:
@@ -123,6 +130,10 @@ class MeOut(Schema):
     @staticmethod
     def resolve_unread_notifications(obj: User) -> int:
         return obj.notifications.filter(is_read=False).count()
+
+    @staticmethod
+    def resolve_demo_until(obj: User) -> datetime | None:
+        return obj.demo.expires_at if obj.demo else None
 
 
 class MePatch(PatchSchema):

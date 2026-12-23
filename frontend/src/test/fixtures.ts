@@ -32,6 +32,7 @@ export const ME: Schemas['MeOut'] = {
   can_create_apartment: false,
   apartments: [membership()],
   unread_notifications: 0,
+  demo_until: null,
 }
 
 /** Log ``ME`` in on apartment 1, as its owner or as a resident; ``fields``: its kind, modules... */

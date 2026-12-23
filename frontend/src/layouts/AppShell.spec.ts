@@ -67,7 +67,7 @@ describe('the app shell', () => {
       const pinia = freshPinia()
       const session = useSessionStore(pinia)
       session.me = ME
-      session.config = { app_name: 'Mieszkownik', allow_public_signup: false, languages: ['pl', 'en'], donate_url }
+      session.config = { app_name: 'Mieszkownik', allow_public_signup: false, allow_demo: false, languages: ['pl', 'en'], donate_url }
       const link = (await mountApp(AppShell, {}, pinia)).find('aside a[target="_blank"]')
       expect(link.exists()).toBe(donate_url !== '')
       if (donate_url) expect([link.attributes('href'), link.attributes('rel')]).toEqual([donate_url, 'noopener noreferrer'])

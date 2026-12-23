@@ -20,6 +20,8 @@ PEOPLE = 100  # the most recently active people
 
 
 def record(user: User, events: list[EventIn]) -> int:
+    if user.demo_id is not None:  # the statistics are about the real people (stage 14)
+        return 0
     now = timezone.now()
     UsageEvent.objects.bulk_create(
         UsageEvent(user=user, kind=e.kind, name=e.name, route=e.route, created_at=now)
@@ -95,7 +97,7 @@ def stats(days: int, now: datetime) -> dict[str, Any]:
     ]
     return {
         "days": days,
-        "users_total": User.objects.filter(is_active=True, has_account=True).count(),
+        "users_total": User.objects.filter(is_active=True, has_account=True, demo=None).count(),
         "active_1": _active(now, 1),
         "active_7": _active(now, 7),
         "active_30": _active(now, 30),

@@ -178,7 +178,10 @@ async function removeCover() {
           <span class="block px-3 py-1.5 text-sm font-medium">{{ t(`settings.theme.${theme}`) }}</span>
         </button>
       </div>
-      <div class="flex flex-wrap items-center gap-3 text-sm">
+      <p v-if="session.isDemo" class="text-xs text-muted">
+        {{ t('demo.photo') }}
+      </p>
+      <div v-else class="flex flex-wrap items-center gap-3 text-sm">
         <img v-if="apartment.cover_image_url" :src="apartment.cover_image_url" alt="" class="h-16 w-28 rounded-md object-cover">
         <label class="cursor-pointer rounded-md border border-line px-3 py-1.5 font-medium text-accent hover:bg-tint">
           {{ uploading ? t('common.loading') : t('settings.uploadPhoto') }}

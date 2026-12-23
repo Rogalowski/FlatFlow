@@ -795,7 +795,9 @@ def remind(now: datetime, run: Reminders) -> None:
     today = local.date()
     if local.hour >= 18:
         tomorrow = today + timedelta(days=1)
-        for slot in CleaningScheduleSlot.objects.filter(week_start=tomorrow, is_skipped=False):
+        for slot in CleaningScheduleSlot.objects.filter(
+            week_start=tomorrow, is_skipped=False, apartment__owner__demo=None
+        ):
             run.attempt(f"cleaning week {slot.pk}", partial(_week_plan, slot, now))
     if local.hour >= REMINDER_HOUR:
         day_duties = (
@@ -803,6 +805,7 @@ def remind(now: datetime, run: Reminders) -> None:
                 assigned_date=today,
                 status=Assignment.Status.PENDING,
                 schedule_slot__is_skipped=False,
+                schedule_slot__apartment__owner__demo=None,
             )
             .select_related("duty_type", "schedule_slot__apartment")
             .prefetch_related("assigned_users")

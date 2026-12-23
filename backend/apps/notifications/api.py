@@ -5,7 +5,7 @@ from django.http import HttpRequest
 from django.utils import timezone
 from ninja import Router, Status
 
-from apps.accounts.services import client_ip, current_user
+from apps.accounts.services import client_ip, current_user, refuse_demo
 from apps.core.pagination import newest_first
 from apps.notifications import services
 from apps.notifications.models import Notification, NotificationSettings
@@ -58,7 +58,9 @@ def update_channels(request: HttpRequest, payload: ChannelsPatch) -> Notificatio
 @router.post("/telegram/link/", response=LinkOut)
 def telegram_link(request: HttpRequest) -> dict[str, str]:
     """A one-time link to the bot (15 minutes): "Start" there connects the chat (K3)."""
-    return {"url": services.telegram_link(current_user(request), timezone.now())}
+    user = current_user(request)
+    refuse_demo(user)
+    return {"url": services.telegram_link(user, timezone.now())}
 
 
 @router.post("/telegram/check/", response=ChannelsOut)
@@ -79,7 +81,9 @@ def telegram_disconnect(request: HttpRequest) -> NotificationSettings:
 @router.put("/whatsapp/", response=ChannelsOut)
 def whatsapp_save(request: HttpRequest, payload: WhatsAppIn) -> NotificationSettings:
     """The number and the CallMeBot key, encrypted; never returned (K4)."""
-    return services.save_whatsapp(current_user(request), payload.phone, payload.apikey)
+    user = current_user(request)
+    refuse_demo(user)
+    return services.save_whatsapp(user, payload.phone, payload.apikey)
 
 
 @router.post("/whatsapp/test/", response={204: None})

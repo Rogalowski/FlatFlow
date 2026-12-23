@@ -16,6 +16,7 @@ class UserAdmin(admin.ModelAdmin):
         "is_active",
         "is_staff",
     )
+    list_filter = (("demo", admin.EmptyFieldListFilter),)
     search_fields = ("email", "display_name")
     exclude = ("password",)
     readonly_fields = ("last_login", "created_at")

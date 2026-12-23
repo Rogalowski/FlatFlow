@@ -13,9 +13,9 @@ from django.middleware.csrf import get_token
 from ninja import NinjaAPI, Schema
 from ninja.errors import HttpError, ValidationError
 from ninja.parser import Parser
-from ninja.security import django_auth
 
 from apps.accounts.api import router as auth_router
+from apps.accounts.auth import AccountAuth
 from apps.apartments.api import router as apartments_router
 from apps.apartments.api import transfers_router
 from apps.audit.api import router as audit_router
@@ -48,7 +48,7 @@ class DecimalParser(Parser):
 api = NinjaAPI(
     title="FlatFlow API",  # fixed, not APP_NAME: the exported schema must not depend on .env
     version="1",
-    auth=django_auth,
+    auth=AccountAuth(),
     parser=DecimalParser(),
     urls_namespace="api",
     docs_url="/docs" if settings.DEBUG else None,
@@ -91,6 +91,7 @@ def on_not_found(request: HttpRequest, exc: Http404) -> HttpResponse:
 class ConfigOut(Schema):
     app_name: str
     allow_public_signup: bool
+    allow_demo: bool
     languages: list[str]
     donate_url: str
 
@@ -102,6 +103,7 @@ def public_config(request: HttpRequest) -> dict[str, Any]:
     return {
         "app_name": settings.APP_NAME,
         "allow_public_signup": settings.ALLOW_PUBLIC_SIGNUP,
+        "allow_demo": settings.ALLOW_DEMO,
         "languages": [code for code, _ in settings.LANGUAGES],
         "donate_url": settings.DONATE_URL,
     }

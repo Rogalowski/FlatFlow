@@ -30,6 +30,9 @@
     <li>Kanały wybrane przez Ciebie: identyfikator czatu Telegram; numer WhatsApp i&nbsp;klucz CallMeBot (zaszyfrowane).</li>
     <li>Dane techniczne: adres IP i&nbsp;skrót adresu e-mail przy prośbie o&nbsp;link (logowanie, usunięcie konta), przy propozycji przekazania mieszkania, przy dopisaniu e-maila osobie bez konta i&nbsp;przy sprawdzaniu połączenia z&nbsp;Telegramem (ochrona przed nadużyciami), dzienniki serwera, ciasteczka opisane niżej.</li>
     <li>Statystyki użytkowania: które ekrany otwierasz i&nbsp;które przyciski klikasz (nazwa ekranu albo przycisku i&nbsp;czas, bez treści, które wpisujesz), powiązane z&nbsp;kontem.</li>
+    {% if allow_demo %}
+    <li>Demo: to, co wpiszesz w&nbsp;swojej kopii, i&nbsp;adres IP (limit liczby kopii). Nie wymaga adresu e-mail ani żadnych danych o&nbsp;Tobie, niczego nie wysyła i&nbsp;nie zbiera statystyk użytkowania. Nie wpisuj w&nbsp;nim prawdziwych danych innych osób.</li>
+    {% endif %}
   </ul>
 
   <h2>3. Cele i&nbsp;podstawy prawne</h2>
@@ -57,6 +60,9 @@
     <li>Prośby o&nbsp;link i&nbsp;inne zapisy ochrony przed nadużyciami (IP, skrót): do 30 minut; same linki (w&nbsp;bazie tylko skrót) dobę po wygaśnięciu albo użyciu.</li>
     <li>Kopie zapasowe bazy: do 30 dni.</li>
     <li>Statystyki użytkowania: 180 dni; po usunięciu konta zostają bez powiązania z&nbsp;osobą.</li>
+    {% if allow_demo %}
+    <li>Demo: kopia i&nbsp;zapisany przy niej adres IP znikają, gdy zakończysz demo, a&nbsp;najpóźniej około 24 godzin od jego rozpoczęcia. W&nbsp;kopii zapasowej bazy mogą zostać do 30 dni.</li>
+    {% endif %}
     <li>Dzienniki serwera: [okres do uzupełnienia].</li>
   </ul>
 
@@ -64,7 +70,7 @@
   <p>Masz prawo do dostępu do danych, ich sprostowania, usunięcia (konto usuwa się w&nbsp;„Moje konto”), ograniczenia przetwarzania, przeniesienia (np. raport PDF), sprzeciwu i&nbsp;cofnięcia zgody. Napisz na [adres e-mail]; w&nbsp;imieniu dziecka robi to rodzic albo opiekun. Możesz też złożyć skargę do Prezesa Urzędu Ochrony Danych Osobowych (uodo.gov.pl).</p>
 
   <h2>7. Ciasteczka</h2>
-  <p>Używamy tylko niezbędnych ciasteczek: <code>__Host-sessionid</code> (zalogowanie, do 30 dni) i&nbsp;<code>csrftoken</code> (ochrona formularzy). Nie ma reklam ani skryptów zewnętrznych; statystyki użytkowania (punkt 3) nie zapisują własnych ciasteczek (przypisuje je do konta ciasteczko sesji). Wybrany język i&nbsp;motyw (jasny albo ciemny) zapamiętuje Twoja przeglądarka.</p>
+  <p>Używamy tylko niezbędnych ciasteczek: <code>__Host-sessionid</code> (zalogowanie, do 30 dni{% if allow_demo %}; w&nbsp;demo do 24 godzin{% endif %}) i&nbsp;<code>csrftoken</code> (ochrona formularzy). Nie ma reklam ani skryptów zewnętrznych; statystyki użytkowania (punkt 3) nie zapisują własnych ciasteczek (przypisuje je do konta ciasteczko sesji). Wybrany język i&nbsp;motyw (jasny albo ciemny) zapamiętuje Twoja przeglądarka.</p>
 
   <h2>8. Bezpieczeństwo</h2>
   <p>Połączenie jest szyfrowane (HTTPS), logowanie odbywa się jednorazowym linkiem bez hasła (w&nbsp;bazie tylko skrót), klucze WhatsApp są zaszyfrowane, a&nbsp;dostęp do danych mieszkania mają tylko jego członkowie.</p>

@@ -29,6 +29,7 @@ export const router = createRouter({
   routes: [
     { path: '/login', name: 'login', component: () => import('@/views/LoginView.vue'), meta: { public: true, title: 'auth.logIn' } },
     { path: '/signup', name: 'signup', component: () => import('@/views/SignupView.vue'), meta: { public: true, title: 'auth.signUpTitle' } },
+    { path: '/demo', name: 'demo', component: () => import('@/views/DemoView.vue'), meta: { public: true, title: 'demo.try' } },
     { path: '/auth/magic', name: 'magic', component: () => import('@/views/MagicView.vue'), meta: { public: true, title: 'auth.logIn' } },
     { path: '/auth/delete', name: 'delete-account', component: () => import('@/views/DeleteAccountView.vue'), meta: { public: true, title: 'account.delete' } },
     {
@@ -89,7 +90,8 @@ router.beforeEach(async (to) => {
     return to.meta.public ? true : { name: 'login' }
   }
   if (!to.meta.public && !session.me) return { name: 'login' }
-  if (to.name === 'login' && session.me) return { name: 'home' }
+  if ((to.name === 'login' || to.name === 'demo') && session.me) return { name: 'home' }
+  if (to.name === 'demo' && !session.config?.allow_demo) return { name: 'login' }
   const id = apartmentIdOf(to)
   const membership = id === null ? null : session.me?.apartments.find((a) => a.id === id)
   if (id !== null && !membership) return { name: 'not-found', params: { pathMatch: to.path.slice(1).split('/') } }

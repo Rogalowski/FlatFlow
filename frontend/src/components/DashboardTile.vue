@@ -17,7 +17,7 @@ const LOOK: Record<string, { tile: string; art: Art }> = {
 </script>
 
 <template>
-  <section class="card-fill relative flex min-h-44 flex-col items-start overflow-hidden p-5 sm:min-h-80" :class="LOOK[section]?.tile">
+  <section class="group card-fill relative flex min-h-44 flex-col items-start overflow-hidden p-5 sm:not-only:min-h-80" :class="LOOK[section]?.tile">
     <h2 class="text-sm font-semibold">
       {{ title }}
     </h2>
@@ -25,7 +25,7 @@ const LOOK: Record<string, { tile: string; art: Art }> = {
       <UiSkeleton height="1.5rem" />
       <UiSkeleton width="60%" />
     </div>
-    <div v-else class="flex w-full flex-col items-start gap-1.5 pr-28 text-sm sm:pr-0">
+    <div v-else class="flex w-full flex-col items-start gap-1.5 pr-28 text-sm sm:group-not-only:pr-0">
       <p class="mt-0.5 text-xl leading-tight font-extrabold tracking-tight text-balance break-words first-letter:uppercase">
         {{ headline }}
       </p>
@@ -40,8 +40,8 @@ const LOOK: Record<string, { tile: string; art: Art }> = {
     <!-- The tap comes out of the wall: the left one, on a phone the right one -->
     <TileArt
       :art="LOOK[section]!.art"
-      class="pointer-events-none absolute bottom-0 h-24 w-auto sm:static sm:mt-auto sm:-mb-5 sm:h-36 sm:pt-4"
-      :class="section === 'maintenance' ? 'right-0 -scale-x-100 sm:-ml-5 sm:scale-x-100' : 'right-4 sm:self-center'"
+      class="pointer-events-none absolute bottom-0 h-24 w-auto sm:h-36 sm:group-not-only:static sm:group-not-only:mt-auto sm:group-not-only:-mb-5 sm:group-not-only:pt-4"
+      :class="section === 'maintenance' ? 'right-0 -scale-x-100 sm:group-not-only:-ml-5 sm:group-not-only:scale-x-100' : 'right-4 sm:group-not-only:self-center'"
     />
   </section>
 </template>

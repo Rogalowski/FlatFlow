@@ -208,3 +208,50 @@ def test_screens_of_the_themes(
         shoot(page, f"{name}-15-co-manager", full=False)
     finally:
         context.close()
+
+
+@pytest.mark.parametrize("size", SIZES)
+@pytest.mark.parametrize("theme", ["light", "dark"])
+def test_screens_of_the_demo(
+    live_server: LiveServer, settings: Settings, browser: Browser, size: str, theme: str
+) -> None:
+    """Stage 14: the way in, each of the three homes and what the demo has instead of the parts
+    that need a real account."""
+    OUT.mkdir(parents=True, exist_ok=True)
+    settings.ALLOW_DEMO = True
+    site = live_server.url
+    name = f"demo-{theme}-{size}"
+    context = browser.new_context(viewport=SIZES[size], locale="pl-PL")
+    context.add_init_script(f"localStorage.setItem('mieszkownik.theme', '{theme}')")
+    try:
+        page = context.new_page()
+        page.set_default_timeout(10_000)
+        if theme == "light":
+            page.goto(site)
+            shoot(page, f"{name}-01-home")
+        page.goto(f"{site}/login")
+        shoot(page, f"{name}-02-login")
+        page.goto(f"{site}/demo")
+        shoot(page, f"{name}-03-start")
+        page.get_by_role("button", name="Rozpocznij demo").click()
+        page.get_by_role("complementary", name="Wersja demo").wait_for()
+        for apartment in Apartment.objects.order_by("kind"):
+            page.goto(f"{site}/apartments/{apartment.pk}")
+            shoot(page, f"{name}-04-{apartment.kind.lower()}")
+        rental = Apartment.objects.get(kind="RENTAL").pk
+        page.goto(f"{site}/apartments/{rental}/settings")
+        shoot(page, f"{name}-05-settings")
+        page.goto(f"{site}/apartments/{rental}/settings?tab=tenants")
+        page.get_by_role("button", name="Dodaj mieszkańca").click()
+        page.get_by_label("Adres e-mail").fill("ktos@example.com")
+        shoot(page, f"{name}-06-tenant", full=False)
+        page.keyboard.press("Escape")
+        if size == "phone":
+            page.get_by_role("button", name="Więcej").click()
+        page.get_by_role("button", name="Moje konto").last.click()
+        shoot(page, f"{name}-07-account", full=False)
+        page.keyboard.press("Escape")
+        page.get_by_role("button", name="Zakończ demo").first.click()
+        shoot(page, f"{name}-08-end", full=False)
+    finally:
+        context.close()

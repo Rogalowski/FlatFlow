@@ -3,7 +3,7 @@ import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 
 import { ApiFailure, api, call, type Schemas } from '@/api/client'
-import { applyLocale, isLocale, type Locale } from '@/i18n'
+import { applyLocale, i18n, isLocale, type Locale } from '@/i18n'
 import { applyUserTheme } from '@/lib/theme'
 
 export type Me = Schemas['MeOut']
@@ -26,6 +26,8 @@ export const useSessionStore = defineStore('session', () => {
   /** A family sees the costs of the home: no shares, rents, payment dates or payments. */
   const isFamily = computed(() => membership.value?.kind === 'FAMILY')
   const isRental = computed(() => membership.value?.kind === 'RENTAL')
+  /** A visitor of the public demo (stage 14): sends nothing, reaches no real account. */
+  const isDemo = computed(() => !!me.value?.demo_until)
   /** The first day of a cleaning week, 0 = Monday. */
   const weekStartsOn = computed(() => membership.value?.week_starts_on ?? 0)
   /** The backend decides (staff, existing owners, anyone with public signup: G1 of stage 6). */
@@ -77,6 +79,13 @@ export const useSessionStore = defineStore('session', () => {
     if (me.value) await updateProfile({ preferred_language: locale })
   }
 
+  /** An own copy of the example apartments, in the language of the page, and its session. */
+  async function startDemo(): Promise<void> {
+    const language = isLocale(i18n.global.locale.value) ? i18n.global.locale.value : 'pl'
+    me.value = await call(api.POST('/api/auth/demo/', { body: { language } }))
+  }
+
+  /** In the demo this is its end: the copy is deleted. */
   async function logout(): Promise<void> {
     await call(api.POST('/api/auth/logout/'))
     me.value = null
@@ -94,6 +103,7 @@ export const useSessionStore = defineStore('session', () => {
     canManage,
     isFamily,
     isRental,
+    isDemo,
     weekStartsOn,
     uses,
     canCreateApartment,
@@ -101,6 +111,7 @@ export const useSessionStore = defineStore('session', () => {
     refreshMe,
     updateProfile,
     setLanguage,
+    startDemo,
     logout,
   }
 })

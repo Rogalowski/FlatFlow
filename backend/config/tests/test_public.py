@@ -101,6 +101,33 @@ def test_the_donation_link_only_when_configured(
     assert "Wpłata jest dobrowolna" in client.get("/").content.decode()
 
 
+def test_the_demo_is_offered_only_when_it_is_on(
+    db: None,
+    client: Client,
+    vite_build: Path,
+    settings: Settings,
+    make_user: Callable[..., User],
+) -> None:
+    pages = {
+        "/": ('<a href="/demo?lang=pl"', "Wypróbuj demo", "Jak działa demo?"),
+        "/en/": ('<a href="/demo?lang=en"', "Try the demo", "How does the demo work?"),
+    }
+    policies = {"/prywatnosc": "<li>Demo: to, co wpiszesz", "/en/privacy": "<li>Demo: what you"}
+    for on in (False, True):
+        settings.ALLOW_DEMO = on
+        assert client.get("/api/config/").json()["allow_demo"] is on
+        for path, texts in pages.items():
+            page = client.get(path).content.decode()
+            # At the top and at the bottom of the page
+            assert page.count(texts[0]) == (2 if on else 0), path
+            assert all((text in page) is on for text in texts), path
+            assert 'href="/login"' in page, path
+        for path, text in policies.items():
+            assert (text in client.get(path).content.decode()) is on, path
+    client.force_login(make_user("ola@example.com", "Ola"))
+    assert "Try the demo" not in client.get("/en/").content.decode()
+
+
 def test_no_page_shows_oversized_icons_before_its_stylesheet(
     db: None, client: Client, vite_build: Path
 ) -> None:

@@ -147,7 +147,8 @@ def test_tariff_components_are_replaced_and_validated(
     assert [c["unit_price_net"] for c in response.json()["components"]] == ["8.500000", "7.120000"]
     assert owner_client.patch(url, {"vat_rate": "1.5"}, content_type=JSON).status_code == 422
     assert owner_client.patch(url, {"split_method": "CUSTOM"}, content_type=JSON).status_code == 422
-    assert tariff(owner_client, apartment, water, components=[]).status_code == 422
+    for wrong in ([], components[:1] * 31):
+        assert tariff(owner_client, apartment, water, components=wrong).status_code == 422
 
 
 def test_tariff_of_a_published_period_is_frozen(

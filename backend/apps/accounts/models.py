@@ -60,6 +60,16 @@ class User(AbstractBaseUser, PermissionsMixin):
     # False: a person added by name only (a child in a family, D5 of stage 13). The e-mail is
     # then a placeholder; nobody can log in until a real one is added
     has_account = models.BooleanField(default=True)
+    # A person of a visitor's copy of the public demo (stage 14): goes away with the copy, never
+    # logs in with a link and gets no mail
+    demo = models.ForeignKey(
+        "demo.DemoCopy",
+        null=True,
+        blank=True,
+        editable=False,
+        on_delete=models.PROTECT,
+        related_name="people",
+    )
     # Set when the person deleted the account (K6 of stage 7): only the first name stays
     removed_at = models.DateTimeField(null=True, blank=True)
 

@@ -7,12 +7,14 @@ import { useRoute, useRouter } from 'vue-router'
 import AccountDialog from '@/components/AccountDialog.vue'
 import ApartmentSwitcher from '@/components/ApartmentSwitcher.vue'
 import BrandMark from '@/components/BrandMark.vue'
+import DemoBanner from '@/components/DemoBanner.vue'
 import LanguageSwitch from '@/components/LanguageSwitch.vue'
 import NewApartmentDialog from '@/components/NewApartmentDialog.vue'
 import NotificationBell from '@/components/NotificationBell.vue'
 import SectionIcon from '@/components/SectionIcon.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiMenu, { type MenuItem } from '@/components/ui/UiMenu.vue'
+import { useConfirm } from '@/lib/confirm'
 import { useFeedback } from '@/lib/feedback'
 import { isDark, setDark } from '@/lib/theme'
 import { sectionsOf, type Section } from '@/navigation'
@@ -28,6 +30,7 @@ const router = useRouter()
 const session = useSessionStore()
 const apartment = useApartmentStore()
 const feedback = useFeedback()
+const confirm = useConfirm()
 const creating = ref(false)
 const accountOpen = ref(false)
 
@@ -43,10 +46,11 @@ const apartments = computed(() => session.me?.apartments ?? [])
 const sections = computed(() => sectionsOf(session.membership))
 /** Only the owner of a rental needs the last name and phone of the tenants (D6 of stage 13). */
 const incomplete = computed(
-  () => !!session.me && (!session.me.last_name || !session.me.phone) && apartments.value.some((a) => a.kind === 'RENTAL' && !a.is_owner),
+  () => !!session.me && !session.isDemo && (!session.me.last_name || !session.me.phone) && apartments.value.some((a) => a.kind === 'RENTAL' && !a.is_owner),
 )
 /** Voluntary donations (stage 13): a plain link, only when the server has one. */
 const donateUrl = computed(() => session.config?.donate_url ?? '')
+const logoutLabel = computed(() => t(session.isDemo ? 'demo.end' : 'nav.logout'))
 const themeLabel = computed(() => t(isDark.value ? 'nav.light' : 'nav.dark'))
 const moreItems = computed<MenuItem[]>(() => [
   ...sections.value.more.map((s) => ({ label: t(`nav.${s.name}`), command: () => go(s) })),
@@ -56,7 +60,7 @@ const moreItems = computed<MenuItem[]>(() => [
   ...(session.me ? [{ label: t('account.title'), command: () => (accountOpen.value = true) }] : []),
   { label: themeLabel.value, command: () => setDark(!isDark.value) },
   ...(donateUrl.value ? [{ label: t('nav.donate'), command: () => void window.open(donateUrl.value, '_blank', 'noopener,noreferrer') }] : []),
-  { label: t('nav.logout'), command: logout },
+  { label: logoutLabel.value, command: logout },
 ])
 
 function go(section: Section) {
@@ -68,13 +72,20 @@ function isActive(section: Section): boolean {
   return name === section.name || (section.includes?.includes(name) ?? false)
 }
 
-async function logout() {
+async function leave() {
+  const reason = session.isDemo ? 'demo' : 'logout'
   try {
     await session.logout()
-    leaveToLogin('logout')
+    leaveToLogin(reason)
   } catch (error) {
     feedback.fail(error)
   }
+}
+
+/** The end of the demo deletes the copy: ask first. */
+function logout() {
+  if (session.isDemo) confirm.require({ message: t('demo.endConfirm'), accept: leave })
+  else void leave()
 }
 
 // The bell's counter comes with /me: refresh it now and then, and when the tab is shown again.
@@ -82,10 +93,11 @@ async function logout() {
 let timer: number | undefined
 function refresh() {
   if (document.visibilityState !== 'visible') return
+  const reason = session.isDemo ? 'demo' : 'expired'
   session
     .refreshMe()
     .then(() => {
-      if (!session.me) leaveToLogin('expired')
+      if (!session.me) leaveToLogin(reason)
     })
     .catch(() => {})
 }
@@ -155,7 +167,7 @@ onBeforeUnmount(() => {
         @click="logout"
       >
         <LogOut class="size-5" />
-        {{ t('nav.logout') }}
+        {{ logoutLabel }}
       </button>
     </aside>
 
@@ -202,6 +214,7 @@ onBeforeUnmount(() => {
     </header>
 
     <main class="mx-auto max-w-6xl px-3 pt-2 pb-24 sm:px-5 lg:pb-10">
+      <DemoBanner v-if="session.me?.demo_until" :until="session.me.demo_until" @end="logout" />
       <!-- K9 of stage 7: an older account without last name or phone, not blocked -->
       <div v-if="incomplete" class="mb-4 flex flex-wrap items-center gap-2 rounded-lg bg-warn-tint px-4 py-2.5 text-sm">
         <span class="mr-auto">{{ t('shell.completeProfile') }}</span>

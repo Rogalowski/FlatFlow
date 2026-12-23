@@ -24,6 +24,7 @@ const busy = ref(false)
 /** Why the user is here again (see `session-end.ts`). */
 const notice = computed(() => {
   if (route.query.reason === 'expired') return t('auth.sessionExpired')
+  if (route.query.reason === 'demo') return t('demo.ended')
   if (route.query.reason === 'revoked') return t('errors.access_revoked')
   return ''
 })
@@ -92,5 +93,14 @@ function again() {
         {{ t('auth.signUp') }}
       </RouterLink>
     </p>
+    <div v-if="session.config?.allow_demo" class="mt-8 border-t border-line pt-6 text-center text-sm text-muted">
+      <p>{{ t('demo.lookFirst') }}</p>
+      <RouterLink
+        :to="{ name: 'demo' }"
+        class="mt-3 flex justify-center rounded-lg border border-line bg-surface px-4 py-2 font-medium text-ink transition-colors hover:border-accent hover:text-brand focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
+      >
+        {{ t('demo.try') }}
+      </RouterLink>
+    </div>
   </PublicCard>
 </template>

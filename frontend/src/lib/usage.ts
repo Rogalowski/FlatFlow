@@ -66,7 +66,8 @@ export function nameOfClick(target: Element, router: Router): string | undefined
 }
 
 function push(kind: Kind, name: string, route: string): void {
-  if (!useSessionStore().me || !NAME.test(name)) return
+  const session = useSessionStore()
+  if (!session.me || session.isDemo || !NAME.test(name)) return
   queue.push({ kind, name, route: NAME.test(route) ? route : '' })
   if (queue.length >= BATCH) void flush()
 }

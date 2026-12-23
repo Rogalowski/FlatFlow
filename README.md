@@ -198,7 +198,7 @@ nowe migracje: `backup_db.sh` do `~/backups/flatflow`; nieudana przerywa deploy 
 migracje, build, restart gunicorna, timery, smoke test (`smoke_live`: strona, API, statyka, SMTP,
 `SITE_URL` po HTTPS).
 
-Nowe klucze `backend/.env` od pierwszego deployu (Etapy 6–13), dopisz przed `./deploy.sh prod`:
+Nowe klucze `backend/.env` od pierwszego deployu (Etapy 6–14), dopisz przed `./deploy.sh prod`:
 
 - `FIELD_ENCRYPTION_KEYS=<nowy klucz Fernet>` — wymagany, bez niego `check --deploy` zatrzymuje
   deploy (`flatflow.E008`); wygenerowanie w kroku 7;
@@ -209,6 +209,9 @@ Nowe klucze `backend/.env` od pierwszego deployu (Etapy 6–13), dopisz przed `.
   Odpowiedź `on` = dopisz; `server does not support SSL, but SSL was required` = zostaw
   `DATABASE_URL` bez zmian i daj znać;
 - opcjonalnie `TELEGRAM_BOT_TOKEN` i `TELEGRAM_BOT_NAME` (krok 7);
+- opcjonalnie `ALLOW_DEMO=True` — „Wypróbuj demo” na stronie głównej i przy logowaniu: każdy dostaje własną
+  kopię trzech przykładowych mieszkań na 24 godziny, bez e-maila (Etap 14). Najpierw zapora i
+  `NUM_PROXIES` z uwagi S2 w `docs/SECURITY_AUDIT.md`;
 - opcjonalnie `DONATE_URL=https://…` — link „Postaw kawę” w aplikacji i na stronie głównej (puste = ukryty);
 - zmiana istniejących: `APP_NAME=Mieszkownik`, nadawca w `DEFAULT_FROM_EMAIL`, nowa domena w `SITE_URL`,
   `ALLOWED_HOSTS` i `CSRF_TRUSTED_ORIGINS` (`.kiro/specs/etap-13-dla-kogo/design.md`, „Zmiana domeny”).

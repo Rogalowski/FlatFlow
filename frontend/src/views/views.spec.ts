@@ -23,6 +23,7 @@ const ME: Schemas['MeOut'] = {
   can_create_apartment: false,
   apartments: [membership()],
   unread_notifications: 0,
+  demo_until: null,
 }
 
 beforeEach(() => {

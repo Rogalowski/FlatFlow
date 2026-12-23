@@ -225,6 +225,25 @@
       "done_on": "Done on"
     }
   },
+  "demo": {
+    "label": "Demo version",
+    "try": "Try the demo",
+    "lookFirst": "Want to see how it works first?",
+    "intro": "You get three example homes: a family's, one shared with flatmates and a rental. No account and no address needed.",
+    "change": "Change anything you like. Only you can see your copy.",
+    "expires": "After 24 hours the copy disappears with your changes.",
+    "sendsNothing": "The demo sends nothing. Please do not enter real data.",
+    "start": "Start the demo",
+    "preparing": "Preparing the homes…",
+    "until": "Demo until {when}.",
+    "safe": "Change what you like: we send nothing.",
+    "end": "End the demo",
+    "endConfirm": "End the demo? Your copy disappears at once, with your changes.",
+    "ended": "The demo is over and your copy has been deleted.",
+    "account": "E-mail, Telegram and WhatsApp notifications and deleting the account are for real accounts only.",
+    "photo": "Your own photo of the home can be added on a real account only.",
+    "email": "The demo sends no invitations. It saves a made-up address instead of this one."
+  },
   "auth": {
     "tagline": "Utilities, shopping, cleaning, maintenance and waste collection in one place",
     "panelTitle": "A shared home without arguments about the bills",
@@ -800,6 +819,11 @@
     "addExclusion": "Add opt-out"
   },
   "errors": {
+    "demo_disabled": "The demo is switched off.",
+    "demo_unavailable": "Not in the demo: it sends nothing and is not connected to real accounts.",
+    "demo_full": "Too many people are trying the demo right now. Please try later.",
+    "demo_limit": "This demo has had too many changes. End it and start a new one.",
+    "already_logged_in": "You are already logged in. Log out first.",
     "generic": "Something went wrong. Please try again.",
     "network": "Cannot reach the server.",
     "error": "Something went wrong. Please try again.",

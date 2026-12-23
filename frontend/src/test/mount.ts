@@ -28,7 +28,7 @@ export async function mountApp<C extends Component>(
       { path: '/apartments/:apartmentId/billing/:periodId', name: 'period', component: blank },
       { path: '/notifications', name: 'notifications', component: blank },
       { path: '/user-stats', name: 'usage', component: blank },
-      { path: '/home', name: 'home', component: blank },
+      ...['home', 'login', 'demo'].map((name) => ({ path: `/${name}`, name, component: blank })),
       ...['billing', 'charts', 'tariffs', 'expenses', 'cleaning', 'maintenance', 'waste', 'reports', 'settings', 'dashboard'].map((name) => ({
         path: `/apartments/:apartmentId/${name}`,
         name,

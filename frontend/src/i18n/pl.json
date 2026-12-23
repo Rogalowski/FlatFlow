@@ -225,6 +225,25 @@
       "done_on": "Data wykonania"
     }
   },
+  "demo": {
+    "label": "Wersja demo",
+    "try": "Wypróbuj demo",
+    "lookFirst": "Chcesz najpierw zobaczyć, jak to działa?",
+    "intro": "Dostajesz trzy przykładowe mieszkania: rodzinne, dzielone ze współlokatorami i na wynajem. Bez zakładania konta i podawania adresu.",
+    "change": "Możesz wszystko zmieniać. Swoją kopię widzisz tylko Ty.",
+    "expires": "Po 24 godzinach kopia znika razem ze zmianami.",
+    "sendsNothing": "Demo niczego nie wysyła. Nie wpisuj w nim prawdziwych danych.",
+    "start": "Rozpocznij demo",
+    "preparing": "Przygotowujemy mieszkania…",
+    "until": "Demo do {when}.",
+    "safe": "Zmieniaj, co chcesz: niczego nie wysyłamy.",
+    "end": "Zakończ demo",
+    "endConfirm": "Zakończyć demo? Twoja kopia zniknie od razu, razem ze zmianami.",
+    "ended": "Demo się skończyło, a Twoja kopia została usunięta.",
+    "account": "Powiadomienia e-mail, Telegram i WhatsApp oraz usuwanie konta są tylko na prawdziwym koncie.",
+    "photo": "Własne zdjęcie mieszkania można dodać tylko na prawdziwym koncie.",
+    "email": "Demo nie wysyła zaproszeń. Zamiast tego adresu zapisze zmyślony."
+  },
   "auth": {
     "tagline": "Media, zakupy, sprzątanie, serwis i wywóz śmieci w jednym miejscu",
     "panelTitle": "Wspólny dom bez kłótni o rachunki",
@@ -800,6 +819,11 @@
     "addExclusion": "Dodaj wykluczenie"
   },
   "errors": {
+    "demo_disabled": "Demo jest wyłączone.",
+    "demo_unavailable": "To nie działa w demo: niczego nie wysyłamy i nie łączymy z prawdziwymi kontami.",
+    "demo_full": "Za dużo osób ogląda teraz demo. Spróbuj później.",
+    "demo_limit": "W tym demo jest już za dużo zmian. Zakończ je i rozpocznij nowe.",
+    "already_logged_in": "Masz już otwartą sesję. Najpierw się wyloguj.",
     "generic": "Coś poszło nie tak. Spróbuj ponownie.",
     "network": "Brak połączenia z serwerem.",
     "error": "Coś poszło nie tak. Spróbuj ponownie.",

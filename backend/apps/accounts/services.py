@@ -4,7 +4,7 @@ import hashlib
 import logging
 import secrets
 from datetime import timedelta
-from typing import Any
+from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 
 from django.conf import settings
@@ -14,6 +14,7 @@ from django.db.models import Q
 from django.http import HttpRequest
 from django.template.loader import render_to_string
 from django.utils import timezone
+from django.utils.text import slugify
 from ninja.utils import check_csrf
 
 from apps.accounts.colors import USER_COLOR_PALETTE, taken_colors_for
@@ -21,6 +22,9 @@ from apps.accounts.models import LinkRequest, MagicLoginToken, User
 from apps.apartments.access import is_locked_out
 from apps.apartments.models import Apartment
 from apps.core.errors import ApiError
+
+if TYPE_CHECKING:
+    from apps.demo.models import DemoCopy
 
 logger = logging.getLogger(__name__)
 # Tokens that open a session; ``DELETE`` only confirms deleting the account (K6 of stage 7)
@@ -44,6 +48,13 @@ def require_csrf(request: HttpRequest) -> None:
     Django logs a refusal itself (logger ``django.security.csrf``)."""
     if check_csrf(request) is not None:
         raise ApiError(403, "csrf_failed", "CSRF check failed")
+
+
+def refuse_demo(user: User) -> None:
+    """What a visitor of the public demo may not do (stage 14): anything that sends a message,
+    puts a file on the server or reaches a real account."""
+    if user.demo_id is not None:
+        raise ApiError(403, "demo_unavailable", "Not available in the demo")
 
 
 def client_ip(request: HttpRequest) -> str:
@@ -79,8 +90,10 @@ def get_or_create_user(
     email: str, display_name: str, language: str, last_name: str = "", phone: str = ""
 ) -> User:
     """Existing account by e-mail (its name and language stay; only an empty last name or
-    phone is filled in, K7 of stage 7), or a new one."""
+    phone is filled in, K7 of stage 7), or a new one. A person of the demo joins nobody."""
     user = User.objects.filter(email=email).first()
+    if user is not None:
+        refuse_demo(user)
     if user is None:
         return User.objects.create_user(
             email,
@@ -101,21 +114,41 @@ def get_or_create_user(
     return user
 
 
-def create_person(display_name: str, language: str) -> User:
+def create_person(
+    display_name: str,
+    language: str,
+    demo: DemoCopy | None = None,
+    *,
+    has_account: bool = False,
+    last_name: str = "",
+    phone: str = "",
+) -> User:
     """Somebody without an account (a child in a family, D5 of stage 13): a name with a reserved
-    address, to which no mail goes; login, sign-up and invitations leave them out."""
+    address, to which no mail goes; login, sign-up and invitations leave them out. With ``demo``
+    a person of that copy, also one shown as having an account."""
     return User.objects.create_user(
-        f"person-{uuid4().hex}@no-account.invalid",
+        f"person-{uuid4().hex}@no-account.invalid" if demo is None else demo_email(display_name),
         display_name=display_name,
         preferred_language=language,
-        has_account=False,
+        last_name=last_name,
+        phone=phone,
+        has_account=has_account,
+        demo=demo,
     )
+
+
+def demo_email(display_name: str) -> str:
+    """The made-up address of a person of the demo (stage 14)."""
+    name = slugify(display_name.replace("ł", "l").replace("Ł", "L"))[:40] or "person"
+    return f"{name}-{uuid4().hex[:10]}@demo-copy.invalid"
 
 
 def give_account(user: User, email: str) -> None:
     """The person without an account gets a real address: from now on an account like any other.
-    What the bell collected while nobody could read it goes away (old duties, not news)."""
-    user.email, user.has_account = email, True
+    What the bell collected while nobody could read it goes away (old duties, not news). In the
+    demo the typed address is neither looked up nor kept (stage 14)."""
+    user.email = email if user.demo_id is None else demo_email(user.display_name)
+    user.has_account = True
     try:
         with transaction.atomic():
             user.save(update_fields=["email", "has_account"])
@@ -127,6 +160,7 @@ def give_account(user: User, email: str) -> None:
 def send_link(user: User, purpose: str, apartment: Apartment | None = None) -> str:
     """Create a one-time token and mail its link to the user, in the user's language; returns
     the link. ``DELETE``: the confirmation of deleting the account (its own page and mail)."""
+    refuse_demo(user)
     raw = secrets.token_urlsafe(32)
     invite = purpose == MagicLoginToken.Purpose.INVITE
     delete = purpose == MagicLoginToken.Purpose.DELETE
@@ -167,7 +201,7 @@ def request_login_link(email: str, ip: str) -> str | None:
     """Mail a login link if the account exists and may log in; the caller cannot tell which.
     Returns the link only with ``MAGIC_LINK_IN_RESPONSE`` (development)."""
     check_rate_limit(email, ip)
-    user = User.objects.filter(email=email, is_active=True, has_account=True).first()
+    user = User.objects.filter(email=email, is_active=True, has_account=True, demo=None).first()
     if user is None or is_locked_out(user):
         return None
     link = send_link(user, MagicLoginToken.Purpose.LOGIN)
@@ -183,7 +217,8 @@ def signup(email: str, display_name: str, language: str, ip: str) -> None:
     user = User.objects.filter(email=email).first() or get_or_create_user(
         email, display_name, language
     )
-    if user.is_active and user.has_account and not is_locked_out(user):
+    may_log_in = user.is_active and user.has_account and user.demo_id is None
+    if may_log_in and not is_locked_out(user):
         send_link(user, MagicLoginToken.Purpose.LOGIN)
 
 
