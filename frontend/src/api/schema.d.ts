@@ -1665,7 +1665,8 @@ export interface paths {
         put?: never;
         /**
          * Record Events
-         * @description Screens opened and controls clicked (names only, H9 of stage 10); no rate limit (H0).
+         * @description Screens opened and controls clicked (names only, H9 of stage 10); over the daily limit of
+         *     the person (``EVENTS_PER_DAY``) they are dropped.
          */
         post: operations["apps_usage_api_record_events"];
         delete?: never;

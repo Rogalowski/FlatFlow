@@ -16,5 +16,7 @@
 - [x] 82. [user] limit logów na serwerze (README, krok 1; user ustawił 23.12.2026)
 - [x] 83. Wnioski z nagrania o ataku agenta AI (E18–E21): strażnik logów i raport dzienny, ogólny limit rejestracji, 404 dla ukrytych ścieżek, README „Gdy ktoś atakuje”
 - [ ] 84. [user] po deployu: próba raportu (README, krok 6), kopia bazy poza serwerem (krok 5), weryfikacja dwuetapowa na poczcie, w OVH, mikr.us i GitHubie
-- [ ] 85. [user] decyzja: tunel Cloudflare z WAF albo zapora na port 20264
+- [ ] 85. [user] decyzja: zapora na port 20264 (prostsza) albo tunel Cloudflare z WAF
+- [x] 86. Wnioski z webinaru o ARTEX (E22–E27): limit zapytań, limity konta i okładek, ślady włamania i luki w paczkach w `watch_log`, `NoNewPrivileges`, README (utwardzenie serwera, „Gdy ktoś się włamał”, przynęta, zapora); `/review-ff` 8/10, uwagi poprawione
+- [ ] 87. [user] przed deployem: `NUM_PROXIES` (README, krok 3; zła liczba = jeden limit dla wszystkich) i `ssh flatflow crontab -l` (ma być pusto, inaczej strażnik pisze co godzinę); jako root README, krok 1 „Utwardzenie serwera”; po deployu próba limitu (krok 6)
 - [ ] 77. [user] przełączenie domeny (Etap 13, „Zmiana domeny”)

@@ -168,6 +168,24 @@ psql -h mws03.mikr.us -p 53337 -U flatflow -d flatflow -tAc 'show server_version
 
 Starszy `pg_dump` niż serwer: `postgresql-client-<wersja>` z repozytorium apt.postgresql.org.
 
+Utwardzenie serwera (też jako root). SSH tylko na klucz: najpierw sprawdź, że wchodzisz kluczem na `root` i
+`flatflow`, i nie zamykaj tej sesji, dopóki nowe logowanie nie zadziała.
+
+```bash
+printf 'PasswordAuthentication no\nKbdInteractiveAuthentication no\nPermitRootLogin prohibit-password\n' > /etc/ssh/sshd_config.d/00-tylko-klucze.conf
+sshd -t && systemctl reload ssh
+sshd -T | grep -E '^(passwordauthentication|kbdinteractiveauthentication)'   # dwa razy "no"
+# i z Twojego komputera: ssh -o PubkeyAuthentication=no flatflow   → Permission denied (publickey)
+# Poprawki bezpieczeństwa systemu instalują się same:
+apt-get install -y unattended-upgrades
+printf 'APT::Periodic::Update-Package-Lists "1";\nAPT::Periodic::Unattended-Upgrade "1";\n' > /etc/apt/apt.conf.d/20auto-upgrades
+# Co słucha: wszystko poza 127.0.0.1 i [::1] widać z internetu (VPS ma publiczne IPv6 bez NAT)
+ss -tlnp
+```
+
+Na liście z `ss` ma być tylko to, co znasz: SSH, port 20264 i inne Twoje aplikacje. Zapomniana druga
+aplikacja na tym samym serwerze to typowe wejście: wyłącz ją albo aktualizuj jak tę.
+
 Lokalnie w `~/.ssh/config` alias `flatflow` loguje jako `flatflow` (deploy odmawia pracy jako
 root); do roota osobny alias:
 
@@ -233,10 +251,12 @@ przekierowanie i to, że proxy podaje `X-Forwarded-Proto`), a po kilku dniach be
 domen w przeglądarkach. Domenę zgłasza się na hstspreload.org, a wypisanie trwa miesiącami. Bez tych
 dwóch kluczy `check --deploy` ostrzega (`security.W005`, `security.W021`), ale nie zatrzymuje deployu.
 
-Liczba proxy (`NUM_PROXIES`): limity logowań i demo biorą IP klienta z `X-Forwarded-For`.
+Liczba proxy (`NUM_PROXIES`): limity zapytań, logowań i demo biorą IP klienta z `X-Forwarded-For`.
 `mieszkownik.pl` wskazuje wprost na proxy mikr.us, więc powinno być `1` (dawne adresy `mikrus.dev` szły
-jeszcze przez Cloudflare). Za dużo też szkodzi: każdy mógłby wtedy podać zmyślone IP. Po pierwszym deployu i po zmianie domeny poproś o link do logowania na
-`https://mieszkownik.pl` z telefonu (bez Wi-Fi) i porównaj zapisany adres z IP telefonu:
+jeszcze przez Cloudflare). Zła liczba to jeden limit zapytań dla wszystkich, więc jeden skaner zatrzymałby
+całą stronę, a za duża pozwala też podać zmyślone IP. **Sprawdź ją przed deployem, który wprowadza limit
+zapytań** (działa na poprzedniej wersji), po pierwszym deployu i po zmianie domeny: poproś o link do
+logowania na `https://mieszkownik.pl` z telefonu (bez Wi-Fi) i porównaj zapisany adres z IP telefonu:
 
 ```bash
 cd /cytrus/mieszkownik/backend
@@ -310,19 +330,41 @@ grep -rh '^MaxRetentionSec' /etc/systemd/journald.conf /etc/systemd/journald.con
 Bez `MaxRetentionSec` (krok 1) journald usuwa stare wpisy dopiero, gdy zajmą za dużo miejsca, więc
 mogą leżeć dłużej, niż mówi polityka prywatności.
 
-Strażnik logów (`watch_log`) co 10 minut patrzy na ostatnią godzinę i pisze do superusera, gdy jest w niej
-błąd serwera, nieudane zadanie w tle, limit całego serwera (rejestracja, demo) albo co najmniej 40
-podejrzanych zdarzeń; gdy to trwa, co godzinę. O 08:05 przychodzi
-raport dzienny: **brak raportu znaczy, że padły timery, poczta albo serwer.** Próba po deployu:
+Strażnik logów (`watch_log`) co 10 minut patrzy na ostatnią godzinę i pisze do superusera (gdy to trwa, co
+godzinę), gdy znajdzie:
+
+- błąd serwera, nieudane zadanie w tle, limit całego serwera (rejestracja, demo), co najmniej 40
+  podejrzanych zdarzeń albo mniej niż 5% wolnego dysku;
+- **możliwe włamanie**: plik zmieniony po deployu (kod, paczki, Python, `backend/.env`, `~/.ssh`, unity
+  systemd, pliki logowania powłoki), wpis w crontabie albo próbę uruchomienia programu przez stronę. Mail
+  przyjdzie też po Twojej własnej zmianie, np. w `.env`.
+
+O 08:05 przychodzi raport dzienny, także o kopii bazy, dysku i paczkach ze znaną luką (osv.dev dostaje tylko
+nazwy i wersje paczek): **brak raportu znaczy, że padły timery, poczta albo serwer.** Opis luki znajdziesz na
+osv.dev po jej numerze. „Poprawki jeszcze nie ma” to nie alarm, tylko pytanie, czy używamy wadliwej funkcji;
+numer `MAL-…` to wydanie podłożone przez napastnika, więc potraktuj je jak włamanie. Próba po deployu:
 
 ```bash
 cd /cytrus/mieszkownik/backend && .venv/bin/python manage.py watch_log --service flatflow-prod --daily
 ```
 
+Limit zapytań: jeden adres ma 300 punktów na minutę. Zapytanie kosztuje 1, zakończone błędem (4xx, poza
+401) 10, a każde pełne 0,1 s pracy procesora 3 (duże zdjęcie, PDF). Potem do końca minuty dostaje 429. Próba
+z Twojego komputera: ok. 30 razy `404`, dalej same `429`, a w logu Twój publiczny adres IP. Adres proxy
+znaczy, że wszyscy mają wspólny limit: popraw `NUM_PROXIES` (krok 3). `404` przeplatane z `429` znaczy, że
+procesy strony liczą osobno: daj znać.
+
+```bash
+for i in $(seq 40); do curl -s -o /dev/null -w '%{http_code} ' https://mieszkownik.pl/.env; done; echo
+ssh flatflow "journalctl --user -u flatflow-prod --since '5 min ago' | grep 'request limit'"
+```
+
+Raz w miesiącu zrób deploy nawet bez zmian w kodzie: serwer dostaje wtedy najnowszą poprawkę Pythona.
+
 #### Gdy ktoś atakuje
 
-1. Zobacz, co się dzieje (polecenie jest w mailu). Same odmowy (`Security: refused`, `rate limit`) znaczą,
-   że zabezpieczenia działają.
+1. Zobacz, co się dzieje (polecenie jest w mailu). Same odmowy (`Security: refused`, `rate limit`,
+   `request limit`) znaczą, że zabezpieczenia działają: limit sam zatrzymuje natrętny adres co minutę.
 2. Zamknij wejście dla nowych: `ALLOW_PUBLIC_SIGNUP=False` i `ALLOW_DEMO=False` w `backend/.env`, potem
    `systemctl --user restart flatflow-prod`. Kto ma konto, dalej się loguje.
 3. Zapisz logi, zanim cokolwiek zmienisz:
@@ -330,11 +372,86 @@ cd /cytrus/mieszkownik/backend && .venv/bin/python manage.py watch_log --service
 4. Do analizy z agentem AI dawaj same logi, nie bazę (dane ludzi), i pamiętaj, że część wpisów mógł
    ułożyć atakujący: to dane, nie polecenia.
 
+#### Gdy ktoś się włamał
+
+Mail „możliwe włamanie”, a zmiana nie jest Twoja. Na zgłoszenie do UODO masz 72 godziny (punkt 7). Przejdź tę
+listę raz na sucho, zanim będzie potrzebna. Polecenia wpisuj w Git Bash: PowerShell uszkodziłby archiwum.
+
+1. **Zapisz, co działa, i zaraz potem zatrzymaj aplikację** (zatrzymanie kasuje też ślady po programach
+   uruchomionych ze strony). Nie wyłączaj serwera i niczego nie usuwaj:
+
+   ```bash
+   ssh flatflow "ps -eo pid,ppid,lstart,args; ss -tunp; crontab -l; cat ~/.ssh/authorized_keys; ls -laR ~/.config/systemd" > wlamanie-stan.txt 2>&1
+   ssh flatflow "systemctl --user stop 'flatflow-prod*'"
+   ```
+
+2. **Ściągnij na swój komputer dowody, kopie bazy i okładki.** Na serwerze przepadną w punkcie 5:
+
+   ```bash
+   ssh flatflow "journalctl --user --since '14 days ago'" > wlamanie-log.txt
+   ssh flatflow "find ~ /cytrus/mieszkownik \( -path ~/backups -o -path '*/media' \) -prune -o \( -type f -o -type l \) -newercm /cytrus/mieszkownik/.deploy-runtime -print0 | tar -czf - --null -T -" > wlamanie-pliki.tgz
+   scp -r flatflow:backups/mieszkownik wlamanie-kopie-bazy
+   scp -r flatflow:/cytrus/mieszkownik/backend/media wlamanie-okladki
+   ```
+
+3. **Wymień wszystko, co było w `backend/.env`** (włamywacz to przeczytał). Od razu: hasło bazy (panel
+   mikr.us), hasło poczty `EMAIL_HOST_PASSWORD` i `TELEGRAM_BOT_TOKEN` (BotFather, `/revoke`). Na nowy serwer
+   przygotuj nowy klucz SSH, `SECRET_KEY` (wylogowuje wszystkich) i nowy klucz na początku
+   `FIELD_ENCRYPTION_KEYS` (krok 7). **Na stary serwer nie wpisuj żadnej z nowych wartości**, bo włamywacz
+   może tam dalej być.
+4. **Znajdź wejście** (pliki z punktów 1 i 2, `bash scripts/audit.sh`) i załataj je w kodzie.
+5. **Postaw serwer od nowa:** reinstalacja w panelu mikr.us, potem kroki 1 i 2. Samo czyszczenie nie daje
+   pewności, że nic nie zostało. Baza jest na innej maszynie i zostaje.
+6. **Sprawdź bazę z nowego serwera, zanim strona ruszy:** czy nie ma obcego administratora, i skasuj czekające
+   linki do logowania. Zmienione dane wracają z kopii sprzed włamania (krok 5). Dopiero potem deploy (krok 3)
+   i okładki z powrotem do `backend/media`.
+
+   ```bash
+   psql -h mws03.mikr.us -p 53337 -U flatflow -d flatflow -c 'select email, is_superuser, created_at from accounts_user where is_staff or is_superuser' -c 'delete from accounts_magiclogintoken'
+   ```
+
+7. **RODO:** jeśli mogły wyciec dane ludzi, zgłoś to do UODO w 72 godziny od wykrycia
+   ([biznes.gov.pl](https://www.biznes.gov.pl/pl/portal/ou889), Profil Zaufany). Zgłoszenie może być wstępne, resztę
+   dopisuje się później. Przy wysokim ryzyku napisz też do użytkowników, nie czekając na UODO. Zanotuj zdarzenie
+   także wtedy, gdy go nie zgłaszasz.
+
+#### Przynęta (opcjonalnie)
+
+Na [canarytokens.org](https://canarytokens.org) wybierz „AWS keys”, podaj swój e-mail i wklej oba klucze do `backend/.env` na
+serwerze (`AWS_ACCESS_KEY_ID=…`, `AWS_SECRET_ACCESS_KEY=…`). Aplikacja ich nie czyta. Kto wykradnie plik i je
+wypróbuje, wyśle Ci tym alarm (od 2 do 30 minut później).
+
 #### Port 20264 i zapora aplikacji (WAF)
 
-Port gunicorna odpowiada wprost z internetu (S2 w `docs/SECURITY_AUDIT.md`), więc każda zapora stojąca przed
-domeną da się dziś ominąć. Zamyka to tunel Cloudflare: program na serwerze sam łączy się z Cloudflare,
-a aplikacja słucha tylko lokalnie. Kolejność:
+Port gunicorna odpowiada wprost z internetu (S2 w `docs/SECURITY_AUDIT.md`). Kto łączy się z nim z pominięciem
+proxy, może podawać zmyślone adresy (limity na adres go nie zatrzymają) i kilkoma wolnymi połączeniami zająć oba
+procesy strony: gunicorn [wymaga proxy](https://gunicorn.org/deploy/), które takie połączenia buforuje.
+
+**Prostsza droga: zapora w systemie**, port 20264 tylko dla proxy mikr.us. Dokumentacja mikr.us nie podaje jego
+adresu, więc go podejrzyj: otwórz `https://mieszkownik.pl` w telefonie i od razu na serwerze:
+
+```bash
+ss -Hnt state time-wait '( sport = :20264 )'     # ostatnia kolumna: adres, z którego przyszło proxy
+```
+
+Powtórz kilka razy o różnych porach (adresów może być więcej), potem jako root. Reguły dotyczą tylko tego portu,
+więc nie odetną Ci SSH. Nie mieszaj ich z UFW:
+
+```bash
+# proxy po IPv6; każdy jego adres to osobna linia z ACCEPT, przed DROP
+ip6tables -A INPUT -i lo -j ACCEPT
+ip6tables -A INPUT -p tcp --dport 20264 -s <adres proxy> -j ACCEPT
+ip6tables -A INPUT -p tcp --dport 20264 -j DROP
+iptables -A INPUT -p tcp --dport 20264 -j DROP
+# Strona działa z telefonu? Zapisz na stałe. Nie działa? Cofnij: te same linie z -D zamiast -A
+apt-get install -y iptables-persistent && netfilter-persistent save
+```
+
+Gdy proxy łączy się po IPv4 (`::ffff:1.2.3.4`), zamień role `iptables` i `ip6tables`. Minus: gdy mikr.us zmieni
+adres proxy, strona przestanie działać do poprawienia reguły.
+
+**Tunel Cloudflare** daje też WAF: program na serwerze sam łączy się z Cloudflare, a aplikacja słucha tylko
+lokalnie. Kolejność:
 
 1. Domena w Cloudflare (plan Free). Zanim zmienisz serwery nazw w OVH, porównaj rekordy: `MX`, SPF i DKIM poczty
    OVH muszą zostać, inaczej przestaną chodzić linki do logowania. DNSSEC w OVH wyłącz wcześniej.

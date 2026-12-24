@@ -12,6 +12,7 @@ from PIL import Image
 from pytest_django import Settings
 
 from apps.accounts.models import User
+from apps.apartments import services
 from apps.apartments.models import Apartment, Room, Tenancy
 from apps.expenses.models import SharedExpense
 
@@ -162,6 +163,16 @@ def test_a_signed_up_user_without_apartments_may_create_one(
         client.post("/api/apartments/", {"name": "Pierwsze"}, content_type=JSON).status_code == 201
     )
     assert client.get("/api/auth/me/").json()["apartments"][0]["is_owner"] is True
+
+
+def test_one_account_makes_only_so_many_apartments(
+    apartment: Apartment, api: Callable[[User], Client], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(services, "APARTMENTS_PER_OWNER", 2)
+    client = api(apartment.owner)
+    answers = [client.post("/api/apartments/", {"name": n}, content_type=JSON) for n in "BC"]
+    assert [answer.status_code for answer in answers] == [201, 409]
+    assert answers[1].json()["code"] == "apartment_limit"
 
 
 def test_json_constants_are_not_numbers(owner: User, api: Callable[[User], Client]) -> None:
@@ -315,11 +326,7 @@ def test_a_cover_is_drawn_again_upright_without_exif_and_not_too_big(
         assert saved.size == (2400, 80)
         assert "icc_profile" not in saved.info  # a PNG would keep it, whatever is in it
 
-    monkeypatch.setattr("apps.apartments.services.COVER_MAX_PIXELS", 10)  # png(): 4 x 4
-    refused = client.post(url, {"file": SimpleUploadedFile("x.png", png())})
-    assert (refused.status_code, refused.json()["code"]) == (400, "image_dimensions")
-    monkeypatch.setattr(Image, "MAX_IMAGE_PIXELS", 4)  # 16 px: a "bomb" twice over the limit
-    monkeypatch.setattr("apps.apartments.services.COVER_MAX_PIXELS", 10_000)
+    monkeypatch.setattr(Image, "MAX_IMAGE_PIXELS", 4)  # png(): 16 px, a "bomb" over twice that
     bomb = client.post(url, {"file": SimpleUploadedFile("b.png", png())})
     assert (bomb.status_code, bomb.json()["code"]) == (400, "image_dimensions")
     monkeypatch.undo()
@@ -327,6 +334,37 @@ def test_a_cover_is_drawn_again_upright_without_exif_and_not_too_big(
     Image.new("RGB", (4, 4)).save(gif, "GIF")
     other = client.post(url, {"file": SimpleUploadedFile("g.gif", gif.getvalue())})
     assert (other.status_code, other.json()["code"]) == (400, "invalid_image")
+
+
+def test_a_small_file_with_a_huge_photo(
+    apartment: Apartment,
+    owner: User,
+    api: Callable[[User], Client],
+    settings: Settings,
+    tmp_path: Path,
+) -> None:
+    """S27: 13 million pixels in 40 kB. A JPEG is decoded at a reduced scale, the others would be
+    whole in the memory of the server."""
+    settings.MEDIA_ROOT = tmp_path
+    exif = Image.Exif()
+    exif[0x0112] = 6
+    photo = Image.new("L", (5200, 2500), 90)
+    answers = {}
+    for kind, options in (("PNG", {}), ("WEBP", {"method": 0}), ("JPEG", {"exif": exif})):
+        buffer = io.BytesIO()
+        photo.save(buffer, kind, **options)
+        answers[kind] = api(owner).post(
+            f"/api/apartments/{apartment.pk}/cover/",
+            {"file": SimpleUploadedFile("photo", buffer.getvalue())},
+        )
+    for kind in ("PNG", "WEBP"):
+        assert (answers[kind].status_code, answers[kind].json()["code"]) == (
+            400,
+            "image_dimensions",
+        )
+    assert answers["JPEG"].status_code == 200, answers["JPEG"].json()
+    with Image.open(next((tmp_path / "covers").iterdir())) as saved:
+        assert saved.size == (1154, 2400)
 
 
 def test_the_admin_takes_no_cover(

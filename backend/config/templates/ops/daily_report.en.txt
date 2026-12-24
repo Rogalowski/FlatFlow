@@ -6,8 +6,15 @@ the last 24 hours on the server {{ host }}:
 - new accounts: {{ accounts }}{% if unconfirmed %} (not logged in yet: {{ unconfirmed }}){% endif %}
 - demos started (not deleted yet): {{ demos }}
 - last database backup: {% if backup %}{{ backup|date:"d.m.Y H:i" }}{% else %}none{% endif %}{% if backup_late %} – ATTENTION, it should be from last night{% endif %}
-{% if silent %}- ATTENTION: the server log is empty, so nothing is being watched
-{% endif %}{% include "ops/_counts.en.txt" %}{% if suspicious %}A few used links or limits a day are normal traffic.
+- free disk space: {{ disk }}%{% if disk_low %} – ATTENTION, very little{% endif %}
+- packages with a known vulnerability: {% if holes is None %}could not be checked (osv.dev)
+{% elif not holes %}none
+{% else %}{% if outdated %}ATTENTION, {% endif %}{{ holes|length }}
+{% for hole in holes %}    {{ hole.package }}: {{ hole.ids }}{% if not hole.fixable %} (no fix yet){% endif %}
+{% endfor %}{% if outdated %}  On your computer: bash scripts/setup_dev.sh --update, then ./deploy.sh prod
+{% endif %}{% endif %}{% if silent %}- ATTENTION: the server log is empty, so nothing is being watched
+{% endif %}{% include "ops/_findings.en.txt" %}{% if break_in %}Treat changes that are not yours as a break-in: README, „Gdy ktoś się włamał”.
+{% endif %}{% if suspicious %}A few used links, limits or waves of requests a day are normal traffic.
 {% endif %}
 This mail comes every day. If it does not, look at the server:
   systemctl --user list-timers '{{ service }}*'

@@ -7,9 +7,15 @@ from decimal import Decimal
 import pytest
 from django.core import mail
 from django.test import Client
+from pytest_django import Settings
 
 from apps.accounts.models import User
 from apps.apartments.models import Apartment, Room, Tenancy
+
+
+@pytest.fixture(autouse=True)
+def _all_tests_from_one_address(settings: Settings) -> None:
+    settings.REQUESTS_PER_MINUTE = 10**6
 
 
 @pytest.fixture

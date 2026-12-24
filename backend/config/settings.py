@@ -58,6 +58,8 @@ MIDDLEWARE = [
     "config.middleware.RequestSizeMiddleware",
     # Static files (admin, the frontend build) straight from gunicorn, before sessions and the rest
     "whitenoise.middleware.WhiteNoiseMiddleware",
+    # After the static files (a page loads dozens of them), before anything asks the database
+    "config.middleware.RequestRateMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
@@ -223,6 +225,9 @@ MAGIC_LINK_RATE_WINDOW_MINUTES = 10
 _RATE_FACTOR = 10 if DEBUG else 1
 MAGIC_LINK_RATE_PER_EMAIL = 3 * _RATE_FACTOR
 MAGIC_LINK_RATE_PER_IP = 10 * _RATE_FACTOR
+# Everything one address asks for but static files; an error counts as ten requests, and what keeps
+# the processor busy costs more too (S21 of docs/SECURITY_AUDIT.md, config/middleware.py)
+REQUESTS_PER_MINUTE = 300 * _RATE_FACTOR
 # Development only: request-link/ also returns the login link and the login page shows it (manual
 # and E2E testing without a mailbox). Needs DEBUG and a local SITE_URL, so DEBUG switched on by
 # hand on a server never hands out login links; `check --deploy` refuses it as well (E006)

@@ -1,15 +1,17 @@
-{% autoescape off %}{{ app_name }}: something is happening on the server ({{ start|date:"H:i" }}–{{ end|date:"H:i" }})
+{% autoescape off %}{{ app_name }}: {% if break_in %}a possible break-in, please check{% else %}something is happening on the server{% endif %} ({{ start|date:"H:i" }}–{{ end|date:"H:i" }})
 Hi {{ user.display_name }},
 
-in the log of the server {{ host }} of {{ start|date:"d.m.Y" }}, from {{ start|date:"H:i" }} to {{ end|date:"H:i" }}:
+on the server {{ host }}, {{ start|date:"d.m.Y" }}, from {{ start|date:"H:i" }} to {{ end|date:"H:i" }}:
 
-{% include "ops/_counts.en.txt" %}
-Details (on the server, as the application user):
-  journalctl --user -u '{{ service }}*' --since @{{ start|date:"U" }} | grep -E 'Security|Forbidden|ERROR|CRITICAL|Traceback|Failed'
-
-If this is an attack: set ALLOW_PUBLIC_SIGNUP=False and ALLOW_DEMO=False in backend/.env, then
+{% if disk_low %}- the disk is almost full, {{ disk }}% left
+{% endif %}{% include "ops/_findings.en.txt" %}{% if break_in %}If you did not change it yourself (e.g. backend/.env or an SSH key), treat it as a break-in: README,
+„Gdy ktoś się włamał”.
+{% else %}If this is an attack: set ALLOW_PUBLIC_SIGNUP=False and ALLOW_DEMO=False in backend/.env, then
   systemctl --user restart {{ service }}
 People with an account can still log in. More: README, „Gdy ktoś atakuje”.
+{% endif %}
+Details from the log (on the server, as the application user):
+  journalctl --user -u '{{ service }}*' --since @{{ start|date:"U" }} | grep -E 'Security|Forbidden|ERROR|CRITICAL|Traceback|Failed'
 
 While it goes on, the next mail comes in an hour.
 {% endautoescape %}

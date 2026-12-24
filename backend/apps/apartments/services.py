@@ -59,6 +59,7 @@ Event = Notification.Event
 logger = logging.getLogger(__name__)
 
 WEIGHT_QUANTUM = Decimal("0.0001")
+APARTMENTS_PER_OWNER = 50  # enough for a landlord; a script could fill the disk with cover photos
 COVER_FORMATS = {"JPEG": "jpg", "PNG": "png", "WEBP": "webp"}
 COVER_SAVE: dict[str, dict[str, Any]] = {
     "JPEG": {"quality": 85, "optimize": True},
@@ -66,7 +67,9 @@ COVER_SAVE: dict[str, dict[str, Any]] = {
     "WEBP": {"quality": 85},
 }
 COVER_MAX_SIDE = 2400  # px: a cover never shows larger
-COVER_MAX_PIXELS = 40_000_000  # e.g. 8000 x 5000; Pillow's own bomb limit is about 89 M
+# A JPEG (what phones write) is decoded at a reduced scale, the others only whole: a WebP of 40
+# million pixels, a file of 70 kB, would take 850 MB of memory (S27 of docs/SECURITY_AUDIT.md)
+COVER_MAX_PIXELS = {"JPEG": 40_000_000, "PNG": 12_500_000, "WEBP": 12_500_000}
 # Words of the ACTIVITY details about stays (G5 of stage 6)
 WORDS = {
     "pl": {"room": "Pokój", "from": "Od", "until": "Do"},
@@ -89,6 +92,8 @@ def create_apartment(user: User, data: ApartmentIn, today: date) -> Apartment:
     flatmates from the first day of the month. A rental starts empty."""
     if not may_create_apartment(user):
         raise ApiError(403, "apartment_creation_not_allowed", "Only owners can create apartments")
+    if user.owned_apartments.count() >= APARTMENTS_PER_OWNER:
+        raise ApiError(409, "apartment_limit", "Too many apartments of one owner")
     with transaction.atomic():
         apartment = Apartment.objects.create(owner=user, **data.model_dump())
         if apartment.kind in FIRST_ROOM:
@@ -214,12 +219,13 @@ def _redrawn(upload: UploadedFile[bytes]) -> tuple[bytes, str]:
                 kind = original.format or ""
                 if kind not in COVER_FORMATS:
                     raise ApiError(400, "invalid_image", "Only JPEG, PNG and WebP are accepted")
-                if original.width * original.height > COVER_MAX_PIXELS:
+                if original.width * original.height > COVER_MAX_PIXELS[kind]:
                     raise ApiError(400, "image_dimensions", "The image has too many pixels")
-                if kind == "JPEG":  # decode at a reduced scale: less memory for a big photo
-                    original.draft("RGB", (COVER_MAX_SIDE, COVER_MAX_SIDE))
+                scale = COVER_MAX_SIDE / max(original.size)
+                if scale < 1:  # before it is turned upright: that makes a second copy
+                    width, height = (max(1, round(side * scale)) for side in original.size)
+                    original.thumbnail((width, height), reducing_gap=1.0)
                 image = ImageOps.exif_transpose(original)
-                image.thumbnail((COVER_MAX_SIDE, COVER_MAX_SIDE))
                 if kind == "JPEG" and image.mode not in ("RGB", "L"):
                     image = image.convert("RGB")
                 elif kind == "WEBP" and image.mode not in ("RGB", "RGBA"):

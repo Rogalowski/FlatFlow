@@ -15,7 +15,8 @@ router = Router(tags=["usage"])
 
 @router.post("/events/", response={204: None})
 def record_events(request: HttpRequest, payload: EventsIn) -> Status[None]:
-    """Screens opened and controls clicked (names only, H9 of stage 10); no rate limit (H0)."""
+    """Screens opened and controls clicked (names only, H9 of stage 10); over the daily limit of
+    the person (``EVENTS_PER_DAY``) they are dropped."""
     services.record(current_user(request), payload.events)
     return Status(204, None)
 

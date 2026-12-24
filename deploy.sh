@@ -68,8 +68,8 @@
 # użytkowania starsze niż 180 dni, `prune_demo` — kopie demo po 24 godzinach): timer użytkownika systemd
 # (${SERVICE}-reminders.timer, co 15 min).
 # Wysyłka Telegram / WhatsApp (`deliver_notifications`): ${SERVICE}-deliver.timer, co minutę.
-# Mail do superusera, gdy w logu widać błędy albo atak (`watch_log`): ${SERVICE}-watch.timer, co
-# 10 min; codzienny raport „wszystko działa”: ${SERVICE}-report.timer, 08:05.
+# Mail do superusera, gdy w logu widać błędy albo atak, a na dysku ślady włamania (`watch_log`):
+# ${SERVICE}-watch.timer, co 10 min; codzienny raport „wszystko działa”: ${SERVICE}-report.timer, 08:05.
 #
 set -euo pipefail
 
@@ -204,7 +204,8 @@ fi
 # by hand with the default umask). Django serves media itself, so the proxy needs no
 # file access.
 chmod 700 "${APP_DIR}"
-if [ -f "${APP_DIR}/backend/.env" ]; then chmod 600 "${APP_DIR}/backend/.env"; fi
+# Only when needed: chmod alone moves the change time, and watch_log would mail about the file
+if [ -f "${APP_DIR}/backend/.env" ]; then find "${APP_DIR}/backend/.env" ! -perm 600 -exec chmod 600 {} +; fi
 SRV_PY=""
 if [ -x "${APP_DIR}/backend/.venv/bin/python" ]; then
   SRV_PY="$("${APP_DIR}/backend/.venv/bin/python" -c 'import platform, sys; sys.stdout.write(platform.python_version())' 2>/dev/null | tr -d '\r' || true)"
@@ -454,6 +455,13 @@ export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
 systemctl --user stop "${SERVICE}-reminders.timer" 2>/dev/null || true
 systemctl --user stop "${SERVICE}-deliver.timer" 2>/dev/null || true
 systemctl --user stop "${SERVICE}-watch.timer" "${SERVICE}-report.timer" 2>/dev/null || true
+# A stopped timer leaves its task running (at most TimeoutStartSec), and the watcher would mail
+# about a break-in when it saw half of the new code
+for task in watch report; do
+  while [ "$(systemctl --user show -p ActiveState --value "${SERVICE}-${task}.service" 2>/dev/null)" = activating ]; do
+    sleep 1
+  done
+done
 trap 'echo "UWAGA: deploy przerwany po wgraniu nowego kodu. Działający proces ma starą wersję,"
       echo "  ale restart (np. po awarii) uruchomi nowy kod; timery przypomnień, wysyłki i strażnika logów wracają"
       echo "  dopiero pod koniec udanego deployu. Popraw przyczynę i uruchom deploy jeszcze raz."' ERR
@@ -590,7 +598,10 @@ WorkingDirectory=${APP_DIR}/backend
 #   frontend manifest and indexed the static files at start, so workers recycled by
 #   --max-requests keep serving the build of that start (W16); the port opens only after
 #   the app is loaded, hence smoke_live --wait.
+#   The workers also share the counter of requests made before the fork (config/middleware.py).
 ExecStart=${APP_DIR}/backend/.venv/bin/gunicorn config.wsgi:application --bind [::]:${PORT} --workers ${GUNICORN_WORKERS:-2} --timeout 60 --max-requests 500 --max-requests-jitter 50 --preload
+# sudo, su, crontab and other setuid programs give nothing to a process started from here
+NoNewPrivileges=yes
 Restart=always
 RestartSec=3
 
@@ -693,10 +704,12 @@ else
   echo "    PostgreSQL w wersji NIE NIZSZEJ niz serwer bazy (pg_dump odmawia zrzutu z nowszego serwera)."
 fi
 
-# --- Strażnik logów (E18 Etapu 14) ---
-# watch: co 10 min patrzy na ostatnią godzinę, mail tylko przy błędach albo podejrzanym ruchu.
+# --- Strażnik logów (E18, E24 Etapu 14) ---
+# watch: co 10 min patrzy na ostatnią godzinę, mail tylko przy błędach, podejrzanym ruchu albo
+# plikach zmienionych po deployu (kod, .env, klucze SSH, unity).
 # report: codziennie; brak maila = padły timery, poczta albo serwer. TimeoutStartSec w każdym
 # zadaniu: zawieszone ma się skończyć błędem, który strażnik widzi.
+# Bez NoNewPrivileges: crontab (setgid) nie przeczytałby wtedy crontaba, a strażnik widziałby pusty.
 WATCH_SVC="${SERVICE}-watch"
 REPORT_SVC="${SERVICE}-report"
 write_unit "${WATCH_SVC}.service" "[Unit]
@@ -739,7 +752,16 @@ Persistent=true
 WantedBy=timers.target"
 
 "${SCTL[@]}" daemon-reload
-"${SCTL[@]}" enable --quiet --now "${WATCH_SVC}.timer" "${REPORT_SVC}.timer"
+"${SCTL[@]}" enable --quiet "${WATCH_SVC}.timer" "${REPORT_SVC}.timer"
+
+# What is installed now: the next deploy compares the versions, and watch_log reports files changed
+# after this one. So: after everything above, before the watcher starts.
+SRV_PY_CUR="$("${APP_DIR}/backend/.venv/bin/python" -c 'import platform, sys; sys.stdout.write(platform.python_version())' | tr -d '\r')"
+printf 'python=%s\npython_build=%s\nnode=%s\npnpm=%s\n' \
+  "${SRV_PY_CUR}" "${PY_BUILD}" "${LOCAL_NODE}" "${LOCAL_PNPM}" > "${APP_DIR}/.deploy-runtime"
+chmod 600 "${APP_DIR}/.deploy-runtime"
+
+"${SCTL[@]}" start "${WATCH_SVC}.timer" "${REPORT_SVC}.timer"
 echo "    Strażnik logów: timery ${WATCH_SVC}.timer (co 10 min) i ${REPORT_SVC}.timer (raport o 08:05)"
 
 # --- Smoke test żywej usługi na prawdziwym backend/.env (tylko odczyt) ---
@@ -749,12 +771,6 @@ echo "    Smoke test (manage.py smoke_live --wait 30 --probes)"
 # [::1]: gunicorn binds [::], which always covers IPv6 loopback (IPv4 only when bindv6only=0)
 ./backend/.venv/bin/python backend/manage.py smoke_live --base-url "http://[::1]:${PORT}" --wait 30 --probes
 trap - ERR  # deployed: the warning about a half-finished deploy no longer applies
-
-# Record the deployed runtime versions so future deploys from any machine can warn on mismatch.
-SRV_PY_CUR="$(./backend/.venv/bin/python -c 'import platform, sys; sys.stdout.write(platform.python_version())' | tr -d '\r')"
-printf 'python=%s\npython_build=%s\nnode=%s\npnpm=%s\n' \
-  "${SRV_PY_CUR}" "${PY_BUILD}" "${LOCAL_NODE}" "${LOCAL_PNPM}" > "${APP_DIR}/.deploy-runtime"
-chmod 600 "${APP_DIR}/.deploy-runtime"
 
 # Older Pythons (the restarted services and the venv use the current one) and Node
 # from earlier builds.

@@ -1,15 +1,17 @@
-{% autoescape off %}{{ app_name }}: coś się dzieje na serwerze ({{ start|date:"H:i" }}–{{ end|date:"H:i" }})
+{% autoescape off %}{{ app_name }}: {% if break_in %}możliwe włamanie, sprawdź{% else %}coś się dzieje na serwerze{% endif %} ({{ start|date:"H:i" }}–{{ end|date:"H:i" }})
 Cześć {{ user.display_name }},
 
-w logu serwera {{ host }} z {{ start|date:"d.m.Y" }}, od {{ start|date:"H:i" }} do {{ end|date:"H:i" }}:
+na serwerze {{ host }}, {{ start|date:"d.m.Y" }}, od {{ start|date:"H:i" }} do {{ end|date:"H:i" }}:
 
-{% include "ops/_counts.pl.txt" %}
-Szczegóły (na serwerze, jako użytkownik aplikacji):
-  journalctl --user -u '{{ service }}*' --since @{{ start|date:"U" }} | grep -E 'Security|Forbidden|ERROR|CRITICAL|Traceback|Failed'
-
-Jeśli to atak: w backend/.env ustaw ALLOW_PUBLIC_SIGNUP=False i ALLOW_DEMO=False, potem
+{% if disk_low %}- kończy się miejsce na dysku, wolne {{ disk }}%
+{% endif %}{% include "ops/_findings.pl.txt" %}{% if break_in %}Jeśli to nie Twoja zmiana (np. backend/.env albo klucz SSH), działaj jak przy włamaniu: README,
+„Gdy ktoś się włamał”.
+{% else %}Jeśli to atak: w backend/.env ustaw ALLOW_PUBLIC_SIGNUP=False i ALLOW_DEMO=False, potem
   systemctl --user restart {{ service }}
 Kto ma konto, dalej się zaloguje. Więcej: README, „Gdy ktoś atakuje”.
+{% endif %}
+Szczegóły z logu (na serwerze, jako użytkownik aplikacji):
+  journalctl --user -u '{{ service }}*' --since @{{ start|date:"U" }} | grep -E 'Security|Forbidden|ERROR|CRITICAL|Traceback|Failed'
 
 Dopóki to trwa, następna wiadomość przyjdzie za godzinę.
 {% endautoescape %}

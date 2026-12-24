@@ -16,6 +16,7 @@ from django.utils import timezone
 from pytest_django import Settings
 
 from apps.accounts.models import LinkRequest, MagicLoginToken, User
+from apps.accounts.services import network_of
 from apps.apartments.models import Apartment, OwnershipTransfer, Room, Tenancy
 from apps.demo import sample, services
 from apps.demo.models import DemoCopy
@@ -304,10 +305,10 @@ def test_the_limits(
 
 def test_new_copies_are_rate_limited_per_network(visit: Visit) -> None:
     """An IPv6 visitor has a whole /64: it counts as one."""
-    assert services.network_of("2001:db8:1:2:3:4:5:6") == "2001:db8:1:2::"
-    assert services.network_of("203.0.113.7") == "203.0.113.7"
-    assert services.network_of("::ffff:203.0.113.7") == "203.0.113.7"
-    assert services.network_of("unknown") == "unknown"
+    assert network_of("2001:db8:1:2:3:4:5:6") == "2001:db8:1:2::"
+    assert network_of("203.0.113.7") == "203.0.113.7"
+    assert network_of("::ffff:203.0.113.7") == "203.0.113.7"
+    assert network_of("unknown") == "unknown"
     codes = [
         post(Client(REMOTE_ADDR=f"2001:db8:1:2::{i}"), "/api/auth/demo/").status_code
         for i in range(1, 5)

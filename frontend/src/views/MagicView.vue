@@ -28,8 +28,9 @@ onMounted(async () => {
     if (isLocale(session.me.preferred_language)) applyLocale(session.me.preferred_language)
     await router.replace({ name: 'home' })
   } catch (error) {
-    // An expired link, or a former tenant whose access was cut off
-    failed.value = error instanceof ApiFailure && error.code === 'access_revoked' ? errorMessage(error) : t('auth.verifyFailed')
+    // 400 and 422 are about the link; after the others (access cut off, too many requests, no network) it may still work
+    const badLink = error instanceof ApiFailure && [400, 422].includes(error.status)
+    failed.value = badLink ? t('auth.verifyFailed') : errorMessage(error)
   }
 })
 </script>

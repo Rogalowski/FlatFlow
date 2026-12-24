@@ -92,8 +92,8 @@ def check_server_settings(**kwargs: Any) -> list[CheckMessage]:
         messages.append(
             Error(
                 "NUM_PROXIES is 0: behind the hosting proxy every client has the proxy's IP (one "
-                "login rate limit for everybody) and https is not recognised (redirect loop with "
-                "SECURE_SSL_REDIRECT, refused POSTs).",
+                "limit of requests and logins for everybody) and https is not recognised (redirect "
+                "loop with SECURE_SSL_REDIRECT, refused POSTs).",
                 hint="NUM_PROXIES=1, or 2 behind Cloudflare and the mikr.us proxy: compare the IP "
                 "saved in LinkRequest with your own (README, server, step 3)",
                 id="flatflow.E007",

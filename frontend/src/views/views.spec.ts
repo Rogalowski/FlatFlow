@@ -5,9 +5,10 @@ import { useNotificationsStore } from '@/stores/notifications'
 import { useSessionStore } from '@/stores/session'
 import { membership } from '@/test/fixtures'
 import { freshPinia, mountApp, settle } from '@/test/mount'
-import { answers, requests } from '@/test/setup'
+import { answers, Reply, requests } from '@/test/setup'
 import SharePanel from '@/views/billing/SharePanel.vue'
 import LoginView from '@/views/LoginView.vue'
+import MagicView from '@/views/MagicView.vue'
 
 const ME: Schemas['MeOut'] = {
   id: 7,
@@ -64,6 +65,19 @@ describe('login', () => {
     const back = wrapper.findAll('button').find((b) => b.text() === 'Wpisz inny adres')
     await back!.trigger('click')
     expect(wrapper.find('input[type="email"]').exists()).toBe(true)
+  })
+})
+
+describe('a link from a mail', () => {
+  it.each([
+    [400, 'invalid_token', 'Link wygasł albo został już użyty. Poproś o nowy.'],
+    [403, 'access_revoked', 'Dostęp do tego mieszkania został odcięty.'],
+    [429, 'rate_limited', 'Za dużo prób. Spróbuj za kilka minut.'],
+  ])('says it is used up only when it is: %i %s', async (status, code, message) => {
+    answers.set('POST /api/auth/verify-token/', new Reply(status, { code, detail: '' }))
+    const wrapper = await mountApp(MagicView, {}, undefined, '/auth/magic?token=abc')
+    await settle()
+    expect(wrapper.find('[role="alert"]').text()).toBe(message)
   })
 })
 

@@ -5,7 +5,7 @@ import logging
 import secrets
 from contextlib import suppress
 from datetime import timedelta
-from ipaddress import ip_address
+from ipaddress import IPv6Address, ip_address, ip_network
 from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 
@@ -75,6 +75,19 @@ def client_ip(request: HttpRequest) -> str:
         with suppress(ValueError):
             return str(ip_address(forwarded[-proxies].partition("%")[0]))
     return str(request.META.get("REMOTE_ADDR", ""))
+
+
+def network_of(ip: str) -> str:
+    """The address, or the /64 of an IPv6 one: one visitor has all of it."""
+    try:
+        address = ip_address(ip)
+    except ValueError:
+        return ip[:45]
+    if isinstance(address, IPv6Address):
+        if address.ipv4_mapped:  # "::ffff:203.0.113.7": all of them share one /64
+            return str(address.ipv4_mapped)
+        return str(ip_network((address, 64), strict=False).network_address)
+    return str(address)
 
 
 def check_rate_limit(email: str, ip: str) -> None:

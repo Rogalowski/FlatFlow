@@ -17,17 +17,19 @@ from apps.usage.schemas import EventIn
 RETENTION = timedelta(days=180)
 TOP = 20  # names per list
 PEOPLE = 100  # the most recently active people
+EVENTS_PER_DAY = 2000  # of one person: nobody clicks more, a script could fill the database
 
 
 def record(user: User, events: list[EventIn]) -> int:
     if user.demo_id is not None:  # the statistics are about the real people (stage 14)
         return 0
     now = timezone.now()
+    today = UsageEvent.objects.filter(user=user, created_at__gte=now - timedelta(days=1)).count()
+    kept = events[: max(0, EVENTS_PER_DAY - today)]
     UsageEvent.objects.bulk_create(
-        UsageEvent(user=user, kind=e.kind, name=e.name, route=e.route, created_at=now)
-        for e in events
+        UsageEvent(user=user, kind=e.kind, name=e.name, route=e.route, created_at=now) for e in kept
     )
-    return len(events)
+    return len(kept)
 
 
 def require_superuser(user: User) -> None:

@@ -8,7 +8,6 @@ goes through ``refuse_demo``. What keeps it small: the limits below.
 
 import logging
 from datetime import date, datetime, timedelta
-from ipaddress import IPv6Address, ip_address, ip_network
 
 from django.conf import settings
 from django.db import transaction
@@ -16,7 +15,7 @@ from django.db.models import F
 from django.utils import timezone
 
 from apps.accounts.models import Language, User
-from apps.accounts.services import check_rate_limit, create_person
+from apps.accounts.services import check_rate_limit, create_person, network_of
 from apps.apartments.models import Apartment
 from apps.core.errors import ApiError
 from apps.demo.models import DemoCopy
@@ -30,19 +29,6 @@ MAX_PER_NETWORK = 5  # at a time, next to the rate limit of new ones (as for log
 MAX_WRITES = 300  # changes and PDF files of one copy
 VISITOR = "Mieszko"  # the king of the logo
 ADDRESS = {Language.PL: "ul. Przykładowa 1", Language.EN: "1 Example Street"}
-
-
-def network_of(ip: str) -> str:
-    """The address, or the /64 of an IPv6 one: one visitor has all of it."""
-    try:
-        address = ip_address(ip)
-    except ValueError:
-        return ip[:45]
-    if isinstance(address, IPv6Address):
-        if address.ipv4_mapped:  # "::ffff:203.0.113.7": all of them share one /64
-            return str(address.ipv4_mapped)
-        return str(ip_network((address, 64), strict=False).network_address)
-    return str(address)
 
 
 def start(language: str, ip: str, now: datetime) -> User:

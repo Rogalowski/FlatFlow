@@ -6,8 +6,15 @@ ostatnie 24 godziny na serwerze {{ host }}:
 - nowe konta: {{ accounts }}{% if unconfirmed %} (jeszcze bez logowania: {{ unconfirmed }}){% endif %}
 - uruchomione demo (jeszcze nieusunięte): {{ demos }}
 - ostatnia kopia bazy: {% if backup %}{{ backup|date:"d.m.Y H:i" }}{% else %}brak{% endif %}{% if backup_late %} – UWAGA, powinna być z tej nocy{% endif %}
-{% if silent %}- UWAGA: log serwera jest pusty, więc strażnik niczego nie widzi
-{% endif %}{% include "ops/_counts.pl.txt" %}{% if suspicious %}Kilka zużytych linków albo limitów dziennie to normalny ruch.
+- wolne miejsce na dysku: {{ disk }}%{% if disk_low %} – UWAGA, mało{% endif %}
+- paczki ze znaną luką: {% if holes is None %}nie udało się sprawdzić (osv.dev)
+{% elif not holes %}brak
+{% else %}{% if outdated %}UWAGA, {% endif %}{{ holes|length }}
+{% for hole in holes %}    {{ hole.package }}: {{ hole.ids }}{% if not hole.fixable %} (poprawki jeszcze nie ma){% endif %}
+{% endfor %}{% if outdated %}  Lokalnie: bash scripts/setup_dev.sh --update, potem ./deploy.sh prod
+{% endif %}{% endif %}{% if silent %}- UWAGA: log serwera jest pusty, więc strażnik niczego nie widzi
+{% endif %}{% include "ops/_findings.pl.txt" %}{% if break_in %}Zmiany, które nie są Twoje, potraktuj jak włamanie: README, „Gdy ktoś się włamał”.
+{% endif %}{% if suspicious %}Kilka zużytych linków, limitów albo fal zapytań dziennie to normalny ruch.
 {% endif %}
 Ta wiadomość przychodzi codziennie. Gdy jej nie dostaniesz, zajrzyj na serwer:
   systemctl --user list-timers '{{ service }}*'

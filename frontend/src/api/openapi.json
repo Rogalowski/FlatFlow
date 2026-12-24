@@ -5476,7 +5476,7 @@
             "description": "No Content"
           }
         },
-        "description": "Screens opened and controls clicked (names only, H9 of stage 10); no rate limit (H0).",
+        "description": "Screens opened and controls clicked (names only, H9 of stage 10); over the daily limit of\nthe person (``EVENTS_PER_DAY``) they are dropped.",
         "tags": [
           "usage"
         ],

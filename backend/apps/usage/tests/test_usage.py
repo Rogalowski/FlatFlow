@@ -4,12 +4,14 @@ import io
 from collections.abc import Callable
 from datetime import timedelta
 
+import pytest
 from django.core.management import call_command
 from django.test import Client
 from django.utils import timezone
 
 from apps.accounts.deletion import delete_account
 from apps.accounts.models import User
+from apps.usage import services
 from apps.usage.models import UsageEvent
 
 JSON = "application/json"
@@ -56,6 +58,24 @@ def test_events_are_recorded_and_only_the_superuser_sees_the_summary(
     )
     assert people["Ola"]["email"] == "ola@example.com"
     assert api(admin).get(STATS + "?days=0").status_code == 422
+
+
+def test_a_script_does_not_fill_the_database(
+    make_user: Callable[..., User],
+    api: Callable[[User], Client],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(services, "EVENTS_PER_DAY", 5)
+    ola, kamil = make_user("ola@example.com"), make_user("kamil@example.com")
+
+    def kept(user: User, count: int = 3) -> int:
+        batch = {"events": [{"kind": "VIEW", "name": "billing"}] * count}
+        assert api(user).post(EVENTS, batch, JSON).status_code == 204
+        return UsageEvent.objects.filter(user=user).count()
+
+    assert [kept(ola), kept(ola), kept(ola), kept(kamil)] == [3, 5, 5, 3]
+    UsageEvent.objects.update(created_at=timezone.now() - timedelta(days=1, minutes=1))
+    assert kept(ola) == 8  # a new day
 
 
 def test_old_events_go_and_a_deleted_account_leaves_only_the_counts(
