@@ -261,11 +261,15 @@
     "panelTitle": "A shared home without arguments about the bills",
     "point1": "Utility costs on a chart, and a split to the last grosz between flatmates",
     "point2": "Shopping, a cleaning rota and a reminder about waste collection",
-    "point3": "Log in with a link from your e-mail, no password",
+    "point3": "Log in without a password",
     "about": "About Mieszkownik",
     "privacy": "Privacy policy",
     "email": "E-mail address",
     "sendLink": "Send me a login link",
+    "or": "or",
+    "google": "Continue with Google",
+    "googleNew": "There is no account for {email} yet. Enter your name and we will create one.",
+    "googleOther": "Is your account under another address? Log in with that one. Invited to an apartment? Open the link in the invitation.",
     "linkSent": "If the account exists, we sent a link and a code to {email}. They work once, for 15 minutes.",
     "code": "Code from the e-mail",
     "codeHint": "Open the link in the e-mail or type the code here. In the installed app use the code, because the link opens in the browser.",
@@ -314,7 +318,7 @@
   },
   "credits": {
     "hosting": "Powered by Mikrus",
-    "author": "Made by Jacek Rogowski"
+    "author": "Created by Jacek Rogowski"
   },
   "notFound": {
     "title": "Page not found",
@@ -885,6 +889,11 @@
     "invalid_token": "The link has expired or was already used.",
     "invalid_code": "This code does not work. Check the digits and that it is from the newest e-mail. After 15 minutes, 5 wrong tries or opening the link in the same e-mail, you need a new one.",
     "signup_disabled": "Sign-up is disabled.",
+    "captcha_failed": "We could not check that the form is not filled in by a robot. Try again, and if that does not help, turn off ad blocking on this page.",
+    "google_disabled": "Login with Google is switched off.",
+    "google_failed": "Login with Google did not work. Try again, or log in with the link or code from an e-mail.",
+    "google_no_account": "There is no account with this address. Invited to an apartment? Open the link in the invitation.",
+    "google_unconfirmed": "Login with Google works for Gmail addresses and Google Workspace accounts. With another address, use the link or code from an e-mail.",
     "owner_required": "Only the person who runs the apartment can do this.",
     "manager_required": "Only the people who run this part can change it.",
     "email_required": "Enter this person's e-mail address.",

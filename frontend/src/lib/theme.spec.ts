@@ -28,6 +28,9 @@ const PALETTE = [
   '#727330',
 ]
 
+/** The windows of the logo (`BrandMark.vue`). */
+const WINDOW = '#ffd75e'
+
 function luminance(hex: string): number {
   const n = (i: number) => {
     const s = Number.parseInt(hex.slice(i, i + 2), 16) / 255
@@ -68,6 +71,8 @@ describe('the tokens of the two themes', () => {
       if (theme === 'dark') expect(contrast(c['--color-on-tile']!, c[`--color-tile-${section}`]!), section).toBeGreaterThanOrEqual(4.5)
     }
     expect(contrast(c['--color-tone-billing']!, c['--color-strong']!)).toBeGreaterThanOrEqual(4.5)
+    // The left home of the logo: its yellow window and the background
+    for (const beside of [WINDOW, c['--color-surface']!, c['--color-canvas']!]) expect(contrast(c['--color-mark']!, beside)).toBeGreaterThanOrEqual(3)
   })
 
   it.each(['light', 'dark'] as const)('show the colour of every person: %s', (theme) => {
@@ -118,6 +123,17 @@ describe('deriveUserTheme and applyUserTheme', () => {
       }
       expect(contrast(tokens('dark')['--color-on-fill']!, theme['--color-brand'])).toBeGreaterThanOrEqual(4.5)
       expect(contrast('#FFFFFF', theme['--color-strong'])).toBeGreaterThanOrEqual(4.5)
+    }
+  })
+
+  it('keeps the window of the logo visible in any colour', () => {
+    for (const hex of [...PALETTE, '#FFFFFF', '#FFFF00', '#000000']) {
+      for (const dark of [false, true]) {
+        const theme = deriveUserTheme(hex, dark)!
+        for (const beside of [WINDOW, theme['--color-surface']]) {
+          expect(contrast(theme['--color-mark'], beside), `${hex} beside ${beside}`).toBeGreaterThanOrEqual(3)
+        }
+      }
     }
   })
 

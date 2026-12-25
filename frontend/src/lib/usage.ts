@@ -2,12 +2,14 @@
  * Usage statistics (H10 of stage 10): the screens a logged-in person opens (route names) and the
  * controls clicked, named by the i18n key of their label or by the route of the link — only the
  * app's own words, never what was typed. Sent in batches every 15 s and when the tab is hidden;
- * the superuser reads the summary under /user-stats. Off in tests.
+ * the superuser reads the summary under /user-stats. Off in tests. The screens open without a login
+ * also count as visits of the site (visits.ts).
  */
 import type { Router } from 'vue-router'
 
 import { api } from '@/api/client'
 import { i18n } from '@/i18n'
+import { countVisit } from '@/lib/visits'
 import { useSessionStore } from '@/stores/session'
 
 type Kind = 'VIEW' | 'CLICK'
@@ -62,7 +64,8 @@ export function nameOfClick(target: Element, router: Router): string | undefined
     }
   }
   const text = control.getAttribute('aria-label') ?? control.textContent ?? ''
-  return text.length <= 200 ? keyOfLabel(text) : undefined
+  // The account button is labelled with the name of the person: its title says what it is
+  return (text.length <= 200 ? keyOfLabel(text) : undefined) ?? keyOfLabel(control.getAttribute('title') ?? '')
 }
 
 function push(kind: Kind, name: string, route: string): void {
@@ -85,8 +88,11 @@ async function flush(keepalive = false): Promise<void> {
 export function installUsage(router: Router): void {
   if (import.meta.env.MODE === 'test') return
   const current = () => String(router.currentRoute.value.name ?? '')
-  router.afterEach((to, _from, failure) => {
-    if (!failure && to.name) push('VIEW', String(to.name), String(to.name))
+  router.afterEach((to, from, failure) => {
+    if (failure) return
+    if (to.name) push('VIEW', String(to.name), String(to.name))
+    // The steps of logging in (a link from a mail, the way back from Google) are not visits
+    if (to.meta.public && !to.path.startsWith('/auth/') && to.path !== from.path) countVisit(to.path)
   })
   document.addEventListener(
     'click',

@@ -35,11 +35,13 @@ export const ME: Schemas['MeOut'] = {
   demo_until: null,
 }
 
-/** The public settings of the server: no sign-up, no demo, no donations. */
+/** The public settings of the server: no sign-up, no demo, no Google, no donations. */
 export const CONFIG: Schemas['ConfigOut'] = {
   app_name: 'Mieszkownik',
   allow_public_signup: false,
   allow_demo: false,
+  google_login: false,
+  turnstile_site_key: '',
   languages: ['pl', 'en'],
   donate_url: '',
   contact_email: 'kontakt@example.com',

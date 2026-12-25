@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
 
 import { api, call } from '@/api/client'
+import GoogleButton from '@/components/GoogleButton.vue'
 import PublicCard from '@/components/PublicCard.vue'
 import SentMail from '@/components/SentMail.vue'
 import UiAlert from '@/components/ui/UiAlert.vue'
@@ -94,6 +95,7 @@ function again() {
         {{ t('auth.haveCode') }}
       </UiButton>
     </form>
+    <GoogleButton v-if="!sent || asking" />
     <p v-if="session.config?.allow_public_signup" class="mt-6 text-center text-sm text-muted">
       {{ t('auth.noAccount') }}
       <RouterLink :to="{ name: 'signup' }" class="font-medium text-accent hover:underline">

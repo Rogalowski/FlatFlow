@@ -7,6 +7,8 @@ Prośba usera z 24.12.2026.
   w przeglądarce, a nie w aplikacji.
 - R3 Odpowiedź, czy wydanie w Google Play jest trudne.
 - R4 „Powered by Mikrus” i „Zrobione przez Jacka Rogowskiego”.
+- R5 (25.12.2026) Na telefonie widać imię użytkownika i nazwę mieszkania, logo jest czytelne na ciemnym
+  tle, a „Więcej” ma ikony i oddziela działy od reszty opcji.
 
 ## Kryteria akceptacji
 

@@ -287,6 +287,8 @@ def test_public_config(db: None, client: Client) -> None:
         "app_name": "Mieszkownik",
         "allow_public_signup": False,
         "allow_demo": False,
+        "google_login": False,
+        "turnstile_site_key": "",
         "languages": ["pl", "en"],
         "donate_url": "",
         "contact_email": "kontakt@example.com",

@@ -4,7 +4,7 @@
 {% block privacy_label %}Privacy policy{% endblock %}
 {% block donate_label %}Buy me a coffee{% endblock %}
 {% block install_label %}Install the app{% endblock %}
-{% block author %}Made by Jacek Rogowski{% endblock %}
+{% block author %}Created by Jacek Rogowski{% endblock %}
 {% block contact %}{% include "public/contact_link.html" with look="hover:text-white" label="Contact" %}{% endblock %}
 {% block nav_links %}
 <a href="#who-its-for" class="hidden rounded-lg px-2.5 py-1.5 font-medium text-muted hover:text-brand md:inline">Who it's for</a>
@@ -169,7 +169,7 @@
       <p class="mt-5 max-w-prose text-pretty text-ink/80">A resident's surname, phone and e-mail are visible only to that person and to whoever runs the home in the app. Where the costs are split, that person also decides whether the residents see each other's bills and rents; by default everyone sees only their own. In a family, everybody sees the shared costs. After an account is deleted, only the first name stays in the history, marked ‘deleted user’. Details in the <a href="{{ privacy_url }}" class="font-medium text-accent underline hover:text-brand">privacy policy</a>.</p>
     </div>
     <ul class="divide-y divide-line">
-      <li class="flex gap-4 py-5 first:pt-0 last:pb-0"><span class="shrink-0 text-accent">{% include "public/icon.html" with name="shield" %}</span><div><p class="font-semibold">No passwords</p><p class="mt-1 text-muted">You sign in with a one-time link from your e-mail, valid for 15 minutes. The connection is encrypted.</p></div></li>
+      <li class="flex gap-4 py-5 first:pt-0 last:pb-0"><span class="shrink-0 text-accent">{% include "public/icon.html" with name="shield" %}</span><div><p class="font-semibold">No passwords</p><p class="mt-1 text-muted">You sign in with a one-time link from your e-mail, valid for 15 minutes{% if google_login %}, or with Google{% endif %}. The connection is encrypted.</p></div></li>
       <li class="flex gap-4 py-5 first:pt-0 last:pb-0"><span class="shrink-0 text-accent">{% include "public/icon.html" with name="phone" %}</span><div><p class="font-semibold">On any screen</p><p class="mt-1 text-muted">In the browser of your phone or computer, or as an app with its own icon. <a href="{{ install_url }}" class="font-medium text-accent underline hover:text-brand">How to install it</a></p></div></li>
       <li class="flex gap-4 py-5 first:pt-0 last:pb-0"><span class="shrink-0 text-accent">{% include "public/icon.html" with name="languages" %}</span><div><p class="font-semibold">English and Polish</p><p class="mt-1 text-muted">Everyone picks their language, and their e-mails and PDFs follow it. Built for homes in Poland: amounts in PLN, BLIK and Polish account numbers.</p></div></li>
     </ul>

@@ -14,6 +14,7 @@ from django.core.management.base import CommandError
 from django.test import Client
 from pytest_django import Settings
 
+from apps.accounts import turnstile
 from config.management.commands import smoke_live
 from config.management.commands.smoke_live import Answer
 
@@ -86,6 +87,7 @@ def test_a_healthy_service_passes_every_check(
         "ok   admin static",
         "ok   https redirect",
         "ok   smtp",
+        "ok   captcha",
         "ok   public https",
     ]
     assert "ok   page (/static/assets/main-abc123.js)" in lines
@@ -119,6 +121,33 @@ def test_a_host_refused_by_django_is_named_as_such(
     with pytest.raises(CommandError, match=r"public https"):
         call_command("smoke_live", "--base-url", "http://127.0.0.1:8000", "--probes")
     assert "FAIL public https: HTTP 400: Django refused the Host" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(
+    ("codes", "result"),
+    [
+        ({"invalid-input-response"}, None),
+        ({"invalid-input-secret"}, "Cloudflare says invalid-input-secret"),
+        ({"no-answer"}, "Cloudflare says no-answer"),
+        (set(), "Cloudflare says yes to a made-up token (a test key?)"),
+    ],
+)
+def test_the_secret_of_turnstile_is_tried_with_a_made_up_token(
+    build: Path,
+    settings: Settings,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+    codes: set[str],
+    result: str | None,
+) -> None:
+    settings.TURNSTILE_SITE_KEY = settings.TURNSTILE_SECRET_KEY = "x"
+    monkeypatch.setattr(turnstile, "problems", lambda token: codes)
+    if result is None:
+        assert "ok   captcha" in run(capsys, "--probes")
+        return
+    with pytest.raises(CommandError, match=r"Smoke test failed: captcha$"):
+        call_command("smoke_live", "--base-url", "http://127.0.0.1:8000", "--probes")
+    assert result in capsys.readouterr().out
 
 
 def test_the_redirect_check_is_skipped_without_ssl_redirect(

@@ -261,11 +261,15 @@
     "panelTitle": "Wspólny dom bez kłótni o rachunki",
     "point1": "Koszty mediów na wykresie, a między współlokatorami podział co do grosza",
     "point2": "Zakupy, grafik sprzątania i przypomnienie o wywozie śmieci",
-    "point3": "Logowanie linkiem z e-maila, bez hasła",
+    "point3": "Logowanie bez hasła",
     "about": "O Mieszkowniku",
     "privacy": "Polityka prywatności",
     "email": "Adres e-mail",
     "sendLink": "Wyślij link do logowania",
+    "or": "albo",
+    "google": "Kontynuuj z Google",
+    "googleNew": "Nie ma jeszcze konta z adresem {email}. Podaj imię, a je założymy.",
+    "googleOther": "Masz konto z innym adresem? Zaloguj się nim. Masz zaproszenie do mieszkania? Otwórz link z zaproszenia.",
     "linkSent": "Jeśli konto istnieje, wysłaliśmy na {email} link i kod. Działają jeden raz, przez 15 minut.",
     "code": "Kod z wiadomości",
     "codeHint": "Otwórz link z wiadomości albo wpisz kod tutaj. W zainstalowanej aplikacji użyj kodu, bo link otwiera się w przeglądarce.",
@@ -314,7 +318,7 @@
   },
   "credits": {
     "hosting": "Powered by Mikrus",
-    "author": "Zrobione przez Jacka Rogowskiego"
+    "author": "Stworzone przez Jacka Rogowskiego"
   },
   "notFound": {
     "title": "Nie ma takiej strony",
@@ -885,6 +889,11 @@
     "invalid_token": "Link wygasł albo został już użyty.",
     "invalid_code": "Ten kod nie działa. Sprawdź cyfry i czy to najnowsza wiadomość. Po 15 minutach, 5 błędnych próbach albo otwarciu linku z tej samej wiadomości potrzebna jest nowa.",
     "signup_disabled": "Rejestracja jest wyłączona.",
+    "captcha_failed": "Nie udało się sprawdzić, czy formularza nie wypełnia robot. Spróbuj jeszcze raz, a jeśli to nie pomoże, wyłącz na tej stronie blokowanie reklam.",
+    "google_disabled": "Logowanie przez Google jest wyłączone.",
+    "google_failed": "Nie udało się zalogować przez Google. Spróbuj jeszcze raz albo zaloguj się linkiem lub kodem z e-maila.",
+    "google_no_account": "Nie ma konta z tym adresem. Masz zaproszenie do mieszkania? Otwórz link z zaproszenia.",
+    "google_unconfirmed": "Przez Google zalogujesz się adresem Gmail albo firmowym kontem Google. Z innym adresem użyj linku lub kodu z e-maila.",
     "owner_required": "Może to zrobić tylko osoba, która prowadzi mieszkanie.",
     "manager_required": "Tę część zmieniają tylko osoby, które ją prowadzą.",
     "email_required": "Podaj adres e-mail tej osoby.",

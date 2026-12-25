@@ -4,7 +4,7 @@
 {% block privacy_label %}Privacy policy{% endblock %}
 {% block donate_label %}Buy me a coffee{% endblock %}
 {% block install_label %}Install the app{% endblock %}
-{% block author %}Made by Jacek Rogowski{% endblock %}
+{% block author %}Created by Jacek Rogowski{% endblock %}
 {% block contact %}{% include "public/contact_link.html" with look="hover:text-white" label="Contact" %}{% endblock %}
 {% block content %}
 {% comment %}
@@ -31,10 +31,19 @@
     <li>Bills: meter readings, tariffs, shares of the costs, due dates and payments.</li>
     <li>Shared shopping, the cleaning schedule and swaps, maintenance dates, waste collection dates, the change log. An .ics calendar file with the dates is read by your browser; only the dates and waste names you choose reach the server.</li>
     <li>In-app notifications and the e-mails sent.</li>
+    {% if google_login %}
+    <li>Login with Google, if you choose it: of Google’s answer we keep only your e-mail address. We get no password and no access to your Google account.</li>
+    {% endif %}
+    {% if captcha %}
+    <li>Protection of the sign-up: when you fill in the form for a new account, Cloudflare gets the IP address and technical data of your browser from it, to recognise a robot. We get only a “yes” or a “no”.</li>
+    {% endif %}
     <li>Channels you choose: the Telegram chat ID; the WhatsApp number and the CallMeBot key (encrypted).</li>
     <li>A message you write to us: your e-mail address, first name, last name (if the account has one) and the text; used to answer you and to improve the service.</li>
     <li>Technical data: the IP address and a hash of the e-mail address when a link is requested (sign-up, login, account deletion), when an apartment transfer is offered, when the Telegram connection is checked and when you send us a message (abuse protection), server logs, the cookies below.</li>
     <li>Usage statistics: which screens you open and which buttons you click (the name of the screen or button and the time, never what you type), linked to the account.</li>
+    {% if umami_website_id %}
+    <li>Visit statistics of the pages that work without logging in (such as the home page, login, sign-up, the way into the demo, this page): the name of the page opened, the domain you come from, language, screen size, IP address and the kind of browser and device. They do not cover the screens after you log in or those of the demo.</li>
+    {% endif %}
     {% if allow_demo %}
     <li>Demo: what you type into your copy, and the IP address (a limit on the number of copies). It needs no e-mail address and no data about you, sends nothing and collects no usage statistics. Please do not enter real data of other people.</li>
     {% endif %}
@@ -43,8 +52,11 @@
   <h2>3. Purposes and legal bases</h2>
   <ul>
     <li>Running the account and the apartment's bills: performance of a contract (Art. 6(1)(b) GDPR), and for the residents' data also the legitimate interest of the person who runs the apartment in settling the rent and utilities and in organising the household (Art. 6(1)(f)).</li>
-    <li>Security of the service (attempt limits, logs, backups): legitimate interest (Art. 6(1)(f)).</li>
+    <li>Security of the service (attempt limits, {% if captcha %}keeping robots off the sign-up form, {% endif %}logs, backups): legitimate interest (Art. 6(1)(f)).</li>
     <li>Usage statistics (which features are used, what to improve): the operator's legitimate interest in developing the service (Art. 6(1)(f)); only the service administrator sees them.</li>
+    {% if umami_website_id %}
+    <li>Visit statistics (how many people look at the pages of the service and where they come from): the operator's legitimate interest in developing the service (Art. 6(1)(f)). You can object: when you turn on Do Not Track or Global Privacy Control in your browser, we do not count your visits.</li>
+    {% endif %}
     <li>Answering your message and improving the service with it: the operator's legitimate interest (Art. 6(1)(f)).</li>
     <li>Notifications by Telegram and WhatsApp: your consent (Art. 6(1)(a)), withdrawn by disconnecting the channel in “My account”.</li>
   </ul>
@@ -53,10 +65,25 @@
   <ul>
     <li>mikr.us: the server and the database.</li>
     <li>OVH (e-mail): carries the login links and e-mail notifications, your messages to us and our answers.</li>
+    {% if google_login %}
+    <li>Google: when you choose “Continue with Google”, it learns that you are logging in to our service. It processes its own data under its own privacy policy.</li>
+    {% endif %}
+    {% if captcha %}
+    <li>Cloudflare: checks on our behalf that the sign-up form is not filled in by a robot. It also uses the same data as their controller, to detect robots better (<a href="https://www.cloudflare.com/turnstile-privacy-policy/" class="font-medium text-accent underline hover:text-brand">Turnstile privacy terms</a>).</li>
+    {% endif %}
+    {% if umami_website_id %}
+    <li>Umami (Umami Software, Inc., USA): counts on our behalf the visits to the pages that work without logging in. From the IP address it works out an approximate place (such as the country and city); it does not keep the address itself in the statistics, but may have it in its technical logs (<a href="https://umami.is/privacy" class="font-medium text-accent underline hover:text-brand">Umami privacy policy</a>).</li>
+    {% endif %}
     <li>Telegram and CallMeBot (WhatsApp): the notification texts, only when you turn the channel on.</li>
     <li>Other members of the apartment see your first name, the shared lists (e.g. shopping, the schedule) and what the person who runs the apartment shares. That person, and those they asked to run the utilities, see everybody's bills; apart from you, only that person sees your last name, phone and e-mail.</li>
   </ul>
   <p>Telegram and CallMeBot may process the notification texts outside the European Economic Area, also in countries that do not protect data the way the GDPR does. The basis is your explicit consent (Art. 49(1)(a) GDPR): you give it by turning the channel on and withdraw it by disconnecting the channel in “My account”. Without these channels the notifications still come in the app and by e-mail.</p>
+  {% if captcha %}
+  <p>Cloudflare may process the data of the sign-up check outside the European Economic Area, mainly in the USA. According to its privacy policy it relies on the EU-U.S. Data Privacy Framework and on standard contractual clauses.</p>
+  {% endif %}
+  {% if umami_website_id %}
+  <p>Umami may process the visit statistics outside the European Economic Area, mainly in the USA, on the basis of standard contractual clauses.</p>
+  {% endif %}
 
   <h2>5. How long</h2>
   <ul>
@@ -68,6 +95,9 @@
     <li>Messages to us and our answers (in the operator's mailbox, also after the account is deleted): as long as they are needed to deal with the matter; we delete them earlier if you ask.</li>
     <li>Database backups: up to 30 days.</li>
     <li>Usage statistics: 180 days; after the account is deleted they stay without a link to the person.</li>
+    {% if umami_website_id %}
+    <li>Visit statistics: 6 months.</li>
+    {% endif %}
     {% if allow_demo %}
     <li>Demo: the copy and the IP address stored with it are deleted when you end the demo, and at the latest about 24 hours after you started it. They may stay in a database backup for up to 30 days.</li>
     {% endif %}
@@ -78,10 +108,10 @@
   <p>You have the right to access your data, to rectify it, to have it erased (you delete the account yourself in “My account”), to restrict processing, to data portability (e.g. the PDF report), to object and to withdraw consent. Write to {% include "public/contact_link.html" with look="font-medium text-accent underline hover:text-brand" %} (for a child, a parent or guardian does it). You may also complain to the Polish supervisory authority, the President of the Personal Data Protection Office (uodo.gov.pl).</p>
 
   <h2>7. Cookies</h2>
-  <p>Only necessary cookies: <code>__Host-sessionid</code> (being logged in, up to 30 days{% if allow_demo %}; in the demo up to 24 hours{% endif %}) and <code>csrftoken</code> (protection of forms). No advertising or third-party scripts; the usage statistics (section 3) set no cookies of their own (the session cookie links them to the account). Your browser remembers the language and the theme (light or dark) you picked, and keeps an unsent message to us until you close the tab. It keeps the e-mail address you log in with, so that you can type the code from the message: until you are logged in, or at the latest until the app is first opened after 15 minutes.</p>
+  <p>Only necessary cookies: <code>__Host-sessionid</code> (being logged in, up to 30 days{% if allow_demo %}; in the demo up to 24 hours{% endif %}){% if google_login %}, <code>__Host-google-login</code> (only after you choose “Continue with Google”, up to 10 minutes){% endif %} and <code>csrftoken</code> (protection of forms). {% if captcha %}No advertising, and the only third-party script (Cloudflare) loads when you start filling in the sign-up form{% else %}No advertising or third-party scripts{% endif %}; the usage statistics (section 3) set no cookies of their own (the session cookie links them to the account){% if umami_website_id %}, and the visit statistics store nothing in your browser{% endif %}. Your browser remembers the language and the theme (light or dark) you picked, and keeps an unsent message to us until you close the tab. It keeps the e-mail address you log in with, so that you can type the code from the message: until you are logged in, or at the latest until the app is first opened after 15 minutes.</p>
 
   <h2>8. Security</h2>
-  <p>The connection is encrypted (HTTPS), you log in with a one-time link or code from an e-mail and no password (the database keeps only a hash), WhatsApp keys are encrypted, and only an apartment's members have access to its data; a former resident until the person who runs it cuts the access off.</p>
+  <p>The connection is encrypted (HTTPS), you log in with a one-time link or code from an e-mail (the database keeps only a hash){% if google_login %} or with Google{% endif %}, with no password, WhatsApp keys are encrypted, and only an apartment's members have access to its data; a former resident until the person who runs it cuts the access off.</p>
 
   <h2>9. Changes</h2>
   <p>We will announce changes to this policy in the service; the current version is always on this page.</p>

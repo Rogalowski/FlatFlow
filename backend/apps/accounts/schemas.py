@@ -76,14 +76,36 @@ class DevLinkOut(Schema):
 
 
 class SignupIn(Schema):
+    """``captcha``: the token of Cloudflare Turnstile, needed when the server has its keys."""
+
     email: Email
     display_name: DisplayName
     preferred_language: Language = Language.PL
     challenge: Challenge | None = None
+    captcha: Annotated[str, Field(max_length=2048)] = ""
 
 
 class DemoIn(Schema):
     language: Language = Language.PL
+
+
+class GoogleStartOut(Schema):
+    """``url``: Google's login page, where the browser goes now."""
+
+    url: str
+
+
+class GoogleIn(Schema):
+    """What Google added to our address on the way back."""
+
+    code: Annotated[str, Field(min_length=1, max_length=2000)]
+    state: Annotated[str, Field(min_length=1, max_length=200)]
+
+
+class GoogleSignupIn(Schema):
+    ticket: Annotated[str, Field(min_length=1, max_length=1000)]
+    display_name: DisplayName
+    preferred_language: Language = Language.PL
 
 
 class MembershipOut(Schema):
@@ -145,6 +167,19 @@ class MeOut(Schema):
     @staticmethod
     def resolve_demo_until(obj: User) -> datetime | None:
         return obj.demo.expires_at if obj.demo else None
+
+
+class GoogleNewOut(Schema):
+    email: str
+    ticket: str
+
+
+class GoogleOut(Schema):
+    """``me``: logged in. ``new``: no account with this address yet; the page asks for a name and
+    sends it with the ``ticket`` (``GoogleSignupIn``)."""
+
+    me: MeOut | None = None
+    new: GoogleNewOut | None = None
 
 
 class MePatch(PatchSchema):

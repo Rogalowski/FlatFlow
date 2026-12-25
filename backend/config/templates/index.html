@@ -10,6 +10,7 @@
     <script nonce="{{ csp_nonce }}">try { if (localStorage.getItem("mieszkownik.theme") === "dark") document.documentElement.dataset.theme = "dark" } catch {}</script>
     <title>{{ app_name }}</title>
     <meta property="csp-nonce" nonce="{{ csp_nonce }}">
+    {% if umami_website_id %}<meta name="umami-website" content="{{ umami_website_id }}">{% endif %}
     {% vite_hmr_client nonce=csp_nonce %}
     {% vite_asset 'src/main.ts' nonce=csp_nonce %}
   </head>

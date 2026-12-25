@@ -15,6 +15,7 @@ import LanguageSwitch from '@/components/LanguageSwitch.vue'
 import NewApartmentDialog from '@/components/NewApartmentDialog.vue'
 import NotificationBell from '@/components/NotificationBell.vue'
 import SectionIcon from '@/components/SectionIcon.vue'
+import SectionTab from '@/components/SectionTab.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiDialog from '@/components/ui/UiDialog.vue'
 import UiMenu, { type MenuItem } from '@/components/ui/UiMenu.vue'
@@ -59,22 +60,18 @@ const incomplete = computed(
 const donateUrl = computed(() => session.config?.donate_url ?? '')
 const logoutLabel = computed(() => t(session.isDemo ? 'demo.end' : 'nav.logout'))
 const themeLabel = computed(() => t(isDark.value ? 'nav.light' : 'nav.dark'))
+/** What belongs to the app, not to the apartment: the "More" menu has it under the other sections. */
 const moreItems = computed<MenuItem[]>(() => [
-  ...sections.value.more.map((s) => ({ label: t(`nav.${s.name}`), command: () => go(s) })),
   // On a phone the top bar has no room for the plus button
-  ...(session.canCreateApartment ? [{ label: t('shell.newApartment'), command: () => (creating.value = true) }] : []),
-  ...(session.me?.is_superuser ? [{ label: t('nav.usage'), command: () => void router.push({ name: 'usage' }) }] : []),
-  ...(session.me ? [{ label: t('account.title'), command: () => (accountOpen.value = true) }] : []),
-  { label: t('contact.title'), command: () => (contactOpen.value = true) },
-  ...(isInstalledApp.value ? [] : [{ label: t('install.title'), command: () => (installOpen.value = true) }]),
-  { label: themeLabel.value, command: () => setDark(!isDark.value) },
-  ...(donateUrl.value ? [{ label: t('nav.donate'), command: () => void window.open(donateUrl.value, '_blank', 'noopener,noreferrer') }] : []),
-  { label: logoutLabel.value, command: logout },
+  ...(session.canCreateApartment ? [{ label: t('shell.newApartment'), icon: Plus, command: () => (creating.value = true) }] : []),
+  ...(session.me?.is_superuser ? [{ label: t('nav.usage'), icon: ChartColumn, command: () => void router.push({ name: 'usage' }) }] : []),
+  ...(session.me ? [{ label: t('account.title'), icon: User, command: () => (accountOpen.value = true) }] : []),
+  { label: t('contact.title'), icon: Mail, command: () => (contactOpen.value = true) },
+  ...(isInstalledApp.value ? [] : [{ label: t('install.title'), icon: Download, command: () => (installOpen.value = true) }]),
+  { label: themeLabel.value, icon: isDark.value ? Sun : Moon, command: () => setDark(!isDark.value) },
+  ...(donateUrl.value ? [{ label: t('nav.donate'), icon: Coffee, command: () => void window.open(donateUrl.value, '_blank', 'noopener,noreferrer') }] : []),
+  { label: logoutLabel.value, icon: LogOut, command: logout },
 ])
-
-function go(section: Section) {
-  void router.push({ name: section.name, params: { apartmentId: session.apartmentId } })
-}
 
 function isActive(section: Section): boolean {
   const name = String(route.name)
@@ -220,8 +217,8 @@ onBeforeUnmount(() => {
           <button
             v-if="session.me"
             type="button"
-            class="inline-flex max-w-36 items-center gap-1.5 rounded-lg border border-line bg-surface px-2.5 py-1 text-xs font-medium text-ink transition-colors hover:bg-canvas sm:max-w-48"
-            :aria-label="t('account.title')"
+            class="inline-flex h-9 max-w-24 items-center gap-1.5 rounded-lg border border-line bg-surface px-2 text-xs font-medium text-ink transition-colors hover:bg-canvas sm:max-w-48 sm:px-2.5"
+            :aria-label="`${t('account.title')}: ${session.me.display_name}`"
             :title="t('account.title')"
             @click="accountOpen = true"
           >
@@ -230,10 +227,9 @@ onBeforeUnmount(() => {
               aria-hidden="true"
               :style="{ backgroundColor: session.me.color_hex }"
             />
-            <span class="hidden truncate sm:inline">{{ session.me.display_name }}</span>
-            <User class="size-3.5 shrink-0 text-muted sm:hidden" aria-hidden="true" />
+            <span class="text-left leading-tight max-md:line-clamp-2 max-md:wrap-break-word max-md:hyphens-auto md:truncate">{{ session.me.display_name }}</span>
           </button>
-          <LanguageSwitch />
+          <LanguageSwitch compact />
           <NotificationBell />
         </div>
       </div>
@@ -257,20 +253,8 @@ onBeforeUnmount(() => {
       v-if="session.apartmentId"
       class="fixed inset-x-0 bottom-0 z-20 flex border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] lg:hidden"
     >
-      <RouterLink
-        v-for="section in sections.bar"
-        :key="section.name"
-        :to="{ name: section.name, params: { apartmentId: session.apartmentId } }"
-        class="flex flex-1 flex-col items-center gap-0.5 pt-1.5 pb-2 text-xs"
-        :class="isActive(section) ? 'font-semibold text-brand' : 'font-medium text-muted'"
-      >
-        <span v-if="isActive(section)" class="grid h-8 w-12 place-items-center rounded-full bg-brand text-on-fill">
-          <component :is="section.icon" class="size-5" />
-        </span>
-        <SectionIcon v-else :icon="section.icon" :tone="section.tone" />
-        {{ t(`nav.${section.name}`) }}
-      </RouterLink>
-      <UiMenu :items="moreItems" up class="flex flex-1">
+      <SectionTab v-for="section in sections.bar" :key="section.name" :section="section" :active="isActive(section)" />
+      <UiMenu :items="moreItems" up sheet class="flex flex-1">
         <template #trigger="{ toggle, open }">
           <button
             type="button"
@@ -282,6 +266,17 @@ onBeforeUnmount(() => {
             <span class="grid size-8 place-items-center"><Ellipsis class="size-5" /></span>
             {{ t('nav.more') }}
           </button>
+        </template>
+        <template v-if="sections.more.length" #before="{ close }">
+          <div class="flex">
+            <SectionTab
+              v-for="section in sections.more"
+              :key="section.name"
+              :section="section"
+              :active="isActive(section)"
+              @click="close()"
+            />
+          </div>
         </template>
       </UiMenu>
     </nav>

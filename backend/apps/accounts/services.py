@@ -20,6 +20,7 @@ from django.utils.crypto import constant_time_compare
 from django.utils.text import slugify
 from ninja.utils import check_csrf
 
+from apps.accounts import turnstile
 from apps.accounts.colors import USER_COLOR_PALETTE, taken_colors_for
 from apps.accounts.models import InvitationSent, LinkRequest, MagicLoginToken, User
 from apps.apartments.access import is_locked_out, member_apartments
@@ -219,7 +220,8 @@ def send_link(
     return link
 
 
-def _may_log_in(user: User) -> bool:
+def may_log_in(user: User) -> bool:
+    """Before a link or a code is mailed, and before Google opens a session."""
     return user.is_active and user.has_account and user.demo_id is None and not is_locked_out(user)
 
 
@@ -242,7 +244,7 @@ def request_login_link(email: str, ip: str, challenge: str = "") -> str | None:
         stay = waiting.select_related("user", "apartment__owner").order_by("-pk").first()
         if stay is not None:
             link = send_link(stay.user, MagicLoginToken.Purpose.INVITE, stay.apartment, challenge)
-    elif _may_log_in(user):
+    elif may_log_in(user):
         link = send_link(user, MagicLoginToken.Purpose.LOGIN, challenge=challenge)
     return link if settings.MAGIC_LINK_IN_RESPONSE else None
 
@@ -263,13 +265,16 @@ def unconfirmed_accounts() -> QuerySet[User]:
     )
 
 
-def signup(email: str, display_name: str, language: str, ip: str, challenge: str = "") -> None:
+def signup(
+    email: str, display_name: str, language: str, ip: str, challenge: str = "", captcha: str = ""
+) -> None:
     """Public signup (``ALLOW_PUBLIC_SIGNUP``): new account if needed, then a login link. The
     caller does not prove he owns the address, so an existing account is never changed, only one
     nobody has confirmed yet: the name in it may be somebody else's joke."""
     if not settings.ALLOW_PUBLIC_SIGNUP:
         raise ApiError(403, "signup_disabled", "Public signup is disabled")
-    check_rate_limit(email, ip)
+    check_rate_limit(email, ip)  # first: one address cannot keep the workers asking Cloudflare
+    turnstile.require_person(captcha)
     # Whatever address the requests claim to come from. Attempts, not accounts made: otherwise the
     # limit would tell whether an e-mail had one
     attempts = LinkRequest.objects.filter(email_hash=sha256("signup"))
@@ -283,7 +288,7 @@ def signup(email: str, display_name: str, language: str, ip: str, challenge: str
     user = User.objects.filter(email=email).first() or User.objects.create_user(
         email, display_name=display_name, preferred_language=language
     )
-    if _may_log_in(user):
+    if may_log_in(user):
         send_link(user, MagicLoginToken.Purpose.LOGIN, challenge=challenge)
 
 

@@ -148,6 +148,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/auth/google/start/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Google Start
+         * @description Google's address for one attempt; the cookie ties the way back to this browser.
+         */
+        post: operations["apps_accounts_api_google_start"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/google/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Google Login
+         * @description The way back from Google: a session, or a ticket for a new account.
+         */
+        post: operations["apps_accounts_api_google_login"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/google/signup/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Google Signup
+         * @description A new account for the address Google has just proved: no mail to wait for.
+         */
+        post: operations["apps_accounts_api_google_signup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/me/": {
         parameters: {
             query?: never;
@@ -1728,6 +1788,10 @@ export interface components {
             allow_public_signup: boolean;
             /** Allow Demo */
             allow_demo: boolean;
+            /** Google Login */
+            google_login: boolean;
+            /** Turnstile Site Key */
+            turnstile_site_key: string;
             /** Languages */
             languages: string[];
             /** Donate Url */
@@ -1838,7 +1902,10 @@ export interface components {
          * @enum {string}
          */
         Language: "pl" | "en";
-        /** SignupIn */
+        /**
+         * SignupIn
+         * @description ``captcha``: the token of Cloudflare Turnstile, needed when the server has its keys.
+         */
         SignupIn: {
             /** Email */
             email: string;
@@ -1848,11 +1915,59 @@ export interface components {
             preferred_language?: components["schemas"]["Language"];
             /** Challenge */
             challenge?: string | null;
+            /**
+             * Captcha
+             * @default
+             */
+            captcha?: string;
         };
         /** DemoIn */
         DemoIn: {
             /** @default pl */
             language?: components["schemas"]["Language"];
+        };
+        /**
+         * GoogleStartOut
+         * @description ``url``: Google's login page, where the browser goes now.
+         */
+        GoogleStartOut: {
+            /** Url */
+            url: string;
+        };
+        /** GoogleNewOut */
+        GoogleNewOut: {
+            /** Email */
+            email: string;
+            /** Ticket */
+            ticket: string;
+        };
+        /**
+         * GoogleOut
+         * @description ``me``: logged in. ``new``: no account with this address yet; the page asks for a name and
+         *     sends it with the ``ticket`` (``GoogleSignupIn``).
+         */
+        GoogleOut: {
+            me?: components["schemas"]["MeOut"] | null;
+            new?: components["schemas"]["GoogleNewOut"] | null;
+        };
+        /**
+         * GoogleIn
+         * @description What Google added to our address on the way back.
+         */
+        GoogleIn: {
+            /** Code */
+            code: string;
+            /** State */
+            state: string;
+        };
+        /** GoogleSignupIn */
+        GoogleSignupIn: {
+            /** Ticket */
+            ticket: string;
+            /** Display Name */
+            display_name: string;
+            /** @default pl */
+            preferred_language?: components["schemas"]["Language"];
         };
         /** MePatch */
         MePatch: {
@@ -4293,6 +4408,74 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["DemoIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeOut"];
+                };
+            };
+        };
+    };
+    apps_accounts_api_google_start: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoogleStartOut"];
+                };
+            };
+        };
+    };
+    apps_accounts_api_google_login: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GoogleIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoogleOut"];
+                };
+            };
+        };
+    };
+    apps_accounts_api_google_signup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GoogleSignupIn"];
             };
         };
         responses: {

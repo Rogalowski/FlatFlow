@@ -5,9 +5,11 @@
 {% endfor %}{% endif %}{% if counts.errors %}- błędy serwera (wpisy w logu): {{ counts.errors }}
 {% endif %}{% if counts.tasks %}- nieudane zadania w tle (przypomnienia, wysyłka, kopia): {{ counts.tasks }}
 {% endif %}{% if counts.closed %}- rejestracja albo demo zamknięte przez limit całego serwera: {{ counts.closed }}
+{% endif %}{% if counts.captcha %}- rejestracja e-mailem nie działa, Cloudflare nie sprawdza robotów (powód w logu; README, „Serwer”, krok 11): {{ counts.captcha }}
 {% endif %}{% if counts.floods %}- fale zapytań z jednego adresu, zatrzymane do końca minuty: {{ counts.floods }}
 {% endif %}{% if counts.limits %}- przekroczone limity (logowanie, rejestracja, zaproszenia, demo): {{ counts.limits }}
-{% endif %}{% if counts.links %}- złe, zużyte albo wygasłe linki i kody z maili: {{ counts.links }}
+{% endif %}{% if counts.bots %}- rejestracje zatrzymane jako roboty (Cloudflare): {{ counts.bots }}
+{% endif %}{% if counts.links %}- odmowy logowania (złe, zużyte albo wygasłe linki i kody z maili, Google): {{ counts.links }}
 {% endif %}{% if counts.refused %}- próby wejścia do cudzych danych albo bez uprawnień: {{ counts.refused }}
 {% endif %}{% if counts.forms %}- formularze wysłane spoza strony: {{ counts.forms }}
 {% endif %}

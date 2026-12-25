@@ -4,8 +4,9 @@ the running service, run by ``deploy.sh`` right after the restart, on the real `
 Requests go straight to gunicorn but carry the ``Host`` of ``SITE_URL`` and
 ``X-Forwarded-Proto: https``, as they arrive through the hosting proxy. Redirects are not
 followed. ``--wait``: retry the first request while gunicorn still loads the app. ``--probes``
-adds what depends on the outside world: the SMTP connection with the login (nothing is sent)
-and ``SITE_URL`` itself over HTTPS. Nothing is written and no mail leaves.
+adds what depends on the outside world: the SMTP connection with the login (nothing is sent),
+the secret of Cloudflare Turnstile and ``SITE_URL`` itself over HTTPS. Nothing is written and no
+mail leaves.
 """
 
 import re
@@ -21,6 +22,8 @@ from django.conf import settings
 from django.core.mail import mailers
 from django.core.management.base import BaseCommand, CommandError, CommandParser
 from django.db import connection
+
+from apps.accounts import turnstile
 
 TIMEOUT = 15  # seconds per request
 MAX_BODY = 1024 * 1024
@@ -82,7 +85,11 @@ class Command(BaseCommand):
             ("https redirect", self.https_redirect),
         ]
         if options["probes"]:
-            checks += [("smtp", self.smtp), ("public https", self.public_https)]
+            checks += [
+                ("smtp", self.smtp),
+                ("captcha", self.captcha),
+                ("public https", self.public_https),
+            ]
         failed = []
         for name, check in checks:
             try:
@@ -175,6 +182,16 @@ class Command(BaseCommand):
         username = getattr(mailer, "username", "")
         password = getattr(mailer, "password", "")
         return f"logged in as {username}" if username and password else "connected, no login"
+
+    def captcha(self) -> str:
+        """Cloudflare has to know our secret and refuse a made-up token."""
+        if not turnstile.enabled():
+            return "skipped: no TURNSTILE keys"
+        found = turnstile.problems("smoke-live")
+        if "invalid-input-response" not in found:
+            answer = ", ".join(sorted(found)) or "yes to a made-up token (a test key?)"
+            raise AssertionError(f"nobody can sign up or anybody can: Cloudflare says {answer}")
+        return ""
 
     def public_https(self) -> str:
         if urlsplit(settings.SITE_URL).scheme != "https":

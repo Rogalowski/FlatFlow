@@ -42,10 +42,10 @@ DEBUG=True
 #   backend\\.venv\\Scripts\\python.exe -c "import secrets; print(secrets.token_urlsafe(50))"
 SECRET_KEY={secret_key}
 # Host names the app answers to, comma separated, without scheme or port.
-# Prod: mieszkownik.pl,www.mieszkownik.pl
+# Prod: mieszkownik.pl,www.mieszkownik.pl (www only redirects to SITE_URL)
 ALLOWED_HOSTS=localhost,127.0.0.1
 # Origins (scheme://host:port) allowed to send POST / PATCH / DELETE with the session cookie.
-# Prod: https://mieszkownik.pl,https://www.mieszkownik.pl
+# Prod: https://mieszkownik.pl
 CSRF_TRUSTED_ORIGINS=http://localhost:40088,http://127.0.0.1:40088,http://localhost:5173
 # Public address of the app: the links in mails point here (/auth/magic?token=...).
 # Prod: https://mieszkownik.pl
@@ -59,6 +59,9 @@ DONATE_URL=
 CONTACT_EMAIL=
 # Google Search Console, "HTML tag": only the code from content="..."; empty = no tag.
 GOOGLE_SITE_VERIFICATION=
+# Umami Cloud: the id of the site whose visits it counts (README, server, step 12), only with
+# DEBUG=False. A missing line = the id in config/settings.py; empty = nothing is counted.
+UMAMI_WEBSITE_ID=
 
 # --- Database -----------------------------------------------------------------------------
 # PostgreSQL: postgres://USER:PASSWORD@HOST:5432/DBNAME (USER needs CREATEDB for pytest).
@@ -83,6 +86,15 @@ SESSION_COOKIE_AGE=2592000
 # Lifetime of a login link (minutes) and of an invitation link (hours); spec: 15 / 24.
 MAGIC_LINK_LOGIN_TTL_MINUTES=15
 MAGIC_LINK_INVITE_TTL_HOURS=24
+# "Continue with Google": an OAuth client of the type "Web application" from Google Cloud
+# (README, server, step 10) with the redirect address <SITE_URL>/auth/google. Both empty = no
+# button. The secret never goes to a commit or a log.
+GOOGLE_CLIENT_ID=
+GOOGLE_CLIENT_SECRET=
+# Cloudflare Turnstile: keeps bots off the sign-up form (README, server, step 11). Both empty = no
+# check. The secret never goes to a commit or a log.
+TURNSTILE_SITE_KEY=
+TURNSTILE_SECRET_KEY=
 # Reverse proxies in front of the app. The rate limit of /api/auth/request-link/ takes the
 # client IP from X-Forwarded-For behind them, and with 1 or more Django trusts the https in
 # X-Forwarded-Proto. Local: 0. Prod behind the hosting proxy: 1.

@@ -39,3 +39,6 @@ Status: **U** uzgodnione z userem, **P** propozycja do potwierdzenia.
 | F8 | Google Play na razie nie: koszt i 12 testerów nic nie dodają do instalacji ze strony. Kod niczego nie blokuje, więc można do tego wrócić | P |
 | F9 | Stopka: „Powered by Mikrus” w obu językach (link do mikr.us, bez logo: serwis nie publikuje zasad jego użycia) i autor z imienia i nazwiska | U |
 | F10 | Osoba z zaproszeniem najpierw otwiera link z niego, dopiero potem loguje się kodem: strona logowania nie wysyła zaproszenia drugi raz, dopóki poprzednie działa (treść wpisuje właściciel, więc byłaby to droga na spam). Mówi o tym zdanie pod polem na kod, takie samo dla każdego | P |
+| F11 | Pasek górny na telefonie: język to krótki przycisk „PL” z listą, zawsze widać imię, a nazwa mieszkania jest mniejsza i ma do dwóch wierszy. Od 768 px zostaje przełącznik PL / EN | U |
+| F12 | Lewy domek logo ma własny token `mark`: w ciemnym motywie śliwkowy `#b0507f` zamiast jasnoróżowego (okno miało kontrast 1,0:1, teraz 3,5:1). Przy motywie z koloru użytkownika liczy go `theme.ts`. Ikony aplikacji i karty przeglądarki bez zmian: biały domek lepiej widać w małym rozmiarze | U |
+| F13 | „Więcej”: na górze pozostałe działy, takie same jak w dolnym pasku, pod linią reszta opcji z ikonami z paska bocznego | U |

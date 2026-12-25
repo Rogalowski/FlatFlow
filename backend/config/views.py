@@ -19,7 +19,12 @@ def spa(request: HttpRequest) -> HttpResponse:
     ``lang``: the logged-in user's language, else Polish (the app switches it after loading)."""
     user = request.user
     language = getattr(user, "preferred_language", None) or settings.LANGUAGE_CODE
-    response = render(request, "index.html", {"app_name": settings.APP_NAME, "language": language})
+    context = {
+        "app_name": settings.APP_NAME,
+        "language": language,
+        "umami_website_id": settings.UMAMI_WEBSITE_ID,
+    }
+    response = render(request, "index.html", context)
     response["X-Robots-Tag"] = "noindex"
     return response
 

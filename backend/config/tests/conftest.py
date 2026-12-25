@@ -7,14 +7,19 @@ from pytest_django import Settings
 
 @pytest.fixture
 def vite_build(settings: Settings, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    """A fake Vite manifest with both entries (the app, the public pages' stylesheet), so the
-    pages render without `pnpm build`."""
+    """A fake Vite manifest with the entries (the app, the stylesheet and the visit counter of the
+    public pages), so the pages render without `pnpm build`."""
     manifest = tmp_path / "manifest.json"
     entries = {
         "src/main.ts": {"file": "assets/main-abc123.js", "src": "src/main.ts", "isEntry": True},
         "src/styles/public.css": {
             "file": "assets/public-def456.css",
             "src": "src/styles/public.css",
+            "isEntry": True,
+        },
+        "src/public.ts": {
+            "file": "assets/public-ghi789.js",
+            "src": "src/public.ts",
             "isEntry": True,
         },
     }

@@ -23,6 +23,7 @@
 #   ./deploy.sh prod --with-audit     # pełny audyt bezpieczeństwa bez pytania
 #   ./deploy.sh test --skip-audit     # bez audytu i bez pytania
 #   ./deploy.sh test --audit-only     # sam audyt, bez połączenia z serwerem
+#   ./deploy.sh prod --restart        # sam restart strony (po zmianie backend/.env), bez deployu
 #   SSH_ALIAS=innyalias ./deploy.sh prod
 #   GUNICORN_WORKERS=2 ./deploy.sh test   # mniej RAM na VPS
 #   SSH_USER=flatflow SSH_HOST=... SSH_PORT=... ./deploy.sh prod
@@ -73,6 +74,8 @@
 #
 set -euo pipefail
 
+USAGE="Użycie: $0 <test|prod> [--with-audit|--skip-audit|--audit-only|--restart]"
+[ $# -le 2 ] || { echo "${USAGE}"; exit 1; }
 ENVIRONMENT="${1:-}"
 # APP_NAME = użytkownik na serwerze = domyślny alias SSH. DIR_NAME = katalog w REMOTE_BASE. PORT = port gunicorna
 # (mikr.us przekierowuje go: IPv6 VPS-a i IPv4 srvNN.mikr.us:PORT; HTTPS daje proxy hostingu).
@@ -81,13 +84,15 @@ ENVIRONMENT="${1:-}"
 case "${ENVIRONMENT}" in
   test) PORT="${PORT:-}"; APP_NAME=flatflow-test; DIR_NAME=mieszkownik-test; DEFAULT_HOST="${DEFAULT_HOST:-}"; DEFAULT_SSH_PORT="${DEFAULT_SSH_PORT:-}" ;;
   prod) PORT="${PORT:-20264}"; APP_NAME=flatflow; DIR_NAME=mieszkownik; DEFAULT_HOST="${DEFAULT_HOST:-zack264.mikrus.xyz}"; DEFAULT_SSH_PORT="${DEFAULT_SSH_PORT:-}" ;;
-  *) echo "Użycie: $0 <test|prod> [--with-audit|--skip-audit|--audit-only]"; exit 1 ;;
+  *) echo "${USAGE}"; exit 1 ;;
 esac
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 export COREPACK_ENABLE_DOWNLOAD_PROMPT=0
 LAST_AUDIT_FILE="${SCRIPT_DIR}/.last-audit"
+RESTART_ONLY=no
 case "${2:-}" in
+  --restart) RESTART_ONLY=yes ;;
   --with-audit) AUDIT=yes ;;
   --skip-audit) AUDIT=no ;;
   --audit-only) bash "${SCRIPT_DIR}/scripts/audit.sh"; exit $? ;;
@@ -98,7 +103,7 @@ case "${2:-}" in
       read -r -p "Czy wykonać pełny audyt bezpieczeństwa przed deploymentem? [t/N] " answer || answer=""
       case "${answer}" in [tTyY]*) AUDIT=yes ;; esac
     fi ;;
-  *) echo "Użycie: $0 <test|prod> [--with-audit|--skip-audit|--audit-only]"; exit 1 ;;
+  *) echo "${USAGE}"; exit 1 ;;
 esac
 
 if [ -z "${PORT}" ] || { [ -n "${SSH_USER:-}" ] && { [ -z "${SSH_HOST:-}${DEFAULT_HOST}" ] || [ -z "${SSH_PORT:-}${DEFAULT_SSH_PORT}" ]; }; }; then
@@ -126,6 +131,52 @@ else
   SCP_OPTS=()
   SCP_DEST="${SSH_ALIAS}:${APP_DIR}/"
   CONN_DESC="alias ${SSH_ALIAS}"
+fi
+
+# --- Sam restart (--restart): strona zawiesiła się albo ma wczytać nowy backend/.env ---
+# Zadania okresowe czytają .env przy każdym uruchomieniu, więc restartu potrzebuje tylko gunicorn.
+if [ "${RESTART_ONLY}" = yes ]; then
+  echo "==> [${ENVIRONMENT}] Restart usługi ${SERVICE} (${CONN_DESC})"
+  "${SSH_CMD[@]}" APP_DIR="${APP_DIR}" SERVICE="${SERVICE}" PORT="${PORT}" bash -s <<'RESTART'
+set -euo pipefail
+export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+cd "${APP_DIR}/backend"
+# Left only by a deploy that stopped halfway: the new code is already on disk, but maybe without its
+# migrations and frontend. A restart would start that mix.
+if [ -e "${APP_DIR}/.deploy_unfinished" ]; then
+  echo "BŁĄD: ostatni deploy został przerwany w połowie, a sam restart uruchomiłby nowy kod bez"
+  echo "  migracji i nowego frontendu. Uruchom pełny deploy (bez --restart)."
+  exit 1
+fi
+# Checked first: a mistake in .env must not take the running site down.
+echo "    Kontrola konfiguracji i bazy (manage.py check --deploy, migrate --check)"
+if ! ./.venv/bin/python manage.py check --deploy || ! ./.venv/bin/python manage.py migrate --check; then
+  echo "BŁĄD: konfiguracja albo baza nie przeszła kontroli, więc restartu NIE było: strona działa dalej na"
+  echo "  starych ustawieniach. Popraw ${APP_DIR}/backend/.env i uruchom to polecenie jeszcze raz."
+  echo "  UnicodeDecodeError wyżej = zły znak w .env (tylko ASCII, bez polskich liter)."
+  exit 1
+fi
+systemctl --user restart "${SERVICE}"
+# A timer stopped by hand comes back too; a running one does not notice.
+for task in reminders deliver backup watch report; do
+  if systemctl --user is-enabled --quiet "${SERVICE}-${task}.timer" 2>/dev/null; then
+    systemctl --user start "${SERVICE}-${task}.timer"
+  fi
+done
+echo "    Smoke test (manage.py smoke_live --wait 30 --probes)"
+if ! ./.venv/bin/python manage.py smoke_live --base-url "http://[::1]:${PORT}" --wait 30 --probes; then
+  echo "BŁĄD: usługa zrestartowana, ale smoke test nie przeszedł. Logi na serwerze:"
+  echo "  journalctl --user -u ${SERVICE} -n 100"
+  exit 1
+fi
+# watch_log compares files with the end of the last deploy, so it will report this one
+if [ .env -nt "${APP_DIR}/.deploy-runtime" ]; then
+  echo "    backend/.env zmieniony po ostatnim deployu: strażnik może napisać o nim maila"
+  echo "    „możliwe włamanie”. Jeśli na liście jest tylko ten plik i to Twoja zmiana, zignoruj go."
+fi
+RESTART
+  echo "==> [${ENVIRONMENT}] Zrestartowane"
+  exit 0
 fi
 
 # Warunki usług użytkownika — sprawdzane najpierw, zanim lokalna bramka zajmie kilka minut.
@@ -451,6 +502,7 @@ mv .deploy_stage/frontend/dist .deploy_dist
 # From here on the new code is on disk while the database may still have the old schema (the
 # migration comes after check --deploy): no reminders run on that mix until the end of a
 # successful deploy (enable --now below). The running gunicorn keeps the old code in memory.
+touch .deploy_unfinished  # until .deploy-runtime is written: --restart refuses to start that mix
 export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
 systemctl --user stop "${SERVICE}-reminders.timer" 2>/dev/null || true
 systemctl --user stop "${SERVICE}-deliver.timer" 2>/dev/null || true
@@ -760,6 +812,7 @@ SRV_PY_CUR="$("${APP_DIR}/backend/.venv/bin/python" -c 'import platform, sys; sy
 printf 'python=%s\npython_build=%s\nnode=%s\npnpm=%s\n' \
   "${SRV_PY_CUR}" "${PY_BUILD}" "${LOCAL_NODE}" "${LOCAL_PNPM}" > "${APP_DIR}/.deploy-runtime"
 chmod 600 "${APP_DIR}/.deploy-runtime"
+rm -f "${APP_DIR}/.deploy_unfinished"
 
 "${SCTL[@]}" start "${WATCH_SVC}.timer" "${REPORT_SVC}.timer"
 echo "    Strażnik logów: timery ${WATCH_SVC}.timer (co 10 min) i ${REPORT_SVC}.timer (raport o 08:05)"

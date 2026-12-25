@@ -24,6 +24,11 @@
   --color-alert-tint: #fee5dd;
   --color-on-fill: #ffffff; /* text on Brand, Accent and Alert */
   --color-strong: #581b2f; /* the background of .card-strong: redder than a Brand button next to it */
+  --color-mark: #3b0f1c; /* the left home of the logo: its window is yellow */
+  /* The "Continue with Google" button: prescribed by Google, for both themes */
+  --color-google: #ffffff;
+  --color-google-line: #747775;
+  --color-google-ink: #1f1f1f;
   /* A colour of its own for every section, the same in both themes: the tile of its icon, with a
      dark drawing (Billing: a yellow drawing on Strong). Similarly light (OKLCH 0.79-0.88), none
      strongly saturated (chroma 0.07-0.13), so no section shouts over the others; no pink, which would read as selected */
@@ -64,6 +69,10 @@
   --color-alert: #fa8a70;
   --color-alert-tint: #4e2117;
   --color-on-fill: #180d10;
+  --color-mark: #b0507f; /* not as pale as Brand: 3:1 with the window and with the background */
+  --color-google: #131314;
+  --color-google-line: #8e918f;
+  --color-google-ink: #e3e3e3;
   --color-tile-expenses: #4b381e;
   --color-tile-cleaning: #293b54;
   --color-tile-maintenance: #5c2e27;

@@ -29,6 +29,7 @@ describe('usage statistics (H10 of stage 10)', () => {
     expect(nameOfClick(element('<button type="button"><span>Wyloguj</span></button>'), router)).toBe('nav.logout')
     expect(nameOfClick(element('<a href="/apartments/1/expenses"><span>x</span></a>'), router)).toBe('link:expenses')
     expect(nameOfClick(element('<button type="button">Kamil Lis 459,89 zł</button>'), router)).toBeUndefined()
+    expect(nameOfClick(element('<button aria-label="Moje konto: Kamil" title="Moje konto">Kamil</button>'), router)).toBe('account.title')
     i18n.global.locale.value = 'en'
     expect(nameOfClick(element('<button aria-label="Log out">↪</button>'), router)).toBe('nav.logout')
     i18n.global.locale.value = 'pl'

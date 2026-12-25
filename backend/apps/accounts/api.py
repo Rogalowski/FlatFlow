@@ -1,17 +1,21 @@
 from django.conf import settings
 from django.contrib.auth import login, logout
-from django.http import HttpRequest
+from django.http import HttpRequest, HttpResponse
 from django.utils import timezone
 from ninja import Router, Status
 from ninja.security import django_auth
 
-from apps.accounts import deletion, joining, services
-from apps.accounts.models import MagicLoginToken, User
+from apps.accounts import deletion, google, joining, services
+from apps.accounts.models import User
 from apps.accounts.schemas import (
     CodeIn,
     DeletionOut,
     DemoIn,
     DevLinkOut,
+    GoogleIn,
+    GoogleOut,
+    GoogleSignupIn,
+    GoogleStartOut,
     LinkIn,
     MeOut,
     MePatch,
@@ -43,7 +47,8 @@ def request_link(request: HttpRequest, payload: LinkIn) -> Status[DevLinkOut | N
 def verify_token(request: HttpRequest, payload: TokenIn) -> User:
     """Use up a login or invitation token and open a session; an invitation joins the apartment."""
     services.require_csrf(request)
-    return _open_session(request, services.consume_token(payload.token))
+    token = services.consume_token(payload.token)
+    return _open_session(request, joining.accept(token, timezone.localdate()))
 
 
 @router.post("/verify-code/", auth=None, response=MeOut)
@@ -51,11 +56,11 @@ def verify_code(request: HttpRequest, payload: CodeIn) -> User:
     """The code from the same mail instead of the link (stage 15): an app installed on a phone has
     its own session, and the link opens in the browser."""
     services.require_csrf(request)
-    return _open_session(request, services.consume_code(payload.challenge, payload.code))
+    token = services.consume_code(payload.challenge, payload.code)
+    return _open_session(request, joining.accept(token, timezone.localdate()))
 
 
-def _open_session(request: HttpRequest, token: MagicLoginToken) -> User:
-    user = joining.accept(token, timezone.localdate())
+def _open_session(request: HttpRequest, user: User) -> User:
     login(request, user, backend="django.contrib.auth.backends.ModelBackend")
     return user
 
@@ -70,6 +75,7 @@ def signup(request: HttpRequest, payload: SignupIn) -> Status[None]:
         payload.preferred_language,
         services.client_ip(request),
         payload.challenge or "",
+        payload.captcha,
     )
     return Status(204, None)
 
@@ -82,10 +88,55 @@ def start_demo(request: HttpRequest, payload: DemoIn) -> User:
     if request.user.is_authenticated:
         raise ApiError(409, "already_logged_in", "Log out first")
     user = demo.start(payload.language, services.client_ip(request), timezone.now())
-    login(request, user, backend="django.contrib.auth.backends.ModelBackend")
+    _open_session(request, user)
     if user.demo is not None:
         request.session.set_expiry(user.demo.expires_at)
     return user
+
+
+# --- Login with Google (stage 16) ----------------------------------------------------------------
+
+
+@router.post("/google/start/", auth=None, response=GoogleStartOut)
+def google_start(request: HttpRequest, response: HttpResponse) -> dict[str, str]:
+    """Google's address for one attempt; the cookie ties the way back to this browser."""
+    services.require_csrf(request)
+    google.require_enabled()
+    url, attempt = google.start()
+    response.set_cookie(
+        google.cookie_name(),
+        attempt,
+        max_age=google.ATTEMPT_AGE,
+        secure=settings.SESSION_COOKIE_SECURE,
+        httponly=True,
+        samesite="Lax",
+    )
+    return {"url": url}
+
+
+@router.post("/google/", auth=None, response=GoogleOut)
+def google_login(
+    request: HttpRequest, response: HttpResponse, payload: GoogleIn
+) -> dict[str, object]:
+    """The way back from Google: a session, or a ticket for a new account."""
+    services.require_csrf(request)
+    google.require_enabled()
+    cookie = google.cookie_name()
+    address = google.proved_address(payload.code, payload.state, request.COOKIES.get(cookie, ""))
+    response.delete_cookie(cookie, samesite="Lax")
+    user = google.account(address)
+    if user is None:
+        return {"new": {"email": address, "ticket": google.ticket(address)}}
+    return {"me": _open_session(request, user)}
+
+
+@router.post("/google/signup/", auth=None, response=MeOut)
+def google_signup(request: HttpRequest, payload: GoogleSignupIn) -> User:
+    """A new account for the address Google has just proved: no mail to wait for."""
+    services.require_csrf(request)
+    google.require_enabled()
+    user = google.sign_up(payload.ticket, payload.display_name, payload.preferred_language)
+    return _open_session(request, user)
 
 
 @router.get("/me/", response=MeOut)

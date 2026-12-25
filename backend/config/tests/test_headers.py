@@ -2,12 +2,16 @@
 of response (app shell, public pages, API, admin), Permissions-Policy, the Django defaults."""
 
 import re
+import runpy
 from collections.abc import Callable
 from pathlib import Path
 
+import pytest
+from django.conf import settings
 from django.test import Client
 
 from apps.accounts.models import User
+from config.test_profile import TEST_ENV
 
 
 def policy(header: str) -> dict[str, list[str]]:
@@ -37,6 +41,40 @@ def test_the_pages_carry_a_nonce_their_scripts_and_styles_use(
     # A new nonce for every response
     first, second = (client.get("/login")["Content-Security-Policy"] for _ in range(2))
     assert first != second
+
+
+def test_only_cloudflare_may_put_a_frame_on_a_page_and_only_with_its_key(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Turnstile (G10 of stage 16): its script comes with our nonce, so no foreign host may give
+    the page scripts."""
+    for key, frames in (("", []), ("0x4AAA", ["https://challenges.cloudflare.com"])):
+        monkeypatch.setitem(TEST_ENV, "TURNSTILE_SITE_KEY", key)
+        monkeypatch.setenv("TURNSTILE_SITE_KEY", key)
+        csp = runpy.run_path(str(settings.BASE_DIR / "config" / "settings.py"))["SECURE_CSP"]
+        assert csp["frame-src"] == ["'self'", *frames]
+        assert "cloudflare" not in str(csp["script-src"])
+
+
+@pytest.mark.parametrize(
+    ("debug", "site", "hosts"),
+    [
+        ("False", "site-id", ["https://gateway.umami.is"]),
+        ("False", "", []),
+        ("True", "site-id", []),
+    ],
+)
+def test_the_browser_may_talk_to_umami_only_when_it_counts_visits(
+    monkeypatch: pytest.MonkeyPatch, debug: str, site: str, hosts: list[str]
+) -> None:
+    for key, value in {"DEBUG": debug, "UMAMI_WEBSITE_ID": site}.items():
+        monkeypatch.setitem(TEST_ENV, key, value)
+        monkeypatch.setenv(key, value)
+    found = runpy.run_path(str(settings.BASE_DIR / "config" / "settings.py"))
+    csp = found["SECURE_CSP"]
+    assert [host for host in csp["connect-src"] if "umami" in host] == hosts
+    assert bool(found["UMAMI_WEBSITE_ID"]) is bool(hosts)
+    assert "umami" not in str(csp["script-src"])
 
 
 def test_every_response_has_the_policy_and_the_other_headers(

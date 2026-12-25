@@ -16,6 +16,7 @@ from ninja.errors import HttpError, ValidationError
 from ninja.parser import Parser
 from pydantic import StringConstraints
 
+from apps.accounts import google, turnstile
 from apps.accounts.api import router as auth_router
 from apps.accounts.auth import AccountAuth
 from apps.accounts.contact import write_to_us
@@ -36,7 +37,15 @@ from apps.waste.api import router as waste_router
 logger = logging.getLogger(__name__)
 # Refusals that say nothing about the visitor: switched off, or a button of the demo; a refused
 # CSRF check Django logs itself
-NOT_SUSPICIOUS = {"csrf_failed", "demo_unavailable", "demo_disabled", "signup_disabled"}
+NOT_SUSPICIOUS = {
+    "csrf_failed",
+    "demo_unavailable",
+    "demo_disabled",
+    "signup_disabled",
+    "google_disabled",
+    "google_no_account",
+    "google_unconfirmed",
+}
 
 
 def _reject_constant(name: str) -> NoReturn:
@@ -112,6 +121,8 @@ class ConfigOut(Schema):
     app_name: str
     allow_public_signup: bool
     allow_demo: bool
+    google_login: bool
+    turnstile_site_key: str
     languages: list[str]
     donate_url: str
     contact_email: str
@@ -129,6 +140,8 @@ def public_config(request: HttpRequest) -> dict[str, Any]:
         "app_name": settings.APP_NAME,
         "allow_public_signup": settings.ALLOW_PUBLIC_SIGNUP,
         "allow_demo": settings.ALLOW_DEMO,
+        "google_login": google.enabled(),
+        "turnstile_site_key": turnstile.site_key(),
         "languages": [code for code, _ in settings.LANGUAGES],
         "donate_url": settings.DONATE_URL,
         "contact_email": settings.CONTACT_EMAIL,

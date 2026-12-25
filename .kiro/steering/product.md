@@ -42,7 +42,9 @@ właścicielem-mieszkańcem (`OWNER_RESIDENT`) mieszkania „Na Krzywka”.
 4. **Sekrety i auth:** nigdy nie commituj `.env`, kluczy, haseł. Tokeny Magic Link tylko jako
    SHA-256, jednorazowe, TTL 15 min (login) / 24 h (zaproszenie), rate limit na
    `/api/auth/request-link/`. Kod z tego samego maila (Etap 15): 8 cyfr, 15 min, 5 prób, tylko na
-   stronie, która o niego poprosiła.
+   stronie, która o niego poprosiła. Google (Etap 16): dowód adresu na równi z linkiem, tylko gdy Google
+   za adres ręczy; od Google zapisujemy tylko adres. Rejestracja e-mailem z kluczami w `.env` wymaga
+   tokenu Cloudflare Turnstile (`apps/accounts/turnstile.py`), a bez odpowiedzi Cloudflare odmawia.
 5. **Kontrakt API:** wyłącznie Django Ninja (nie DRF). Od Etapu 4 po każdej zmianie schematów
    regeneruj typy TS (`openapi-typescript`).
 6. **PL/EN:** żadnych polskich stringów zahardkodowanych w komponentach Vue (`vue-i18n`). Maile,

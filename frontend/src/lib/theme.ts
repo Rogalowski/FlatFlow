@@ -11,6 +11,7 @@ export const USER_THEME_CSS_VARS = [
   '--color-surface',
   '--color-line',
   '--color-strong',
+  '--color-mark',
 ] as const
 
 interface Rgb {
@@ -27,6 +28,7 @@ const BORDER_BASE: Rgb = { r: 230, g: 228, b: 229 }
 const DARK_CANVAS: Rgb = { r: 14, g: 13, b: 15 }
 const DARK_SURFACE: Rgb = { r: 22, g: 20, b: 22 }
 const DARK_LINE: Rgb = { r: 52, g: 50, b: 53 }
+const WINDOW: Rgb = { r: 255, g: 215, b: 94 } // the yellow of BrandMark.vue
 
 const STORAGE_KEY = 'mieszkownik.theme' // also read by the script in backend/config/templates/index.html
 
@@ -102,13 +104,13 @@ function darkenToContrast(
   return mixRgb(base, DARK_NEUTRAL, hi)
 }
 
-/** The colour, lightened until it reads on both backgrounds. */
-function lightenToContrast(base: Rgb, minimum: number, backgrounds: Rgb[]): Rgb {
+/** The colour, mixed with white or a dark one until it stands out from every one of the others. */
+function shiftToContrast(base: Rgb, toward: Rgb, minimum: number, others: Rgb[]): Rgb {
   let weight = 0
   let color = roundRgb(base)
-  while (weight < 1 && backgrounds.some((b) => contrastRatio(color, b) < minimum)) {
+  while (weight < 1 && others.some((b) => contrastRatio(color, b) < minimum)) {
     weight += 0.02
-    color = roundRgb(mixRgb(base, WHITE, weight))
+    color = roundRgb(mixRgb(base, toward, weight))
   }
   return color
 }
@@ -130,13 +132,14 @@ export function deriveUserTheme(colorHex: string, dark = false): DerivedUserThem
     const surface = roundRgb(mixRgb(DARK_SURFACE, base, 0.06))
     const tint = roundRgb(mixRgb(DARK_SURFACE, base, 0.22))
     return {
-      '--color-brand': toHex(lightenToContrast(base, 9, [surface, tint])),
-      '--color-accent': toHex(lightenToContrast(base, 5.5, [surface, tint])),
+      '--color-brand': toHex(shiftToContrast(base, WHITE, 9, [surface, tint])),
+      '--color-accent': toHex(shiftToContrast(base, WHITE, 5.5, [surface, tint])),
       '--color-tint': toHex(tint),
       '--color-canvas': toHex(mixRgb(DARK_CANVAS, base, 0.04)),
       '--color-surface': toHex(surface),
       '--color-line': toHex(mixRgb(DARK_LINE, base, 0.14)),
       '--color-strong': toHex(darkenToContrast(base, 0.28, 9)), // as deep as the tiles beside it
+      '--color-mark': toHex(shiftToContrast(shiftToContrast(base, WHITE, 3, [surface]), DARK_NEUTRAL, 3, [WINDOW])),
     }
   }
 
@@ -155,6 +158,7 @@ export function deriveUserTheme(colorHex: string, dark = false): DerivedUserThem
     '--color-surface': toHex(WHITE),
     '--color-line': toHex(line),
     '--color-strong': toHex(brand),
+    '--color-mark': toHex(brand),
   }
 }
 

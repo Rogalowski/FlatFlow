@@ -129,10 +129,10 @@ def test_every_page_says_how_to_install_the_app_and_who_made_it(
     db: None, client: Client, vite_build: Path
 ) -> None:
     for path, language, author, links in (
-        ("/", "pl", "Zrobione przez Jacka Rogowskiego", 3),
-        ("/en/", "en", "Made by Jacek Rogowski", 3),
-        ("/prywatnosc", "pl", "Zrobione przez Jacka Rogowskiego", 1),
-        ("/en/privacy", "en", "Made by Jacek Rogowski", 1),
+        ("/", "pl", "Stworzone przez Jacka Rogowskiego", 3),
+        ("/en/", "en", "Created by Jacek Rogowski", 3),
+        ("/prywatnosc", "pl", "Stworzone przez Jacka Rogowskiego", 1),
+        ("/en/privacy", "en", "Created by Jacek Rogowski", 1),
     ):
         page = client.get(path).content.decode()
         assert page.count(f'href="/install?lang={language}"') == links, path
@@ -154,6 +154,47 @@ def test_the_app_can_be_installed(settings: Settings) -> None:
             assert item["sizes"] == f"{image.width}x{image.height}", item
         sizes[item.get("purpose", "any"), image.width] = item["type"]
     assert set(sizes) == {("any", 192), ("any", 512), ("maskable", 512)}
+
+
+def test_the_policy_tells_about_google_only_when_it_is_on(
+    db: None, client: Client, vite_build: Path, settings: Settings
+) -> None:
+    for on in (False, True):
+        settings.GOOGLE_CLIENT_ID = settings.GOOGLE_CLIENT_SECRET = "x" if on else ""
+        for path in ("/prywatnosc", "/en/privacy"):
+            page = client.get(path).content.decode()
+            texts = ("<li>Google: ", "<code>__Host-google-login</code>")
+            assert all((text in page) is on for text in texts), path
+
+
+def test_the_policy_tells_about_cloudflare_only_when_it_checks_sign_ups(
+    db: None, client: Client, vite_build: Path, settings: Settings
+) -> None:
+    alone = {"/prywatnosc": "ani skryptów zewnętrznych", "/en/privacy": "or third-party scripts"}
+    for on in (False, True):
+        settings.TURNSTILE_SITE_KEY = settings.TURNSTILE_SECRET_KEY = "x" if on else ""
+        for path, no_scripts in alone.items():
+            page = client.get(path).content.decode()
+            assert ("Cloudflare" in page) is on, path
+            assert (no_scripts in page) is not on, path
+
+
+def test_visits_are_counted_only_with_the_id_of_umami_and_the_policy_says_so(
+    db: None, client: Client, vite_build: Path, settings: Settings
+) -> None:
+    for on in (False, True):
+        settings.UMAMI_WEBSITE_ID = "site-id" if on else ""
+        for path in ("/", "/en/", "/prywatnosc", "/login"):
+            page = client.get(path).content.decode()
+            assert ('<meta name="umami-website" content="site-id">' in page) is on, path
+            # Our own script: nothing of a third party runs next to somebody's session
+            assert "umami.is/script" not in page, path
+        scripts = re.findall(
+            r"<script[^>]*public-ghi789.js[^>]*>", client.get("/").content.decode()
+        )
+        assert [('nonce="' in script) for script in scripts] == ([True] if on else [])
+        for path in ("/prywatnosc", "/en/privacy"):
+            assert ("<li>Umami (Umami" in client.get(path).content.decode()) is on, path
 
 
 def test_the_demo_is_offered_only_when_it_is_on(

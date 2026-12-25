@@ -4,13 +4,13 @@
 {% block privacy_label %}Polityka prywatności{% endblock %}
 {% block donate_label %}Postaw kawę{% endblock %}
 {% block install_label %}Zainstaluj aplikację{% endblock %}
-{% block author %}Zrobione przez Jacka Rogowskiego{% endblock %}
+{% block author %}Stworzone przez Jacka Rogowskiego{% endblock %}
 {% block contact %}{% include "public/contact_link.html" with look="hover:text-white" label="Kontakt" %}{% endblock %}
 {% block content %}
 {% comment %}
   Operator i odbiorcy: dane od właściciela serwisu z 23.12.2026 (B14 Etapu 9, E15 Etapu 14); tekst
   nie jest poradą prawną. Okresów pilnują: prune_auth, prune_usage, prune_demo, backup_db.sh,
-  a dzienników serwera journald (README, „Serwer”, krok 1).
+  a dzienników serwera journald (README, „Serwer”, krok 1), statystyk odwiedzin plan Umami (krok 12).
 {% endcomment %}
 <article class="mx-auto max-w-3xl px-4 py-12 sm:px-6 [&_h2]:mt-8 [&_h2]:text-xl [&_h2]:font-bold [&_h2]:text-brand [&_li]:mt-1 [&_p]:mt-3 [&_ul]:mt-3 [&_ul]:list-disc [&_ul]:pl-5">
   <h1 class="text-3xl font-extrabold tracking-tight text-balance text-brand sm:text-4xl">Polityka prywatności serwisu {{ app_name }}</h1>
@@ -26,6 +26,12 @@
   <h2>2. Jakie dane przetwarzamy</h2>
   <ul>
     <li>Konto: adres e-mail, imię, język, kolor w&nbsp;aplikacji; nazwisko i&nbsp;numer telefonu są potrzebne tylko lokatorom wynajmowanego mieszkania, poza tym są dobrowolne.</li>
+    {% if google_login %}
+    <li>Logowanie przez Google, jeśli je wybierzesz: z&nbsp;odpowiedzi Google zapisujemy tylko Twój adres e-mail. Nie dostajemy hasła ani dostępu do Twojego konta Google.</li>
+    {% endif %}
+    {% if captcha %}
+    <li>Ochrona rejestracji: gdy wypełniasz formularz zakładania konta, Cloudflare dostaje od Twojej przeglądarki adres IP i&nbsp;jej dane techniczne, żeby rozpoznać robota. My dostajemy tylko odpowiedź „tak” albo „nie”.</li>
+    {% endif %}
     <li>Osoba bez konta: w&nbsp;mieszkaniu prowadzonym jako rodzina można dodać domownika, także dziecko, samym imieniem. Taka osoba nie loguje się i&nbsp;nie dostaje wiadomości, dopóki osoba prowadząca nie dopisze jej adresu e-mail.</li>
     <li>Osoba zaproszona: imię, adres e-mail, a&nbsp;przy wynajmie także nazwisko i&nbsp;telefon, które wpisała osoba prowadząca mieszkanie. Dopóki zaproszony nie otworzy linku z&nbsp;zaproszenia, dostaje tylko samo zaproszenie, a&nbsp;osoba prowadząca nie widzi, czy ten adres ma już konto, ani danych z&nbsp;tego konta. Kto ma konto i&nbsp;mieszka albo mieszkał już w&nbsp;mieszkaniu tej osoby, dołącza od razu.</li>
     <li>Mieszkanie: pokoje, pobyty (daty, czynsz), dane do przelewu osoby, która je prowadzi (numer konta, odbiorca, numer BLIK).</li>
@@ -36,6 +42,9 @@
     <li>Wiadomość, którą do nas napiszesz: Twój adres e-mail, imię, nazwisko (jeśli jest w&nbsp;koncie) i&nbsp;treść; służą do odpowiedzi i&nbsp;poprawy serwisu.</li>
     <li>Dane techniczne: adres IP i&nbsp;skrót adresu e-mail przy prośbie o&nbsp;link (rejestracja, logowanie, usunięcie konta), przy propozycji przekazania mieszkania, przy sprawdzaniu połączenia z&nbsp;Telegramem i&nbsp;przy wysłaniu wiadomości do nas (ochrona przed nadużyciami), dzienniki serwera, ciasteczka opisane niżej.</li>
     <li>Statystyki użytkowania: które ekrany otwierasz i&nbsp;które przyciski klikasz (nazwa ekranu albo przycisku i&nbsp;czas, bez treści, które wpisujesz), powiązane z&nbsp;kontem.</li>
+    {% if umami_website_id %}
+    <li>Statystyki odwiedzin stron, które działają bez logowania (np. strona główna, logowanie, rejestracja, wejście do demo, ta strona): nazwa otwartej strony, domena, z&nbsp;której przychodzisz, język, rozmiar ekranu, adres IP oraz rodzaj przeglądarki i&nbsp;urządzenia. Nie obejmują ekranów po zalogowaniu ani w&nbsp;demo.</li>
+    {% endif %}
     {% if allow_demo %}
     <li>Demo: to, co wpiszesz w&nbsp;swojej kopii, i&nbsp;adres IP (limit liczby kopii). Nie wymaga adresu e-mail ani żadnych danych o&nbsp;Tobie, niczego nie wysyła i&nbsp;nie zbiera statystyk użytkowania. Nie wpisuj w&nbsp;nim prawdziwych danych innych osób.</li>
     {% endif %}
@@ -44,8 +53,11 @@
   <h2>3. Cele i&nbsp;podstawy prawne</h2>
   <ul>
     <li>Prowadzenie konta i&nbsp;rozliczeń mieszkania: wykonanie umowy (art.&nbsp;6 ust.&nbsp;1 lit.&nbsp;b RODO), a&nbsp;wobec danych mieszkańców także prawnie uzasadniony interes osoby prowadzącej mieszkanie w&nbsp;rozliczeniu najmu i&nbsp;mediów oraz w&nbsp;organizacji domu (lit.&nbsp;f).</li>
-    <li>Bezpieczeństwo serwisu (limity prób, dzienniki, kopie zapasowe): prawnie uzasadniony interes (lit.&nbsp;f).</li>
+    <li>Bezpieczeństwo serwisu (limity prób, {% if captcha %}ochrona rejestracji przed robotami, {% endif %}dzienniki, kopie zapasowe): prawnie uzasadniony interes (lit.&nbsp;f).</li>
     <li>Statystyki użytkowania (które funkcje są używane, co poprawić): prawnie uzasadniony interes operatora w&nbsp;rozwoju serwisu (lit.&nbsp;f); widzi je tylko administrator serwisu.</li>
+    {% if umami_website_id %}
+    <li>Statystyki odwiedzin (ile osób zagląda na strony serwisu i&nbsp;skąd): prawnie uzasadniony interes operatora w&nbsp;rozwoju serwisu (lit.&nbsp;f). Możesz się sprzeciwić: gdy włączysz w&nbsp;przeglądarce „Nie śledź” (Do Not Track) albo Global Privacy Control, Twoich odwiedzin nie liczymy.</li>
+    {% endif %}
     <li>Odpowiedź na Twoją wiadomość i&nbsp;poprawa serwisu na jej podstawie: prawnie uzasadniony interes operatora (lit.&nbsp;f).</li>
     <li>Powiadomienia przez Telegram i&nbsp;WhatsApp: Twoja zgoda (lit.&nbsp;a), którą cofasz, odłączając kanał w&nbsp;„Moje konto”.</li>
   </ul>
@@ -54,10 +66,25 @@
   <ul>
     <li>mikr.us: serwer i&nbsp;baza danych serwisu.</li>
     <li>OVH (poczta elektroniczna): wysyłka linków logowania i&nbsp;powiadomień e-mail, wiadomości od Ciebie do nas i&nbsp;odpowiedzi.</li>
+    {% if google_login %}
+    <li>Google: gdy wybierzesz „Kontynuuj z&nbsp;Google”, dowiaduje się, że logujesz się w&nbsp;naszym serwisie. Swoje dane przetwarza według własnej polityki prywatności.</li>
+    {% endif %}
+    {% if captcha %}
+    <li>Cloudflare: sprawdza na nasze zlecenie, czy formularza rejestracji nie wypełnia robot. Tych samych danych używa też jako ich administrator, żeby lepiej wykrywać roboty (<a href="https://www.cloudflare.com/turnstile-privacy-policy/" class="font-medium text-accent underline hover:text-brand">zasady Turnstile</a>).</li>
+    {% endif %}
+    {% if umami_website_id %}
+    <li>Umami (Umami Software, Inc., USA): liczy na nasze zlecenie odwiedziny stron, które działają bez logowania. Z&nbsp;adresu IP ustala przybliżone miejsce (np. kraj i&nbsp;miasto); w&nbsp;statystykach samego adresu nie zapisuje, może go mieć w&nbsp;dziennikach technicznych (<a href="https://umami.is/privacy" class="font-medium text-accent underline hover:text-brand">polityka prywatności Umami</a>).</li>
+    {% endif %}
     <li>Telegram i&nbsp;CallMeBot (WhatsApp): treść powiadomień, tylko gdy włączysz ten kanał.</li>
     <li>Inni członkowie mieszkania widzą Twoje imię, wspólne listy (np. zakupy, grafik) i&nbsp;to, co udostępniła osoba prowadząca mieszkanie. Rozliczenia wszystkich osób widzi ona i&nbsp;osoby, którym powierzyła prowadzenie mediów; Twoje nazwisko, telefon i&nbsp;e-mail widzi poza Tobą tylko ona.</li>
   </ul>
   <p>Telegram i&nbsp;CallMeBot mogą przetwarzać treść powiadomień poza Europejskim Obszarem Gospodarczym, także w&nbsp;krajach, które nie chronią danych tak jak RODO. Podstawą jest Twoja wyraźna zgoda (art.&nbsp;49 ust.&nbsp;1 lit.&nbsp;a RODO): wyrażasz ją, włączając kanał, a&nbsp;cofasz, odłączając go w&nbsp;„Moje konto”. Bez tych kanałów powiadomienia nadal przychodzą w&nbsp;aplikacji i&nbsp;e-mailem.</p>
+  {% if captcha %}
+  <p>Cloudflare może przetwarzać dane ze sprawdzenia przy rejestracji poza Europejskim Obszarem Gospodarczym, głównie w&nbsp;USA. Według swojej polityki prywatności opiera to na programie EU-U.S. Data Privacy Framework i&nbsp;standardowych klauzulach umownych.</p>
+  {% endif %}
+  {% if umami_website_id %}
+  <p>Umami może przetwarzać statystyki odwiedzin poza Europejskim Obszarem Gospodarczym, głównie w&nbsp;USA. Podstawą są standardowe klauzule umowne.</p>
+  {% endif %}
 
   <h2>5. Jak długo</h2>
   <ul>
@@ -69,6 +96,9 @@
     <li>Wiadomości do nas i&nbsp;odpowiedzi (w&nbsp;skrzynce operatora, także po usunięciu konta): dopóki są potrzebne do załatwienia sprawy; na Twoją prośbę usuniemy je wcześniej.</li>
     <li>Kopie zapasowe bazy: do 30 dni.</li>
     <li>Statystyki użytkowania: 180 dni; po usunięciu konta zostają bez powiązania z&nbsp;osobą.</li>
+    {% if umami_website_id %}
+    <li>Statystyki odwiedzin: 6&nbsp;miesięcy.</li>
+    {% endif %}
     {% if allow_demo %}
     <li>Demo: kopia i&nbsp;zapisany przy niej adres IP znikają, gdy zakończysz demo, a&nbsp;najpóźniej około 24 godzin od jego rozpoczęcia. W&nbsp;kopii zapasowej bazy mogą zostać do 30 dni.</li>
     {% endif %}
@@ -79,10 +109,10 @@
   <p>Masz prawo do dostępu do danych, ich sprostowania, usunięcia (konto usuwa się w&nbsp;„Moje konto”), ograniczenia przetwarzania, przeniesienia (np. raport PDF), sprzeciwu i&nbsp;cofnięcia zgody. Napisz na {% include "public/contact_link.html" with look="font-medium text-accent underline hover:text-brand" %} (w&nbsp;imieniu dziecka robi to rodzic albo opiekun). Możesz też złożyć skargę do Prezesa Urzędu Ochrony Danych Osobowych (uodo.gov.pl).</p>
 
   <h2>7. Ciasteczka</h2>
-  <p>Używamy tylko niezbędnych ciasteczek: <code>__Host-sessionid</code> (zalogowanie, do 30 dni{% if allow_demo %}; w&nbsp;demo do 24 godzin{% endif %}) i&nbsp;<code>csrftoken</code> (ochrona formularzy). Nie ma reklam ani skryptów zewnętrznych; statystyki użytkowania (punkt 3) nie zapisują własnych ciasteczek (przypisuje je do konta ciasteczko sesji). Wybrany język i&nbsp;motyw (jasny albo ciemny) zapamiętuje Twoja przeglądarka, a&nbsp;niewysłaną wiadomość do nas trzyma do zamknięcia karty. Adres e-mail podany przy logowaniu pamięta po to, żeby można było wpisać kod z&nbsp;wiadomości: do zalogowania, a&nbsp;najdalej do pierwszego otwarcia aplikacji po 15 minutach.</p>
+  <p>Używamy tylko niezbędnych ciasteczek: <code>__Host-sessionid</code> (zalogowanie, do 30 dni{% if allow_demo %}; w&nbsp;demo do 24 godzin{% endif %}){% if google_login %}, <code>__Host-google-login</code> (tylko po wybraniu „Kontynuuj z&nbsp;Google”, do 10 minut){% endif %} i&nbsp;<code>csrftoken</code> (ochrona formularzy). {% if captcha %}Nie ma reklam, a&nbsp;jedyny skrypt zewnętrzny (Cloudflare) wczytuje się dopiero przy wypełnianiu formularza rejestracji{% else %}Nie ma reklam ani skryptów zewnętrznych{% endif %}; statystyki użytkowania (punkt 3) nie zapisują własnych ciasteczek (przypisuje je do konta ciasteczko sesji){% if umami_website_id %}, a&nbsp;statystyki odwiedzin nie zapisują w&nbsp;Twojej przeglądarce niczego{% endif %}. Wybrany język i&nbsp;motyw (jasny albo ciemny) zapamiętuje Twoja przeglądarka, a&nbsp;niewysłaną wiadomość do nas trzyma do zamknięcia karty. Adres e-mail podany przy logowaniu pamięta po to, żeby można było wpisać kod z&nbsp;wiadomości: do zalogowania, a&nbsp;najdalej do pierwszego otwarcia aplikacji po 15 minutach.</p>
 
   <h2>8. Bezpieczeństwo</h2>
-  <p>Połączenie jest szyfrowane (HTTPS), logowanie odbywa się jednorazowym linkiem albo kodem z&nbsp;e-maila, bez hasła (w&nbsp;bazie tylko skrót), klucze WhatsApp są zaszyfrowane, a&nbsp;dostęp do danych mieszkania mają tylko jego członkowie; były mieszkaniec dopóty, dopóki osoba prowadząca nie odetnie mu dostępu.</p>
+  <p>Połączenie jest szyfrowane (HTTPS), logowanie odbywa się jednorazowym linkiem albo kodem z&nbsp;e-maila (w&nbsp;bazie tylko skrót){% if google_login %} albo przez Google{% endif %}, bez hasła, klucze WhatsApp są zaszyfrowane, a&nbsp;dostęp do danych mieszkania mają tylko jego członkowie; były mieszkaniec dopóty, dopóki osoba prowadząca nie odetnie mu dostępu.</p>
 
   <h2>9. Zmiany</h2>
   <p>O&nbsp;zmianie tej polityki poinformujemy w&nbsp;serwisie; aktualna wersja jest zawsze na tej stronie.</p>

@@ -144,8 +144,8 @@ SkillSpectorem i Snykiem (`snyk agent-scan`). Lista, wersje, instalacja i audyt:
 `/cytrus/mieszkownik`, gunicorn na porcie 20264 (IPv6 `[2a01:4f9:3a:2345::264]:20264`, IPv4
 `srv57.mikr.us:20264`). Baza: PostgreSQL mikr.us `mws03.mikr.us:53337` (baza i użytkownik
 `flatflow`). Poczta: `mail.zack264.mikr.dev:587` (STARTTLS). HTTPS: `https://mieszkownik.pl`
-(ten adres idzie do `SITE_URL`) i `https://www.mieszkownik.pl`: DNS w OVH, dalej proxy mikr.us przed
-portem 20264. Na razie tylko `prod`, bez `test`.
+(ten adres idzie do `SITE_URL`; `www.mieszkownik.pl` przekierowuje na niego aplikacja): DNS w OVH, dalej
+proxy mikr.us przed portem 20264. Na razie tylko `prod`, bez `test`.
 
 ### 1. Raz, jako root na VPS
 
@@ -218,6 +218,17 @@ nowe migracje: `backup_db.sh` do `~/backups/mieszkownik`; nieudana przerywa depl
 migracje, build, restart gunicorna, timery, smoke test (`smoke_live`: strona, API, statyka, SMTP,
 `SITE_URL` po HTTPS).
 
+**Sam restart** (strona się zawiesiła albo zmieniasz `backend/.env` na serwerze), bez bramki, budowania
+i wysyłki:
+
+```bash
+./deploy.sh prod --restart
+```
+
+Najpierw sprawdza konfigurację i połączenie z bazą (`check --deploy`, `migrate --check`; przy błędzie restartu
+nie ma i strona działa dalej na starych ustawieniach), potem restartuje gunicorna, włącza zatrzymane timery i robi smoke test. Po zmianie
+`.env` strażnik logów może przysłać maila „możliwe włamanie” z tym plikiem na liście: to Twoja zmiana.
+
 Nowe klucze `backend/.env` od pierwszego deployu (Etapy 6–14), dopisz przed `./deploy.sh prod`:
 
 - `FIELD_ENCRYPTION_KEYS=<nowy klucz Fernet>` — wymagany, bez niego `check --deploy` zatrzymuje
@@ -263,8 +274,7 @@ cd /cytrus/mieszkownik/backend
 .venv/bin/python manage.py shell -c "from apps.accounts.models import LinkRequest; print(LinkRequest.objects.order_by('-created_at').values_list('ip', flat=True).first())"
 ```
 
-Adres proxy zamiast telefonu: `NUM_PROXIES=2` i restart
-(`systemctl --user restart flatflow-prod`).
+Adres proxy zamiast telefonu: `NUM_PROXIES=2` i `./deploy.sh prod --restart`.
 
 Aplikacja na telefonie: otwórz `https://mieszkownik.pl/install`, zainstaluj ją i zaloguj się kodem z maila
 (link z maila otwiera przeglądarkę, a nie aplikację). Na iPhonie sprawdź też raport PDF.
@@ -369,7 +379,8 @@ Raz w miesiącu zrób deploy nawet bez zmian w kodzie: serwer dostaje wtedy najn
 1. Zobacz, co się dzieje (polecenie jest w mailu). Same odmowy (`Security: refused`, `rate limit`,
    `request limit`) znaczą, że zabezpieczenia działają: limit sam zatrzymuje natrętny adres co minutę.
 2. Zamknij wejście dla nowych: `ALLOW_PUBLIC_SIGNUP=False` i `ALLOW_DEMO=False` w `backend/.env`, potem
-   `systemctl --user restart flatflow-prod`. Kto ma konto, dalej się loguje.
+   `./deploy.sh prod --restart` (na serwerze: `systemctl --user restart flatflow-prod`). Kto ma konto, dalej
+   się loguje.
 3. Zapisz logi, zanim cokolwiek zmienisz:
    `journalctl --user -u 'flatflow-prod*' --since '<data> <godzina>' > ~/atak-<data>.log`.
 4. Do analizy z agentem AI dawaj same logi, nie bazę (dane ludzi), i pamiętaj, że część wpisów mógł
@@ -489,7 +500,7 @@ TELEGRAM_BOT_TOKEN=<token od BotFather>
 TELEGRAM_BOT_NAME=MieszkownikNaKrzywkaBot
 ```
 
-Potem `./deploy.sh prod`. Użytkownik: „Moje konto” → „Połącz z Telegramem” → w Telegramie „Start”
+Potem `./deploy.sh prod --restart`. Użytkownik: „Moje konto” → „Połącz z Telegramem” → w Telegramie „Start”
 → „Sprawdź połączenie”. Webhook nie jest potrzebny (aplikacja czyta wiadomości bota przez
 `getUpdates`); nie ustawiaj go, bo wyłącza `getUpdates`.
 
@@ -516,7 +527,7 @@ Dzięki temu Google szybciej znajdzie stronę, a Ty zobaczysz, na jakie hasła s
 1. [search.google.com/search-console](https://search.google.com/search-console) → „Prefiks URL” → adres
    z `SITE_URL` → metoda „Tag HTML”.
 2. Z tagu skopiuj sam kod z `content="…"` do `backend/.env`: `GOOGLE_SITE_VERIFICATION=<kod>`, potem
-   `./deploy.sh prod` i „Zweryfikuj”. Kod zostaje w `.env`: Google sprawdza go co jakiś czas.
+   `./deploy.sh prod --restart` i „Zweryfikuj”. Kod zostaje w `.env`: Google sprawdza go co jakiś czas.
 3. „Mapy witryn” → `sitemap.xml` → „Prześlij”, a w „Sprawdzenie adresu URL” poproś o zindeksowanie `/`
    i `/en/`.
 
@@ -536,3 +547,73 @@ mv /cytrus/flatflow /cytrus/mieszkownik
 
 Potem lokalnie `./deploy.sh prod`: zbuduje `.venv` od nowa i zapisze usługi z nową ścieżką. Powrót,
 dopóki nie było deployu: `mv` w drugą stronę i `systemctl --user start` tych samych czterech nazw.
+
+### 10. Logowanie przez Google (opcjonalne)
+
+Bez obu kluczy przycisku „Kontynuuj z Google” nie ma. Raz, na swoim koncie Google (nazwy z angielskiej
+wersji konsoli):
+
+1. [console.cloud.google.com](https://console.cloud.google.com) → nowy projekt „Mieszkownik” → „Google Auth
+   Platform” → „Get started”: nazwa `Mieszkownik`, Twój adres, „External”.
+2. „Audience” → „Publish app”. Prosimy tylko o adres e-mail, więc Google nie wymaga weryfikacji.
+3. „Clients” → „Create client” → „Web application”. „Authorized redirect URIs”:
+   `https://mieszkownik.pl/auth/google`, a do pracy lokalnej drugi:
+   `http://localhost:40088/auth/google`. Początek musi się zgadzać co do znaku z `SITE_URL`.
+4. Google pokaże identyfikator i sekret (cały sekret tylko raz). Do `backend/.env` na serwerze:
+
+```
+GOOGLE_CLIENT_ID=<…>.apps.googleusercontent.com
+GOOGLE_CLIENT_SECRET=<sekret>
+```
+
+Potem `./deploy.sh prod --restart`. Wyłączenie: puste oba klucze i restart; konta zostają, wchodzi się linkiem z maila.
+Nieudane próby są w logu z powodem: `Security: Google login refused (…)`; `invalid_client` znaczy zły
+sekret. Zły identyfikator (błąd 401) albo brakujący adres powrotu (błąd 400 `redirect_uri_mismatch`) Google
+pokazuje od razu na swojej stronie. Przy tym drugim wpisz adres z punktu 3 w „Authorized redirect URIs”, a nie w
+„Authorized JavaScript origins”; zmiana działa po kilku minutach.
+
+„Branding” (opcjonalnie): strona główna, polityka prywatności `https://mieszkownik.pl/prywatnosc` i domena
+`mieszkownik.pl`, potwierdzona w Search Console (krok 8) na tym samym koncie, potem „Verify branding”:
+zwykle kilka minut, czasem 2–3 dni robocze. Chodzi o nazwę i logo na ekranie Google; logowanie działa i
+bez tego.
+
+### 11. Ochrona rejestracji przed robotami (Cloudflare Turnstile, opcjonalna)
+
+Bez obu kluczy formularz działa jak dotąd. Plan darmowy wystarcza, a domena nie musi być w Cloudflare. Logowanie i
+„Kontynuuj z Google” nie mają tego sprawdzenia.
+
+1. [dash.cloudflare.com](https://dash.cloudflare.com/?to=/:account/turnstile) → „Turnstile” → „Add widget”:
+   nazwa `Mieszkownik`, „Hostname management”: `mieszkownik.pl`, „Widget mode”: „Managed”.
+2. Cloudflare pokaże dwa klucze. Do `backend/.env` na serwerze:
+
+```
+TURNSTILE_SITE_KEY=<site key>
+TURNSTILE_SECRET_KEY=<secret key>
+```
+
+3. `./deploy.sh prod --restart`. Linia `ok captcha` bez dopisku `skipped` znaczy, że sekret jest dobry.
+4. Załóż próbne konto. Zwykle nic nie widać; pole do kliknięcia pojawia się tylko wtedy, gdy Cloudflare ma
+   wątpliwości. W konsoli przeglądarki błąd `110200` znaczy, że domeny nie ma na liście z punktu 1, a
+   `400020`: zły `TURNSTILE_SITE_KEY`.
+
+Gdy Cloudflare ma awarię, rejestracja e-mailem nie działa, a strażnik logów pisze o tym maila. Wyłączenie: puste oba
+klucze i `./deploy.sh prod --restart`. Lokalnie zostaw je puste albo wpisz
+[klucze testowe](https://developers.cloudflare.com/turnstile/troubleshooting/testing/).
+
+### 12. Statystyki odwiedzin (Umami)
+
+Działają same po deployu: identyfikator strony jest w `config/settings.py`, a wyniki w
+[cloud.umami.is](https://cloud.umami.is). Liczą się tylko strony otwarte bez logowania (strona główna, prywatność,
+logowanie, rejestracja, wejście do demo, instalacja). Co ludzie robią po zalogowaniu, pokazuje dalej zakładka
+„Statystyki” w aplikacji.
+
+- Wizytę wysyła nasz kod (`frontend/src/lib/visits.ts`), nie skrypt Umami, więc **nie wklejaj ich tagu `<script>`**:
+  zablokuje go CSP, a z wyjątkiem w CSP obcy skrypt działałby na stronie z sesją użytkownika.
+- Wyłączenie albo inna strona: `UMAMI_WEBSITE_ID=` (puste albo nowy identyfikator) w `backend/.env` i
+  `./deploy.sh prod --restart`. Lokalnie (`DEBUG=True`) nic się nie liczy.
+- Własne wizyty: włącz w swojej przeglądarce „Nie śledź” (Do Not Track) albo Global Privacy Control. Safari nie ma
+  żadnej z tych opcji.
+- Polityka prywatności podaje 6 miesięcy, czyli [plan darmowy](https://umami.is/pricing). Przy płatnym planie popraw ten
+  okres w `privacy.pl.html` i `privacy.en.html`.
+- Licznik stanął? Umami mogło zmienić adres [API](https://docs.umami.is/docs/api/sending-stats): jest w `visits.ts`, a
+  jego host także w `config/settings.py`.

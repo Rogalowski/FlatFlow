@@ -32,6 +32,7 @@ export const router = createRouter({
     { path: '/demo', name: 'demo', component: () => import('@/views/DemoView.vue'), meta: { public: true, title: 'demo.try' } },
     { path: '/install', name: 'install', component: () => import('@/views/InstallView.vue'), meta: { public: true, title: 'install.title' } },
     { path: '/auth/magic', name: 'magic', component: () => import('@/views/MagicView.vue'), meta: { public: true, title: 'auth.logIn' } },
+    { path: '/auth/google', name: 'google', component: () => import('@/views/GoogleView.vue'), meta: { public: true, title: 'auth.logIn' } },
     { path: '/auth/delete', name: 'delete-account', component: () => import('@/views/DeleteAccountView.vue'), meta: { public: true, title: 'account.delete' } },
     {
       path: '/',

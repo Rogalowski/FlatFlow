@@ -5,9 +5,11 @@
 {% endfor %}{% endif %}{% if counts.errors %}- server errors (log entries): {{ counts.errors }}
 {% endif %}{% if counts.tasks %}- failed background tasks (reminders, sending, backup): {{ counts.tasks }}
 {% endif %}{% if counts.closed %}- sign-up or the demo closed by the limit of the whole server: {{ counts.closed }}
+{% endif %}{% if counts.captcha %}- nobody can sign up by e-mail, Cloudflare does not check for robots (the reason is in the log; README, „Serwer”, step 11): {{ counts.captcha }}
 {% endif %}{% if counts.floods %}- waves of requests from one address, stopped until the end of the minute: {{ counts.floods }}
 {% endif %}{% if counts.limits %}- limits exceeded (login, sign-up, invitations, demo): {{ counts.limits }}
-{% endif %}{% if counts.links %}- wrong, used or expired links and codes from mails: {{ counts.links }}
+{% endif %}{% if counts.bots %}- sign-ups stopped as robots (Cloudflare): {{ counts.bots }}
+{% endif %}{% if counts.links %}- refused logins (wrong, used or expired links and codes from mails, Google): {{ counts.links }}
 {% endif %}{% if counts.refused %}- attempts to reach other people's data or without permission: {{ counts.refused }}
 {% endif %}{% if counts.forms %}- forms sent from outside the site: {{ counts.forms }}
 {% endif %}

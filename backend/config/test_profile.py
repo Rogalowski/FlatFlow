@@ -34,6 +34,11 @@ TEST_ENV = {
     "DONATE_URL": "",
     "CONTACT_EMAIL": "kontakt@example.com",
     "GOOGLE_SITE_VERIFICATION": "",
+    "GOOGLE_CLIENT_ID": "",
+    "GOOGLE_CLIENT_SECRET": "",
+    "TURNSTILE_SITE_KEY": "",
+    "TURNSTILE_SECRET_KEY": "",
+    "UMAMI_WEBSITE_ID": "",
     "TELEGRAM_BOT_TOKEN": "",
     "TELEGRAM_BOT_NAME": "",
     # base64 of 32 ASCII "0" characters: a valid Fernet key, never a real one

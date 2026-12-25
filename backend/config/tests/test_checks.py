@@ -43,6 +43,8 @@ def test_server_settings_pass() -> None:
         "ALLOW_PUBLIC_SIGNUP": True,
         "FIELD_ENCRYPTION_KEYS": ["CHANGE_ME"],
         "DONATE_URL": "buycoffee.to/mieszkownik",
+        "GOOGLE_CLIENT_ID": "123.apps.googleusercontent.com",
+        "TURNSTILE_SITE_KEY": "0x4AAA",
     }
 )
 def test_each_misconfiguration_is_reported() -> None:
@@ -56,6 +58,8 @@ def test_each_misconfiguration_is_reported() -> None:
         "flatflow.E007",
         "flatflow.E008",
         "flatflow.E009",
+        "flatflow.E010",
+        "flatflow.E011",
         "flatflow.W001",
     }
 

@@ -4,7 +4,7 @@
 {% block privacy_label %}Polityka prywatności{% endblock %}
 {% block donate_label %}Postaw kawę{% endblock %}
 {% block install_label %}Zainstaluj aplikację{% endblock %}
-{% block author %}Zrobione przez Jacka Rogowskiego{% endblock %}
+{% block author %}Stworzone przez Jacka Rogowskiego{% endblock %}
 {% block contact %}{% include "public/contact_link.html" with look="hover:text-white" label="Kontakt" %}{% endblock %}
 {% block nav_links %}
 <a href="#dla-kogo" class="hidden rounded-lg px-2.5 py-1.5 font-medium text-muted hover:text-brand md:inline">Dla kogo</a>
@@ -169,7 +169,7 @@
       <p class="mt-5 max-w-prose text-pretty text-ink/80">Nazwisko, telefon i&nbsp;e-mail mieszkańca widzą tylko ta osoba i&nbsp;osoba, która prowadzi mieszkanie. Tam, gdzie koszty się dzieli, ona też decyduje, czy mieszkańcy widzą nawzajem swoje rachunki i&nbsp;czynsze; domyślnie każdy widzi tylko swoje. W&nbsp;rodzinie wszyscy widzą wspólne koszty. Po usunięciu konta w&nbsp;historii zostaje samo imię z&nbsp;dopiskiem „usunięty użytkownik”. Szczegóły w&nbsp;<a href="{{ privacy_url }}" class="font-medium text-accent underline hover:text-brand">polityce prywatności</a>.</p>
     </div>
     <ul class="divide-y divide-line">
-      <li class="flex gap-4 py-5 first:pt-0 last:pb-0"><span class="shrink-0 text-accent">{% include "public/icon.html" with name="shield" %}</span><div><p class="font-semibold">Bez haseł</p><p class="mt-1 text-muted">Logujesz się jednorazowym linkiem z&nbsp;e-maila, ważnym 15 minut. Połączenie jest szyfrowane.</p></div></li>
+      <li class="flex gap-4 py-5 first:pt-0 last:pb-0"><span class="shrink-0 text-accent">{% include "public/icon.html" with name="shield" %}</span><div><p class="font-semibold">Bez haseł</p><p class="mt-1 text-muted">Logujesz się jednorazowym linkiem z&nbsp;e-maila, ważnym 15 minut{% if google_login %}, albo przez Google{% endif %}. Połączenie jest szyfrowane.</p></div></li>
       <li class="flex gap-4 py-5 first:pt-0 last:pb-0"><span class="shrink-0 text-accent">{% include "public/icon.html" with name="phone" %}</span><div><p class="font-semibold">Na każdym ekranie</p><p class="mt-1 text-muted">W&nbsp;przeglądarce telefonu i&nbsp;komputera albo jako aplikacja z&nbsp;własną ikoną. <a href="{{ install_url }}" class="font-medium text-accent underline hover:text-brand">Jak ją zainstalować</a></p></div></li>
       <li class="flex gap-4 py-5 first:pt-0 last:pb-0"><span class="shrink-0 text-accent">{% include "public/icon.html" with name="languages" %}</span><div><p class="font-semibold">Polski i&nbsp;angielski</p><p class="mt-1 text-muted">Każdy wybiera swój język i&nbsp;w&nbsp;nim dostaje e-maile i&nbsp;PDF, także współlokator z&nbsp;Erasmusa.</p></div></li>
     </ul>

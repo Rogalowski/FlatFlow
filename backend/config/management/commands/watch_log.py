@@ -40,13 +40,17 @@ SERIOUS = {
     "errors": r"Traceback \(most recent call last\):|\[[^\]]+\] \[\d+\] \[(?:ERROR|CRITICAL)\] ",
     "tasks": r"\S+\.service: Failed with result ",  # systemd about a timer's command
     "closed": r"Security: (?:sign-up|demo) limit of the server ",
+    # Nobody can sign up by e-mail: a wrong secret of Turnstile, or Cloudflare does not answer
+    "captcha": r"Security: captcha not checked ",
     "programs": r"Security: the web process tried to start a program",  # config/wsgi.py
 }
 SUSPICIOUS = {
     "limits": r"Security: (?:rate|daily invitation) limit ",
     "floods": r"Security: request limit ",  # config/middleware.py
-    # The links and the codes from the mails
-    "links": r"Security: (?:(?:unknown, used or expired link|link) token|(?:wrong )?login code) ",
+    "bots": r"Security: captcha refused ",
+    # The links and the codes from the mails, the ways back from Google
+    "links": r"Security: (?:(?:unknown, used or expired link|link) token|(?:wrong )?login code"
+    r"|Google login) ",
     # Django about a refused CSRF check; elsewhere it is the noise of scanners
     "forms": r"Forbidden \(.+\): /api/",
     "refused": r"Security: refused ",

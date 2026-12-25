@@ -218,6 +218,95 @@
         }
       }
     },
+    "/api/auth/google/start/": {
+      "post": {
+        "operationId": "apps_accounts_api_google_start",
+        "summary": "Google Start",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoogleStartOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "Google's address for one attempt; the cookie ties the way back to this browser.",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/auth/google/": {
+      "post": {
+        "operationId": "apps_accounts_api_google_login",
+        "summary": "Google Login",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoogleOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "The way back from Google: a session, or a ticket for a new account.",
+        "tags": [
+          "auth"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GoogleIn"
+              }
+            }
+          },
+          "required": true
+        }
+      }
+    },
+    "/api/auth/google/signup/": {
+      "post": {
+        "operationId": "apps_accounts_api_google_signup",
+        "summary": "Google Signup",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "A new account for the address Google has just proved: no mail to wait for.",
+        "tags": [
+          "auth"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GoogleSignupIn"
+              }
+            }
+          },
+          "required": true
+        }
+      }
+    },
     "/api/auth/me/": {
       "get": {
         "operationId": "apps_accounts_api_me",
@@ -5588,6 +5677,14 @@
             "title": "Allow Demo",
             "type": "boolean"
           },
+          "google_login": {
+            "title": "Google Login",
+            "type": "boolean"
+          },
+          "turnstile_site_key": {
+            "title": "Turnstile Site Key",
+            "type": "string"
+          },
           "languages": {
             "items": {
               "type": "string"
@@ -5608,6 +5705,8 @@
           "app_name",
           "allow_public_signup",
           "allow_demo",
+          "google_login",
+          "turnstile_site_key",
           "languages",
           "donate_url",
           "contact_email"
@@ -5883,6 +5982,7 @@
         "type": "string"
       },
       "SignupIn": {
+        "description": "``captcha``: the token of Cloudflare Turnstile, needed when the server has its keys.",
         "properties": {
           "email": {
             "maxLength": 254,
@@ -5915,6 +6015,12 @@
               }
             ],
             "title": "Challenge"
+          },
+          "captcha": {
+            "default": "",
+            "maxLength": 2048,
+            "title": "Captcha",
+            "type": "string"
           }
         },
         "required": [
@@ -5936,6 +6042,118 @@
           }
         },
         "title": "DemoIn",
+        "type": "object"
+      },
+      "GoogleStartOut": {
+        "description": "``url``: Google's login page, where the browser goes now.",
+        "properties": {
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url"
+        ],
+        "title": "GoogleStartOut",
+        "type": "object"
+      },
+      "GoogleNewOut": {
+        "properties": {
+          "email": {
+            "title": "Email",
+            "type": "string"
+          },
+          "ticket": {
+            "title": "Ticket",
+            "type": "string"
+          }
+        },
+        "required": [
+          "email",
+          "ticket"
+        ],
+        "title": "GoogleNewOut",
+        "type": "object"
+      },
+      "GoogleOut": {
+        "description": "``me``: logged in. ``new``: no account with this address yet; the page asks for a name and\nsends it with the ``ticket`` (``GoogleSignupIn``).",
+        "properties": {
+          "me": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MeOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "new": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GoogleNewOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "title": "GoogleOut",
+        "type": "object"
+      },
+      "GoogleIn": {
+        "description": "What Google added to our address on the way back.",
+        "properties": {
+          "code": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Code",
+            "type": "string"
+          },
+          "state": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "state"
+        ],
+        "title": "GoogleIn",
+        "type": "object"
+      },
+      "GoogleSignupIn": {
+        "properties": {
+          "ticket": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Ticket",
+            "type": "string"
+          },
+          "display_name": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Display Name",
+            "type": "string"
+          },
+          "preferred_language": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Language"
+              }
+            ],
+            "default": "pl"
+          }
+        },
+        "required": [
+          "ticket",
+          "display_name"
+        ],
+        "title": "GoogleSignupIn",
         "type": "object"
       },
       "MePatch": {

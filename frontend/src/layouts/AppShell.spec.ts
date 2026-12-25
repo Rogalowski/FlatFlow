@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import AppShell from '@/layouts/AppShell.vue'
 import { useSessionStore } from '@/stores/session'
 import { CONFIG, ME, membership, signIn } from '@/test/fixtures'
-import { freshPinia, mountApp } from '@/test/mount'
+import { freshPinia, mountApp, settle } from '@/test/mount'
 import { answers, requests } from '@/test/setup'
 
 beforeEach(() => {
@@ -36,7 +36,33 @@ describe('the app shell', () => {
     expect(side!.findAll('a').map((a) => a.text())).toEqual(['Pulpit', 'Zakupy', 'Serwis', 'Raporty', 'Ustawienia'])
     expect(bar!.findAll('a').map((a) => a.text())).toEqual(['Pulpit', 'Zakupy', 'Serwis'])
     await bar!.get('button[aria-haspopup="menu"]').trigger('click')
-    expect(bar!.findAll('li').map((li) => li.text())).toEqual(['Raporty', 'Ustawienia', 'Moje konto', 'Kontakt', 'Zainstaluj aplikację', 'Ciemny motyw', 'Wyloguj'])
+    // The other sections look and work like those in the bar; what is not a section stands apart
+    expect(bar!.findAll('a').map((a) => a.text())).toEqual(['Pulpit', 'Zakupy', 'Serwis', 'Raporty', 'Ustawienia'])
+    const rest = bar!.findAll('li')
+    expect(rest.map((li) => li.text())).toEqual(['Moje konto', 'Kontakt', 'Zainstaluj aplikację', 'Ciemny motyw', 'Wyloguj'])
+    expect(rest.every((li) => li.find('svg').exists())).toBe(true)
+    await bar!.findAll('a').at(-1)!.trigger('click')
+    expect(bar!.findAll('li')).toHaveLength(0)
+  })
+
+  it('says whose account it is and in which language, also on a phone', async () => {
+    const pinia = freshPinia()
+    signIn(pinia)
+    const wrapper = await mountApp(AppShell, {}, pinia)
+    const account = wrapper.get('header button[title="Moje konto"]')
+    expect(account.text()).toBe(ME.display_name)
+    expect(account.attributes('aria-label')).toBe(`Moje konto: ${ME.display_name}`)
+
+    const language = wrapper.findAll('header button').find((b) => b.text().startsWith('Język:'))!
+    expect(language.text()).toMatch(/PL$/)
+    await language.trigger('click')
+    const [polish, english] = wrapper.findAll('header li button')
+    expect([polish!.text(), polish!.attributes('aria-current')]).toEqual(['Polski', 'true'])
+    expect([english!.text(), english!.attributes('aria-current')]).toEqual(['English', undefined])
+    answers.set('PATCH /api/auth/me/', { ...ME, preferred_language: 'en' })
+    await english!.trigger('click')
+    await settle()
+    expect(requests.at(-1)).toMatchObject({ method: 'PATCH', body: { preferred_language: 'en' } })
   })
 
   it('switches the dark theme from the side bar and keeps the choice on the device', async () => {

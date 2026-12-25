@@ -51,6 +51,7 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    "config.middleware.WithoutWwwMiddleware",
     # Content-Security-Policy with a nonce per response (SECURE_CSP below; B2 of stage 9)
     "django.middleware.csp.ContentSecurityPolicyMiddleware",
     "config.middleware.PermissionsPolicyMiddleware",
@@ -127,6 +128,17 @@ DJANGO_VITE = {
 # and the HMR socket of the Vite dev server as well (its injected <style> takes the nonce from the
 # csp-nonce meta tag)
 _VITE_DEV = [f"http://localhost:{VITE_DEV_SERVER_PORT}"] if DEBUG else []
+# Cloudflare Turnstile on the sign-up form (G10 of stage 16); both empty = no check. Its script
+# comes with our nonce; the check itself runs in a frame of Cloudflare
+TURNSTILE_SITE_KEY = env("TURNSTILE_SITE_KEY", default="").strip()
+TURNSTILE_SECRET_KEY = env("TURNSTILE_SECRET_KEY", default="").strip()
+_TURNSTILE = ["https://challenges.cloudflare.com"] if TURNSTILE_SITE_KEY else []
+# Umami Cloud counts the visits to the pages open without a login (G13 of stage 16): the id of our
+# site there, which every visitor may see; empty = off, as in development
+UMAMI_WEBSITE_ID = (
+    "" if DEBUG else env("UMAMI_WEBSITE_ID", default="a01e45e7-6f96-4a18-a5da-6db90e02f29c").strip()
+)
+_UMAMI = ["https://gateway.umami.is"] if UMAMI_WEBSITE_ID else []
 SECURE_CSP = {
     "default-src": [CSP.SELF],
     "script-src": [CSP.SELF, CSP.NONCE, *_VITE_DEV],
@@ -137,7 +149,9 @@ SECURE_CSP = {
         CSP.SELF,
         *_VITE_DEV,
         *([f"ws://localhost:{VITE_DEV_SERVER_PORT}"] if DEBUG else []),
+        *_UMAMI,
     ],
+    "frame-src": [CSP.SELF, *_TURNSTILE],
     "frame-ancestors": [CSP.NONE],
     "base-uri": [CSP.SELF],
     "form-action": [CSP.SELF],
@@ -244,6 +258,11 @@ DONATE_URL = env("DONATE_URL", default="").strip()
 CONTACT_EMAIL = env("CONTACT_EMAIL", default="").strip() or "kontakt@mieszkownik.pl"
 # The code from Google Search Console ("HTML tag"): proves there that the site is ours
 GOOGLE_SITE_VERIFICATION = env("GOOGLE_SITE_VERIFICATION", default="").strip()
+
+# Login with Google (stage 16): an OAuth client from Google Cloud; both empty = no button. Its
+# redirect address is SITE_URL + /auth/google
+GOOGLE_CLIENT_ID = env("GOOGLE_CLIENT_ID", default="").strip()
+GOOGLE_CLIENT_SECRET = env("GOOGLE_CLIENT_SECRET", default="").strip()
 
 # Telegram bot of the notifications (K3 of stage 7): both empty = the channel is off
 TELEGRAM_BOT_TOKEN = env("TELEGRAM_BOT_TOKEN", default="")

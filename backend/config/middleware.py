@@ -1,14 +1,16 @@
 """What Django does not do itself: limits of the request body and of the number of requests (S5 and
-S21 of docs/SECURITY_AUDIT.md) and the ``Permissions-Policy`` header (B11 of stage 9)."""
+S21 of docs/SECURITY_AUDIT.md), one address of the site (G14 of stage 16) and the
+``Permissions-Policy`` header (B11 of stage 9)."""
 
 import logging
 import mmap
 import struct
 import time
 from collections.abc import Callable
+from urllib.parse import urlsplit
 
 from django.conf import settings
-from django.http import HttpRequest, HttpResponse, JsonResponse
+from django.http import HttpRequest, HttpResponse, HttpResponsePermanentRedirect, JsonResponse
 
 from apps.accounts.services import client_ip, network_of
 
@@ -35,6 +37,21 @@ TOO_MANY = (
 SLOT = struct.Struct("II")
 SLOTS = 2**16
 POINTS = mmap.mmap(-1, SLOTS * SLOT.size)
+
+
+class WithoutWwwMiddleware:
+    """From ``www.`` to the same page of ``SITE_URL``, where the links in our mails lead. A session
+    and an attempt to log in with Google belong to one host, so a second one only gets in the
+    way."""
+
+    def __init__(self, get_response: Callable[[HttpRequest], HttpResponse]) -> None:
+        self.get_response = get_response
+
+    def __call__(self, request: HttpRequest) -> HttpResponse:
+        host = str(request.META.get("HTTP_HOST", "")).lower()
+        if host == f"www.{urlsplit(settings.SITE_URL).netloc}":
+            return HttpResponsePermanentRedirect(settings.SITE_URL + request.get_full_path())
+        return self.get_response(request)
 
 
 class RequestSizeMiddleware:

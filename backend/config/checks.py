@@ -59,6 +59,8 @@ def check_server_settings(**kwargs: Any) -> list[CheckMessage]:
     mail_options = settings.MAILERS["default"].get("OPTIONS")
     secrets = {
         "SECRET_KEY": settings.SECRET_KEY,
+        "GOOGLE_CLIENT_SECRET": settings.GOOGLE_CLIENT_SECRET,
+        "TURNSTILE_SECRET_KEY": settings.TURNSTILE_SECRET_KEY,
         "the DATABASE_URL password": settings.DATABASES["default"].get("PASSWORD"),
         "EMAIL_HOST_PASSWORD": mail_options.get("password")
         if isinstance(mail_options, dict)
@@ -78,6 +80,24 @@ def check_server_settings(**kwargs: Any) -> list[CheckMessage]:
                 "DONATE_URL is not an https address: every page would show a broken link.",
                 hint="DONATE_URL=https://... or empty (no link)",
                 id="flatflow.E009",
+            )
+        )
+    if bool(settings.GOOGLE_CLIENT_ID) != bool(settings.GOOGLE_CLIENT_SECRET):
+        messages.append(
+            Error(
+                "Only one of GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET is set: there would be no "
+                "login with Google.",
+                hint="both from Google Cloud (README, server, step 10) or both empty",
+                id="flatflow.E010",
+            )
+        )
+    if bool(settings.TURNSTILE_SITE_KEY) != bool(settings.TURNSTILE_SECRET_KEY):
+        messages.append(
+            Error(
+                "Only one of TURNSTILE_SITE_KEY and TURNSTILE_SECRET_KEY is set: nothing would "
+                "keep bots off the sign-up form.",
+                hint="both from Cloudflare (README, server, step 11) or both empty",
+                id="flatflow.E011",
             )
         )
     if parseaddr(settings.DEFAULT_FROM_EMAIL)[1].rpartition("@")[2] in ("", "localhost"):

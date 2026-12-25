@@ -27,8 +27,8 @@ export default defineConfig({
     // Does not empty dist in this repo: Node 24.1 fs.rmSync silently keeps a folder whose path
     // has a non-ASCII character (the em dash), so `pnpm build` removes dist first (fs.promises.rm)
     emptyOutDir: true,
-    // The app, and the stylesheet of the public pages rendered by Django (stage 9)
-    rolldownOptions: { input: ['src/main.ts', 'src/styles/public.css'] },
+    // The app, and the stylesheet and the visit counter of the public pages rendered by Django
+    rolldownOptions: { input: ['src/main.ts', 'src/styles/public.css', 'src/public.ts'] },
   },
   test: {
     environment: 'jsdom',

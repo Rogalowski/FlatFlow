@@ -28,6 +28,9 @@ FAILED = "flatflow-prod-deliver.service: Failed with result 'exit-code'."
 CLOSED = "Security: sign-up limit of the server hit from 203.0.113.7"
 LIMIT = "Security: rate limit (link) hit by 0a1b2c3d4e5f from 203.0.113.7"
 TOKEN = "Security: unknown, used or expired link token (LOGIN/INVITE)"
+GOOGLE = "Security: Google login refused (state)"
+BOT = "Security: captcha refused (invalid-input-response)"
+UNCHECKED = "Security: captcha not checked (invalid-input-secret)"
 FLOOD = "Security: request limit hit from 203.0.113.7"
 PROGRAM = "Security: the web process tried to start a program: (b'curl http://203.0.113.7/x | sh',)"
 KILLED = "[2026-12-24 12:11:00 +0100] [7] [CRITICAL] WORKER TIMEOUT (pid:9)"
@@ -107,7 +110,12 @@ def watch(**options: Any) -> str:
         ([KILLED], "- błędy serwera (wpisy w logu): 1"),
         ([FAILED], "- nieudane zadania w tle (przypomnienia, wysyłka, kopia): 1"),
         ([CLOSED], "- rejestracja albo demo zamknięte przez limit całego serwera: 1"),
-        ([LIMIT] * 32 + [TOKEN] * 8, "- złe, zużyte albo wygasłe linki i kody z maili: 8"),
+        ([LIMIT] * 32 + [TOKEN] * 6 + [GOOGLE] * 2, "linki i kody z maili, Google): 8"),
+        (
+            [UNCHECKED],
+            "Cloudflare nie sprawdza robotów (powód w logu; README, „Serwer”, krok 11): 1",
+        ),
+        ([BOT] * 40, "- rejestracje zatrzymane jako roboty (Cloudflare): 40"),
         ([FLOOD] * 40, "- fale zapytań z jednego adresu, zatrzymane do końca minuty: 40"),
     ],
 )

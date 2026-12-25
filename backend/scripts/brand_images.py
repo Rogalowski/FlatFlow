@@ -184,7 +184,7 @@ def windows_path(mark: King) -> str:
 
 
 def paths(mark: King, first: str, background: str) -> str:
-    """The ``first`` house has the colour of the text, the moustache that of the ``background``."""
+    """The ``first`` house has a colour of its own, the moustache that of the ``background``."""
     one, two = mark.walls()
     shapes = [
         (corner_path(mark.crown_corners()), YELLOW),
@@ -322,7 +322,7 @@ def main() -> None:
     (OUT / "site.webmanifest").write_text(
         json.dumps(manifest, indent=2) + "\n", encoding="utf-8", newline="\n"
     )
-    print(paths(LOGO, "currentColor", "var(--color-surface)"))
+    print(paths(LOGO, "var(--color-mark)", "var(--color-surface)"))
     print(f"Wrote the brand images to {OUT}")
 
 

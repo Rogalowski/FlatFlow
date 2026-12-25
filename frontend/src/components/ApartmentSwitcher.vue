@@ -66,15 +66,16 @@ function amountText(card: Card): string {
     <template #trigger="{ toggle, open }">
       <button
         type="button"
-        class="field flex max-w-52 min-w-0 items-center gap-2 py-1.5 text-left sm:max-w-72"
+        class="field flex h-9 max-w-52 min-w-0 items-center gap-1 px-2 py-0 text-left sm:max-w-72 md:gap-2 md:px-3"
         :aria-expanded="open"
         @click="toggle"
       >
-        <Building2 class="size-4 shrink-0 text-accent" aria-hidden="true" />
+        <Building2 class="hidden size-4 shrink-0 text-accent md:block" aria-hidden="true" />
         <span class="sr-only">{{ t('shell.apartments') }}:</span>
-        <span class="truncate">{{ current?.name ?? t('shell.apartments') }}</span>
-        <span v-if="current" class="hidden shrink-0 text-xs text-muted sm:inline">{{ t(roleKey(current)) }}</span>
-        <ChevronDown class="ml-auto size-4 shrink-0 text-muted" aria-hidden="true" />
+        <!-- On a phone a long name takes two small lines instead of losing its end -->
+        <span class="text-xs/tight font-medium max-md:line-clamp-2 max-md:wrap-break-word max-md:hyphens-auto md:truncate md:text-sm md:font-normal">{{ current?.name ?? t('shell.apartments') }}</span>
+        <span v-if="current" class="hidden shrink-0 text-xs text-muted lg:inline">{{ t(roleKey(current)) }}</span>
+        <ChevronDown class="ml-auto size-4 shrink-0 text-muted max-[24rem]:hidden" aria-hidden="true" />
       </button>
     </template>
     <template #default="{ close }">

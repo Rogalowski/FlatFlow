@@ -14,6 +14,7 @@ from django.templatetags.static import static
 from django.utils.safestring import SafeString, mark_safe
 from django.views.decorators.http import require_safe
 
+from apps.accounts import google, turnstile
 from config.views import spa
 
 # (page, language) -> path; the sitemap and the hreflang links come from here
@@ -93,9 +94,12 @@ def _page(request: HttpRequest, page: str, language: str) -> HttpResponse:
         "signed_in": request.user.is_authenticated,
         "allow_signup": settings.ALLOW_PUBLIC_SIGNUP,
         "allow_demo": settings.ALLOW_DEMO,
+        "google_login": google.enabled(),
+        "captcha": turnstile.enabled(),
         "donate_url": settings.DONATE_URL,
         "contact_email": settings.CONTACT_EMAIL,
         "google_verification": settings.GOOGLE_SITE_VERIFICATION,
+        "umami_website_id": settings.UMAMI_WEBSITE_ID,
         "structured_data": _structured_data(language, description) if page == "home" else "",
         "og_image": site + static("og-image.jpg" if language == "pl" else "og-image-en.jpg"),
     }
