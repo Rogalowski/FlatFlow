@@ -137,9 +137,13 @@ def test_every_page_says_how_to_install_the_app_and_who_made_it(
         page = client.get(path).content.decode()
         assert page.count(f'href="/install?lang={language}"') == links, path
         footer = page[page.index("<footer") :]
-        assert '<a href="https://mikr.us" target="_blank" rel="noopener noreferrer"' in footer
-        assert "Powered by Mikrus</a>" in footer
-        assert f"<span>{author}</span>" in footer, path
+        for address, label in (
+            ("https://mikr.us", "Powered by Mikrus"),
+            ("https://jrogow.mikrus.dev", author),
+        ):
+            link = f'<a href="{address}" target="_blank" rel="noopener noreferrer"'
+            assert link in footer, path
+            assert f">{label}</a>" in footer, path
 
 
 def test_the_app_can_be_installed(settings: Settings) -> None:

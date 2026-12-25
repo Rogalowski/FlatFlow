@@ -18846,7 +18846,7 @@
       "file_type": "code",
       "norm_label": "test_no_page_shows_oversized_icons_before_its_stylesheet()",
       "source_file": "backend/config/tests/test_public.py",
-      "source_location": "L227"
+      "source_location": "L231"
     },
     {
       "id": "backend_config_tests_test_public_test_robots_sitemap_and_favicon",
@@ -18858,7 +18858,7 @@
       "file_type": "code",
       "norm_label": "test_robots_sitemap_and_favicon()",
       "source_file": "backend/config/tests/test_public.py",
-      "source_location": "L275"
+      "source_location": "L279"
     },
     {
       "id": "backend_config_tests_test_public_test_signup_and_the_english_pages",
@@ -18882,7 +18882,7 @@
       "file_type": "code",
       "norm_label": "test_the_app_can_be_installed()",
       "source_file": "backend/config/tests/test_public.py",
-      "source_location": "L145"
+      "source_location": "L149"
     },
     {
       "id": "backend_config_tests_test_public_test_the_demo_is_offered_only_when_it_is_on",
@@ -18894,7 +18894,7 @@
       "file_type": "code",
       "norm_label": "test_the_demo_is_offered_only_when_it_is_on()",
       "source_file": "backend/config/tests/test_public.py",
-      "source_location": "L200"
+      "source_location": "L204"
     },
     {
       "id": "backend_config_tests_test_public_test_the_donation_link_only_when_configured",
@@ -18918,7 +18918,7 @@
       "file_type": "code",
       "norm_label": "test_the_home_page_tells_search_engines_what_it_is()",
       "source_file": "backend/config/tests/test_public.py",
-      "source_location": "L243"
+      "source_location": "L247"
     },
     {
       "id": "backend_config_tests_test_public_test_the_policy_tells_about_cloudflare_only_when_it_checks_sign_ups",
@@ -18930,7 +18930,7 @@
       "file_type": "code",
       "norm_label": "test_the_policy_tells_about_cloudflare_only_when_it_checks_sign_ups()",
       "source_file": "backend/config/tests/test_public.py",
-      "source_location": "L170"
+      "source_location": "L174"
     },
     {
       "id": "backend_config_tests_test_public_test_the_policy_tells_about_google_only_when_it_is_on",
@@ -18942,7 +18942,7 @@
       "file_type": "code",
       "norm_label": "test_the_policy_tells_about_google_only_when_it_is_on()",
       "source_file": "backend/config/tests/test_public.py",
-      "source_location": "L159"
+      "source_location": "L163"
     },
     {
       "id": "backend_config_tests_test_public_test_the_privacy_policy_in_both_languages",
@@ -18966,7 +18966,7 @@
       "file_type": "code",
       "norm_label": "test_titles_and_descriptions_fit_in_the_search_results()",
       "source_file": "backend/config/tests/test_public.py",
-      "source_location": "L269"
+      "source_location": "L273"
     },
     {
       "id": "backend_config_tests_test_public_test_visits_are_counted_only_with_the_id_of_umami_and_the_policy_says_so",
@@ -18978,7 +18978,7 @@
       "file_type": "code",
       "norm_label": "test_visits_are_counted_only_with_the_id_of_umami_and_the_policy_says_so()",
       "source_file": "backend/config/tests/test_public.py",
-      "source_location": "L182"
+      "source_location": "L186"
     },
     {
       "id": "backend_apps_accounts_naming_person_name",
@@ -46115,7 +46115,7 @@
       "source_location": "L1"
     },
     {
-      "id": "backend_config_tests_test_public_rationale_146",
+      "id": "backend_config_tests_test_public_rationale_150",
       "label": "The browser offers it only with these fields and icons (stage 15).",
       "_origin": "ast",
       "community": 43,
@@ -46123,10 +46123,10 @@
       "file_type": "rationale",
       "norm_label": "the browser offers it only with these fields and icons (stage 15).",
       "source_file": "backend/config/tests/test_public.py",
-      "source_location": "L146"
+      "source_location": "L150"
     },
     {
-      "id": "backend_config_tests_test_public_rationale_230",
+      "id": "backend_config_tests_test_public_rationale_234",
       "label": "An inline svg without its own size fills the window until the stylesheet is\u2026",
       "_origin": "ast",
       "community": 43,
@@ -46134,10 +46134,10 @@
       "file_type": "rationale",
       "norm_label": "an inline svg without its own size fills the window until the stylesheet is...",
       "source_file": "backend/config/tests/test_public.py",
-      "source_location": "L230"
+      "source_location": "L234"
     },
     {
-      "id": "backend_config_tests_test_public_rationale_246",
+      "id": "backend_config_tests_test_public_rationale_250",
       "label": "JSON-LD with the name of the site at the root only (where Google reads it), the\u2026",
       "_origin": "ast",
       "community": 43,
@@ -46145,7 +46145,7 @@
       "file_type": "rationale",
       "norm_label": "json-ld with the name of the site at the root only (where google reads it), the...",
       "source_file": "backend/config/tests/test_public.py",
-      "source_location": "L246"
+      "source_location": "L250"
     },
     {
       "id": "backend_apps_accounts_naming",
@@ -130744,7 +130744,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "backend/config/tests/test_public.py",
-      "source_location": "L227",
+      "source_location": "L231",
       "weight": 1.0
     },
     {
@@ -130756,7 +130756,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "backend/config/tests/test_public.py",
-      "source_location": "L227",
+      "source_location": "L231",
       "weight": 1.0
     },
     {
@@ -130768,7 +130768,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "backend/config/tests/test_public.py",
-      "source_location": "L275",
+      "source_location": "L279",
       "weight": 1.0
     },
     {
@@ -130816,7 +130816,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "backend/config/tests/test_public.py",
-      "source_location": "L145",
+      "source_location": "L149",
       "weight": 1.0
     },
     {
@@ -130828,7 +130828,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "backend/config/tests/test_public.py",
-      "source_location": "L200",
+      "source_location": "L204",
       "weight": 1.0
     },
     {
@@ -130840,7 +130840,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "backend/config/tests/test_public.py",
-      "source_location": "L200",
+      "source_location": "L204",
       "weight": 1.0
     },
     {
@@ -130852,7 +130852,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "backend/config/tests/test_public.py",
-      "source_location": "L200",
+      "source_location": "L204",
       "weight": 1.0
     },
     {
@@ -130900,7 +130900,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "backend/config/tests/test_public.py",
-      "source_location": "L243",
+      "source_location": "L247",
       "weight": 1.0
     },
     {
@@ -130912,7 +130912,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "backend/config/tests/test_public.py",
-      "source_location": "L243",
+      "source_location": "L247",
       "weight": 1.0
     },
     {
@@ -130924,7 +130924,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "backend/config/tests/test_public.py",
-      "source_location": "L243",
+      "source_location": "L247",
       "weight": 1.0
     },
     {
@@ -130936,7 +130936,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "backend/config/tests/test_public.py",
-      "source_location": "L170",
+      "source_location": "L174",
       "weight": 1.0
     },
     {
@@ -130948,7 +130948,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "backend/config/tests/test_public.py",
-      "source_location": "L170",
+      "source_location": "L174",
       "weight": 1.0
     },
     {
@@ -130960,7 +130960,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "backend/config/tests/test_public.py",
-      "source_location": "L170",
+      "source_location": "L174",
       "weight": 1.0
     },
     {
@@ -130972,7 +130972,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "backend/config/tests/test_public.py",
-      "source_location": "L159",
+      "source_location": "L163",
       "weight": 1.0
     },
     {
@@ -130984,7 +130984,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "backend/config/tests/test_public.py",
-      "source_location": "L159",
+      "source_location": "L163",
       "weight": 1.0
     },
     {
@@ -130996,7 +130996,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "backend/config/tests/test_public.py",
-      "source_location": "L159",
+      "source_location": "L163",
       "weight": 1.0
     },
     {
@@ -131032,7 +131032,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "backend/config/tests/test_public.py",
-      "source_location": "L182",
+      "source_location": "L186",
       "weight": 1.0
     },
     {
@@ -131044,7 +131044,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "backend/config/tests/test_public.py",
-      "source_location": "L182",
+      "source_location": "L186",
       "weight": 1.0
     },
     {
@@ -131056,7 +131056,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "backend/config/tests/test_public.py",
-      "source_location": "L182",
+      "source_location": "L186",
       "weight": 1.0
     },
     {
@@ -151041,7 +151041,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "backend/config/tests/test_public.py",
-      "source_location": "L145",
+      "source_location": "L149",
       "weight": 1.0
     },
     {
@@ -151052,7 +151052,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "backend/config/tests/test_public.py",
-      "source_location": "L159",
+      "source_location": "L163",
       "weight": 1.0
     },
     {
@@ -151063,7 +151063,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "backend/config/tests/test_public.py",
-      "source_location": "L170",
+      "source_location": "L174",
       "weight": 1.0
     },
     {
@@ -151074,7 +151074,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "backend/config/tests/test_public.py",
-      "source_location": "L182",
+      "source_location": "L186",
       "weight": 1.0
     },
     {
@@ -151096,7 +151096,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "backend/config/tests/test_public.py",
-      "source_location": "L200",
+      "source_location": "L204",
       "weight": 1.0
     },
     {
@@ -151107,7 +151107,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "backend/config/tests/test_public.py",
-      "source_location": "L227",
+      "source_location": "L231",
       "weight": 1.0
     },
     {
@@ -151118,7 +151118,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "backend/config/tests/test_public.py",
-      "source_location": "L243",
+      "source_location": "L247",
       "weight": 1.0
     },
     {
@@ -151129,7 +151129,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "backend/config/tests/test_public.py",
-      "source_location": "L269",
+      "source_location": "L273",
       "weight": 1.0
     },
     {
@@ -151140,7 +151140,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "backend/config/tests/test_public.py",
-      "source_location": "L275",
+      "source_location": "L279",
       "weight": 1.0
     },
     {
@@ -178273,36 +178273,36 @@
       "weight": 1.0
     },
     {
-      "source": "backend_config_tests_test_public_rationale_146",
+      "source": "backend_config_tests_test_public_rationale_150",
       "target": "backend_config_tests_test_public_test_the_app_can_be_installed",
       "relation": "rationale_for",
       "_origin": "ast",
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "backend/config/tests/test_public.py",
-      "source_location": "L146",
+      "source_location": "L150",
       "weight": 1.0
     },
     {
-      "source": "backend_config_tests_test_public_rationale_230",
+      "source": "backend_config_tests_test_public_rationale_234",
       "target": "backend_config_tests_test_public_test_no_page_shows_oversized_icons_before_its_stylesheet",
       "relation": "rationale_for",
       "_origin": "ast",
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "backend/config/tests/test_public.py",
-      "source_location": "L230",
+      "source_location": "L234",
       "weight": 1.0
     },
     {
-      "source": "backend_config_tests_test_public_rationale_246",
+      "source": "backend_config_tests_test_public_rationale_250",
       "target": "backend_config_tests_test_public_test_the_home_page_tells_search_engines_what_it_is",
       "relation": "rationale_for",
       "_origin": "ast",
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "backend/config/tests/test_public.py",
-      "source_location": "L246",
+      "source_location": "L250",
       "weight": 1.0
     },
     {
@@ -182367,7 +182367,7 @@
       "confidence_score": 0.85,
       "context": "call",
       "source_file": "backend/config/tests/test_public.py",
-      "source_location": "L223",
+      "source_location": "L227",
       "weight": 1.0
     },
     {
@@ -185403,7 +185403,7 @@
       "confidence_score": 0.95,
       "context": "generic_arg",
       "source_file": "backend/config/tests/test_public.py",
-      "source_location": "L205",
+      "source_location": "L209",
       "weight": 0.8
     },
     {
@@ -189538,5 +189538,5 @@
     }
   ],
   "hyperedges": [],
-  "built_at_commit": "0ea5e38708193d345e546b27724f37e2a6a9c3d772e537e5373bf48235cf758e"
+  "built_at_commit": "d5542bd2c4de91caad8cbb29723f5900611e57005c299de5f225afe98ad3500b"
 }
