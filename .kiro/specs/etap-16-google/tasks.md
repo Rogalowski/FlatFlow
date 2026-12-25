@@ -12,6 +12,8 @@
   `may_log_in`, testy osoby bez konta i zmiany sesji
 - [x] 106. Umami (G13): `lib/visits.ts`, `src/public.ts`, CSP, polityka prywatności, README krok 12
 - [x] 107. Przekierowanie z `www` (G14): `WithoutWwwMiddleware`
+- [x] 108. Zakaz pentestów i testów obciążeniowych na Mikrusie: `CLAUDE.md`, `.kiro/steering/mikrus.md`, plik dla
+  agentów AI (G15), próba limitu i skan ZAP przestawione na lokalną kopię
 - [ ] 101. [user] klucze Google są na serwerze; zostaje adres powrotu `https://mieszkownik.pl/auth/google` w Google
   Cloud, bo teraz Google odmawia (`redirect_uri_mismatch`; README, „Serwer”, krok 10)
 - [ ] 102. [user] `init_dev_env.py --example`, commit, deploy i próba na telefonie (Android, iPhone, też

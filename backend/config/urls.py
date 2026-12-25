@@ -19,6 +19,7 @@ urlpatterns: list[URLPattern | URLResolver] = [
     path("prywatnosc", public.privacy, {"language": "pl"}, name="privacy"),
     path("en/privacy", public.privacy, {"language": "en"}, name="privacy-en"),
     path("robots.txt", public.robots, name="robots"),
+    path(public.AI_NOTICE_PATH.lstrip("/"), public.ai_notice, name="ai-notice"),
     path("sitemap.xml", public.sitemap, name="sitemap"),
     path("favicon.ico", public.favicon, name="favicon"),
 ]

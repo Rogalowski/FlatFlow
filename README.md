@@ -362,15 +362,33 @@ cd /cytrus/mieszkownik/backend && .venv/bin/python manage.py watch_log --service
 ```
 
 Limit zapytań: jeden adres ma 300 punktów na minutę. Zapytanie kosztuje 1, zakończone błędem (4xx, poza
-401) 10, a każde pełne 0,1 s pracy procesora 3 (duże zdjęcie, PDF). Potem do końca minuty dostaje 429. Próba
-z Twojego komputera: ok. 30 razy `404`, dalej same `429`, a w logu Twój publiczny adres IP. Adres proxy
-znaczy, że wszyscy mają wspólny limit: popraw `NUM_PROXIES` (krok 3). `404` przeplatane z `429` znaczy, że
-procesy strony liczą osobno: daj znać.
+401) 10, a każde pełne 0,1 s pracy procesora 3 (duże zdjęcie, PDF). Potem do końca minuty dostaje 429.
+
+Próbę rób **tylko na swoim komputerze**: na produkcji taka seria wygląda jak skanowanie, a tego
+[Mikrus zabrania](https://mikr.us/.well-known/ai-security-notice). W pierwszym oknie Git Bash uruchom kopię bez
+`DEBUG` (z nim limit jest 10 razy wyższy), w drugim pętlę:
 
 ```bash
-for i in $(seq 40); do curl -s -o /dev/null -w '%{http_code} ' https://mieszkownik.pl/.env; done; echo
-ssh flatflow "journalctl --user -u flatflow-prod --since '5 min ago' | grep 'request limit'"
+cd backend && DEBUG=False UMAMI_WEBSITE_ID= .venv/Scripts/python.exe manage.py runserver 127.0.0.1:40090 --noreload
 ```
+
+```bash
+for i in $(seq 40); do curl -s -o /dev/null -w '%{http_code} ' http://127.0.0.1:40090/.env; done; echo
+```
+
+Ma być ok. 30 razy `404`, dalej same `429`, a w pierwszym oknie `Security: request limit hit from 127.0.0.1`.
+Na serwerze tylko czytaj log:
+
+```bash
+ssh flatflow "journalctl --user -u flatflow-prod --since '1 day ago' | grep 'request limit'"
+```
+
+Adres proxy zamiast adresu gościa znaczy, że wszyscy mają wspólny limit: popraw `NUM_PROXIES` (krok 3, tam też
+próba bez serii zapytań).
+
+Agentom AI, które ktoś wysłał do ataku, strona mówi „stop” w `/.well-known/ai-security-notice` (odsyła tam
+`robots.txt`; treść w `backend/config/public.py`). Posłuchają tylko uczciwe, resztę zatrzymują limity. Według tego
+pliku zgodą na testy jest wyłącznie jego zmiana, więc nie łagodź go przy okazji.
 
 Raz w miesiącu zrób deploy nawet bez zmian w kodzie: serwer dostaje wtedy najnowszą poprawkę Pythona.
 

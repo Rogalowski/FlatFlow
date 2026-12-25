@@ -1,5 +1,5 @@
 """The public pages (B1, B6-B8 of stage 9): home and privacy policy in both languages, rendered
-without the app; robots.txt, sitemap.xml and the favicon in the root."""
+without the app; robots.txt, sitemap.xml and the favicon in the root; the notice for AI agents."""
 
 import json
 import re
@@ -274,6 +274,21 @@ def test_titles_and_descriptions_fit_in_the_search_results() -> None:
     for (page, language), (title, description) in META.items():
         assert len(f"{title} · Mieszkownik") <= 60, (page, language)
         assert len(description) <= 160, (page, language)
+
+
+def test_ai_agents_are_told_not_to_attack(client: Client, settings: Settings) -> None:
+    """Found from robots.txt, open to a guest, and nothing else hidden opens with it."""
+    path = "/.well-known/ai-security-notice"
+    assert client.get("/robots.txt").content.decode().splitlines()[0].endswith(SITE + path)
+    notice = client.get(path)
+    assert (notice.status_code, notice["Content-Type"]) == (200, "text/plain; charset=utf-8")
+    text = notice.content.decode()
+    assert f"{SITE} (" in text
+    assert f"report what happened to {settings.CONTACT_EMAIL}" in text
+    assert "strictly\nprohibited" in text
+    assert "{" not in text  # every name filled in
+    assert client.post(path).status_code == 405
+    assert client.get("/.well-known/").status_code == 404
 
 
 def test_robots_sitemap_and_favicon(db: None, client: Client) -> None:

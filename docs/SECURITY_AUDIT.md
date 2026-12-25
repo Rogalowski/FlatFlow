@@ -6,7 +6,7 @@ audytem zewnętrznym porównaj z aktualnym https://owasp.org/ASVS i https://owas
 
 Status: **OK** spełnione, **Poprawione** w Etapie 9, **Akceptowane** świadome odstępstwo (z
 powodem), **N/D** nie dotyczy, **User** do sprawdzenia przez usera na serwerze. Uwagi przeglądu
-mają numery S1–S32 (tabela na końcu). Ścieżki względem `backend/`; ścieżka z `/` na początku
+mają numery S1–S33 (tabela na końcu). Ścieżki względem `backend/`; ścieżka z `/` na początku
 jest względem korzenia repo (`/deploy.sh`, `/scripts/audit.sh`).
 
 ## ASVS 5.0, poziom 2
@@ -88,6 +88,7 @@ jest względem korzenia repo (`/deploy.sh`, `/scripts/audit.sh`).
 | S30 | Ktoś z wieloma adresami IP wysyła rejestracje, zajmuje limit całego serwera (20 na 10 minut) i zamyka formularz wszystkim | Cloudflare Turnstile w formularzu rejestracji, gdy serwer ma klucze (Etap 16, G10–G12). Bez dobrego tokenu nie ma konta, maila ani zużycia limitu serwera; limit na IP działa przed pytaniem do Cloudflare, więc jeden adres zada ich najwyżej 10 na 10 minut. Brak odpowiedzi Cloudflare = odmowa i mail z `watch_log`. Skrypt wpuszcza nonce, CSP dostaje tylko `frame-src https://challenges.cloudflare.com`. Zostaje: kto płaci za rozwiązywanie captchy, dalej ją przejdzie (wtedy działa limit serwera); demo go nie ma: Akceptowane. `apps/accounts/turnstile.py`, `apps/accounts/tests/test_turnstile.py`, `config/tests/test_headers.py` |
 | S31 | Statystyki odwiedzin (Umami, Etap 16, G13): obcy skrypt na stronie z sesją mógłby wszystko, co zalogowana osoba, a sam zgłasza każdy adres, też z tokenem z linku i ekrany po zalogowaniu | Skryptu Umami nie ma: wizytę wysyła `/frontend/src/lib/visits.ts` przez ich API, tylko ze stron bez logowania, sama ścieżka bez parametrów, a z adresu poprzedniej strony tylko domena. `script-src` bez zmian, CSP dostaje `connect-src https://gateway.umami.is`. Zostaje: kto wstrzyknąłby skrypt na stronę, mógłby tą drogą wysłać dane na własne konto Umami; bez niej wystarczyłoby mu otwarcie własnego adresu: Akceptowane. `/frontend/src/lib/visits.spec.ts`, `e2e/test_visits.py`, `config/tests/test_headers.py` |
 | S32 | `www.mieszkownik.pl` było drugą kopią strony z osobną sesją; logowanie przez Google zaczęte na niej nie mogło się udać, bo Google odsyła na `mieszkownik.pl` | Poprawione 25.12.2026: `WithoutWwwMiddleware` (`config/middleware.py`) przekierowuje na tę samą stronę pod `SITE_URL`. Cel jest stały, więc nie da się nim odesłać gdzie indziej. `config/tests/test_without_www.py` |
+| S33 | Agent AI wysłany do ataku (np. z fałszywą „zgodą na pentest”) nie miał u nas gdzie przeczytać, że jej nie ma | Dodane 25.12.2026: `/.well-known/ai-security-notice` i odesłanie w `robots.txt` (`config/public.py`, `AI_NOTICE`), na wzór Mikrusa, który sam dokleja do odpowiedzi nagłówek `X-AI-Agent-Info`. To prośba, nie zabezpieczenie: zatrzyma tylko uczciwego agenta, resztę S21 i S22. `config/tests/test_public.py` |
 
 ## Publiczna rejestracja (Etap 14, zadanie 80; 23.12.2026)
 
@@ -140,15 +141,29 @@ sobie drogę powrotną w cronie. Nie używa nieznanych dziur, tylko robi znane r
 | Izolacja usługi przez systemd (`ProtectSystem`, ukryte `~/backups`) | Jeszcze nie: czy działa w kontenerze mikr.us, trzeba sprawdzić na serwerze |
 | Sam test narzędziem typu ARTEX | Nie na produkcji i nie z sieci: krążą zainfekowane kopie |
 
-## Skan dynamiczny (user)
+## Skan dynamiczny (user, tylko lokalnie)
 
-Po deployu, z komputera z Dockerem (pasywny skan bazowy, bez ataków):
+**Nigdy na `https://mieszkownik.pl`:** [Mikrus zabrania](https://mikr.us/.well-known/ai-security-notice) pentestów i
+testów obciążeniowych, każe przerwać skanowanie i nie robi wyjątku dla własnej strony (`CLAUDE.md` §3 pkt 8).
+Skanuj kopię na swoim komputerze, z lokalną bazą w `backend/.env`. Potrzebny jest Docker Desktop i build
+frontendu (`pnpm build`).
+
+W pierwszym oknie Git Bash kopia z ustawieniami jak na serwerze (bez `DEBUG`), w drugim pasywny skan bazowy. Bez
+`collectstatic` każdy plik strony to 404 i skaner od razu trafia w limit; puste `UMAMI_WEBSITE_ID` nie dolicza
+prób do prawdziwych statystyk:
 
 ```bash
-docker run --rm -t ghcr.io/zaproxy/zaproxy:stable zap-baseline.py -t https://mieszkownik.pl
+cd backend && DEBUG=False .venv/Scripts/python.exe manage.py collectstatic --noinput
+DEBUG=False UMAMI_WEBSITE_ID= ALLOWED_HOSTS=localhost,127.0.0.1,host.docker.internal \
+  .venv/Scripts/python.exe manage.py runserver 127.0.0.1:40090 --noreload
 ```
 
-Skaner szybko trafi w limit zapytań (S21): odpowiedzi 429 to działające zabezpieczenie, nie błąd.
-Ostrzeżenia, których należy się spodziewać do czasu włączenia HSTS: brak
-`Strict-Transport-Security`. Lighthouse (Chrome DevTools → Lighthouse) dla `/` i `/en/`: SEO,
-dostępność i najlepsze praktyki.
+```bash
+docker run --rm -t ghcr.io/zaproxy/zaproxy:stable zap-baseline.py -t http://host.docker.internal:40090
+```
+
+Skaner może trafić w limit zapytań (S21): odpowiedzi 429 to działające zabezpieczenie, nie błąd.
+Lokalnie nie ma HTTPS, więc brak `Strict-Transport-Security` jest normalny.
+
+Lighthouse (Chrome DevTools → Lighthouse) otwiera stronę jak zwykły gość, więc wolno go użyć na produkcji, dla `/`
+i `/en/`: SEO, dostępność i najlepsze praktyki.
