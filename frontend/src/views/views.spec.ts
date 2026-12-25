@@ -1,14 +1,15 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { Schemas } from '@/api/client'
 import { useNotificationsStore } from '@/stores/notifications'
 import { useSessionStore } from '@/stores/session'
-import { membership } from '@/test/fixtures'
+import { CONFIG, membership } from '@/test/fixtures'
 import { freshPinia, mountApp, settle } from '@/test/mount'
 import { answers, Reply, requests } from '@/test/setup'
 import SharePanel from '@/views/billing/SharePanel.vue'
 import LoginView from '@/views/LoginView.vue'
 import MagicView from '@/views/MagicView.vue'
+import SignupView from '@/views/SignupView.vue'
 
 const ME: Schemas['MeOut'] = {
   id: 7,
@@ -30,6 +31,7 @@ const ME: Schemas['MeOut'] = {
 beforeEach(() => {
   answers.clear()
   requests.length = 0
+  localStorage.clear()
 })
 
 describe('login', () => {
@@ -40,7 +42,7 @@ describe('login', () => {
     await wrapper.find('form').trigger('submit')
     await settle()
     expect(requests.at(-1)).toMatchObject({ method: 'POST', path: '/api/auth/request-link/', body: { email: 'ola@example.com' } })
-    expect(wrapper.text()).toContain('Jeśli konto istnieje, wysłaliśmy link na ola@example.com')
+    expect(wrapper.text()).toContain('Jeśli konto istnieje, wysłaliśmy na ola@example.com link i kod.')
     expect(wrapper.find('a[href*="/auth/magic"]').exists()).toBe(false)
   })
 
@@ -62,9 +64,99 @@ describe('login', () => {
     await wrapper.find('form').trigger('submit')
     await settle()
     expect(wrapper.text()).toContain('link nie powstał')
-    const back = wrapper.findAll('button').find((b) => b.text() === 'Wpisz inny adres')
+    const back = wrapper.findAll('button').find((b) => b.text() === 'Wyślij ponownie albo zmień adres')
     await back!.trigger('click')
-    expect(wrapper.find('input[type="email"]').exists()).toBe(true)
+    expect(wrapper.get<HTMLInputElement>('input[type="email"]').element.value).toBe('nikt@example.com')
+  })
+})
+
+describe('the code from the mail', () => {
+  async function ask() {
+    answers.set('POST /api/auth/request-link/', undefined)
+    const wrapper = await mountApp(LoginView)
+    await wrapper.find('input[type="email"]').setValue('ola@example.com')
+    await wrapper.find('form').trigger('submit')
+    await settle()
+    const { challenge } = requests.at(-1)!.body as { challenge: string }
+    return { wrapper, challenge }
+  }
+  const type = async (wrapper: Awaited<ReturnType<typeof ask>>['wrapper'], code: string) => {
+    await wrapper.get('input[autocomplete="one-time-code"]').setValue(code)
+    await wrapper.get('form').trigger('submit')
+    await settle()
+  }
+
+  it('logs in the page that asked for the mail, also when typed with spaces', async () => {
+    const { wrapper, challenge } = await ask()
+    expect(challenge).toMatch(/^[0-9a-f-]{36}$/)
+    answers.set('POST /api/auth/verify-code/', ME)
+    await type(wrapper, ' 1234 5678')
+    expect(requests.at(-1)).toMatchObject({ path: '/api/auth/verify-code/', body: { challenge, code: '12345678' } })
+    expect(useSessionStore().me?.id).toBe(7)
+    expect(wrapper.vm.$router.currentRoute.value.name).toBe('home')
+    expect(localStorage.getItem('mieszkownik.pending-login')).toBeNull()
+  })
+
+  it('says what to do with a wrong one and keeps the field', async () => {
+    const { wrapper } = await ask()
+    answers.set('POST /api/auth/verify-code/', new Reply(400, { code: 'invalid_code', detail: '' }))
+    await type(wrapper, '12345678')
+    expect(wrapper.find('[role="alert"]').text()).toContain('Ten kod nie działa.')
+    expect(wrapper.find('input[autocomplete="one-time-code"]').exists()).toBe(true)
+  })
+
+  it('is still waited for after the phone has closed the app, for 15 minutes', async () => {
+    const { challenge } = await ask()
+    const reopened = await mountApp(LoginView)
+    expect(reopened.text()).toContain('ola@example.com')
+    answers.set('POST /api/auth/verify-code/', ME)
+    await type(reopened, '12345678')
+    expect(requests.at(-1)!.body).toMatchObject({ challenge })
+
+    await ask()
+    vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 15 * 60_000)
+    expect((await mountApp(LoginView)).find('input[type="email"]').exists()).toBe(true)
+    vi.restoreAllMocks()
+  })
+
+  it('stays good until another mail has gone out: there is a limit of them', async () => {
+    const { wrapper, challenge } = await ask()
+    const button = (label: string) => wrapper.findAll('button').find((b) => b.text() === label)!
+    await button('Wyślij ponownie albo zmień adres').trigger('click')
+    answers.set('POST /api/auth/request-link/', new Reply(429, { code: 'rate_limited', detail: '' }))
+    await wrapper.get('form').trigger('submit')
+    await settle()
+    expect(wrapper.find('[role="alert"]').text()).toContain('Za dużo prób')
+    await button('Mam kod z poprzedniej wiadomości').trigger('click')
+    answers.set('POST /api/auth/verify-code/', ME)
+    await type(wrapper, '12345678')
+    expect(requests.at(-1)!.body).toMatchObject({ challenge })
+  })
+
+  it('is not needed when the link has logged in the same browser: coming back is enough', async () => {
+    const { wrapper } = await ask()
+    window.dispatchEvent(new Event('focus'))
+    await settle()
+    expect(wrapper.find('input[autocomplete="one-time-code"]').exists()).toBe(true)
+    answers.set('GET /api/auth/me/', ME)
+    window.dispatchEvent(new Event('focus'))
+    await settle()
+    expect(wrapper.vm.$router.currentRoute.value.name).toBe('home')
+  })
+
+  it('comes with a new account too', async () => {
+    answers.set('POST /api/auth/signup/', undefined)
+    const pinia = freshPinia()
+    useSessionStore().config = { ...CONFIG, allow_public_signup: true }
+    const wrapper = await mountApp(SignupView, {}, pinia)
+    await wrapper.get('input[autocomplete="given-name"]').setValue('Ola')
+    await wrapper.get('input[type="email"]').setValue('ola@example.com')
+    await wrapper.get('form').trigger('submit')
+    await settle()
+    expect(wrapper.text()).toContain('Konto założone. Wysłaliśmy na ola@example.com link i kod')
+    answers.set('POST /api/auth/verify-code/', ME)
+    await type(wrapper, '12345678')
+    expect(useSessionStore().me?.id).toBe(7)
   })
 })
 

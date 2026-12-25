@@ -12,10 +12,11 @@ from uuid import uuid4
 from django.conf import settings
 from django.core.mail import send_mail
 from django.db import IntegrityError, transaction
-from django.db.models import QuerySet
+from django.db.models import F, QuerySet
 from django.http import HttpRequest
 from django.template.loader import render_to_string
 from django.utils import timezone
+from django.utils.crypto import constant_time_compare
 from django.utils.text import slugify
 from ninja.utils import check_csrf
 
@@ -31,6 +32,10 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 # Tokens that open a session; ``DELETE`` only confirms deleting the account (K6 of stage 7)
 LOGIN_PURPOSES = (MagicLoginToken.Purpose.LOGIN, MagicLoginToken.Purpose.INVITE)
+# The code beside the link (F2 of stage 15): five tries of 100 million codes a mail, so to hit one
+# blindly takes some 20 million mails from our server
+CODE_DIGITS = 8
+CODE_TRIES = 5
 INVITATIONS_PER_DAY = 20
 SIGNUPS_PER_WINDOW = 20  # on the whole server, in the 10 minutes of the other limits
 UNCONFIRMED_ACCOUNT_TTL = timedelta(days=180)  # the privacy policy says six months
@@ -165,12 +170,16 @@ def give_account(user: User, email: str) -> None:
         raise ApiError(409, "email_taken", "The address already has an account") from exc
 
 
-def send_link(user: User, purpose: str, apartment: Apartment | None = None) -> str:
+def send_link(
+    user: User, purpose: str, apartment: Apartment | None = None, challenge: str = ""
+) -> str:
     """Create a one-time token and mail its link to the user, in the user's language; returns
-    the link. ``DELETE``: the confirmation of deleting the account (its own page and mail)."""
+    the link. ``DELETE``: the confirmation of deleting the account (its own page and mail).
+    ``challenge``: the secret of a page that can take a code; the mail then has one too."""
     address = user.mail_address
     refuse_demo(user)
     raw = secrets.token_urlsafe(32)
+    code = f"{secrets.randbelow(10**CODE_DIGITS):0{CODE_DIGITS}}" if challenge else ""
     invite = purpose == MagicLoginToken.Purpose.INVITE
     delete = purpose == MagicLoginToken.Purpose.DELETE
     link = f"{settings.SITE_URL}/auth/{'delete' if delete else 'magic'}?token={raw}"
@@ -186,6 +195,8 @@ def send_link(user: User, purpose: str, apartment: Apartment | None = None) -> s
         user=user,
         purpose=purpose,
         apartment=apartment,
+        challenge_hash=sha256(challenge) if challenge else "",
+        code_hash=sha256(f"{challenge}:{code}") if challenge else "",
         expires_at=timezone.now() + ttl,
     )
     text = render_to_string(
@@ -195,6 +206,7 @@ def send_link(user: User, purpose: str, apartment: Apartment | None = None) -> s
             "user": user,
             "apartment": apartment,
             "link": link,
+            "code": f"{code[:4]} {code[4:]}" if code else "",
             "ttl_minutes": settings.MAGIC_LINK_LOGIN_TTL_MINUTES,
             "ttl_hours": settings.MAGIC_LINK_INVITE_TTL_HOURS,
         },
@@ -211,7 +223,7 @@ def _may_log_in(user: User) -> bool:
     return user.is_active and user.has_account and user.demo_id is None and not is_locked_out(user)
 
 
-def request_login_link(email: str, ip: str) -> str | None:
+def request_login_link(email: str, ip: str, challenge: str = "") -> str | None:
     """Mail a login link if the account exists and may log in; the caller cannot tell which.
     An address without an account gets its newest waiting invitation again, once no link in it
     works any more: the text is the owner's, and this way anybody could send it. Returns the
@@ -229,9 +241,9 @@ def request_login_link(email: str, ip: str) -> str | None:
         waiting = waiting.exclude(status=Tenancy.Status.ARCHIVED)  # as in ``invite``
         stay = waiting.select_related("user", "apartment__owner").order_by("-pk").first()
         if stay is not None:
-            link = send_link(stay.user, MagicLoginToken.Purpose.INVITE, stay.apartment)
+            link = send_link(stay.user, MagicLoginToken.Purpose.INVITE, stay.apartment, challenge)
     elif _may_log_in(user):
-        link = send_link(user, MagicLoginToken.Purpose.LOGIN)
+        link = send_link(user, MagicLoginToken.Purpose.LOGIN, challenge=challenge)
     return link if settings.MAGIC_LINK_IN_RESPONSE else None
 
 
@@ -251,7 +263,7 @@ def unconfirmed_accounts() -> QuerySet[User]:
     )
 
 
-def signup(email: str, display_name: str, language: str, ip: str) -> None:
+def signup(email: str, display_name: str, language: str, ip: str, challenge: str = "") -> None:
     """Public signup (``ALLOW_PUBLIC_SIGNUP``): new account if needed, then a login link. The
     caller does not prove he owns the address, so an existing account is never changed, only one
     nobody has confirmed yet: the name in it may be somebody else's joke."""
@@ -272,7 +284,7 @@ def signup(email: str, display_name: str, language: str, ip: str) -> None:
         email, display_name=display_name, preferred_language=language
     )
     if _may_log_in(user):
-        send_link(user, MagicLoginToken.Purpose.LOGIN)
+        send_link(user, MagicLoginToken.Purpose.LOGIN, challenge=challenge)
 
 
 def consume_token(
@@ -282,6 +294,7 @@ def consume_token(
     login link never deletes). With ``user`` a token of anybody else is refused
     without being used up."""
     now = timezone.now()
+    refusal = ApiError(400, "invalid_token", "The link is invalid or has expired")
     tokens = MagicLoginToken.objects.select_related("user").filter(
         token_hash=sha256(raw), purpose__in=purposes
     )
@@ -290,13 +303,46 @@ def consume_token(
     token = tokens.first()
     if token is None or token.used_at is not None or token.expires_at <= now:
         logger.warning("Security: unknown, used or expired link token (%s)", "/".join(purposes))
-        raise ApiError(400, "invalid_token", "The link is invalid or has expired")
+        raise refusal
+    return _use(token, refusal)
+
+
+def consume_code(challenge: str, code: str) -> MagicLoginToken:
+    """Use up the token whose mail had this code, on the page that asked for the mail: nobody else
+    knows its ``challenge``, so nobody else can use up the tries. One answer to every refusal, also
+    when no mail was sent: it must not tell whether the address has an account."""
+    now = timezone.now()
+    refusal = ApiError(400, "invalid_code", "The code is wrong, used or has expired")
+    tokens = MagicLoginToken.objects.filter(
+        challenge_hash=sha256(challenge),
+        purpose__in=LOGIN_PURPOSES,
+        used_at=None,
+        expires_at__gt=now,
+        # An invitation link lives for a day, its code does not
+        created_at__gt=now - timedelta(minutes=settings.MAGIC_LINK_LOGIN_TTL_MINUTES),
+    )
+    token = tokens.select_related("user").order_by("-pk").first()
+    # The try is counted before the comparison: requests sent at once get no more of them
+    if token is None or not tokens.filter(pk=token.pk, code_tries__lt=CODE_TRIES).update(
+        code_tries=F("code_tries") + 1
+    ):
+        logger.warning("Security: login code without a mail waiting for it")
+        raise refusal
+    if not constant_time_compare(token.code_hash, sha256(f"{challenge}:{code}")):
+        logger.warning("Security: wrong login code for user %s", token.user_id)
+        raise refusal
+    return _use(token, refusal)
+
+
+def _use(token: MagicLoginToken, refusal: ApiError) -> MagicLoginToken:
+    """Mark a valid token as used and return it, unless its user may not log in any more."""
     # Conditional update: of two concurrent requests with the same token only one wins
-    if not MagicLoginToken.objects.filter(pk=token.pk, used_at__isnull=True).update(used_at=now):
-        raise ApiError(400, "invalid_token", "The link is invalid or has expired")
+    unused = MagicLoginToken.objects.filter(pk=token.pk, used_at__isnull=True)
+    if not unused.update(used_at=timezone.now()):
+        raise refusal
     if not token.user.is_active or token.user.mail_address != token.address:
         logger.warning("Security: link token of the inactive or changed user %s", token.user_id)
-        raise ApiError(400, "invalid_token", "The link is invalid or has expired")
+        raise refusal
     if is_locked_out(token.user):
         logger.warning("Security: link token of the cut-off user %s", token.user_id)
         raise ApiError(403, "access_revoked", "Access to the apartment has been revoked")

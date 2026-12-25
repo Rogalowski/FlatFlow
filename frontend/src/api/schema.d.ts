@@ -86,6 +86,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/auth/verify-code/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Verify Code
+         * @description The code from the same mail instead of the link (stage 15): an app installed on a phone has
+         *     its own session, and the link opens in the browser.
+         */
+        post: operations["apps_accounts_api_verify_code"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/signup/": {
         parameters: {
             query?: never;
@@ -1724,10 +1745,16 @@ export interface components {
             /** Link */
             link: string | null;
         };
-        /** EmailIn */
-        EmailIn: {
+        /**
+         * LinkIn
+         * @description ``challenge``: a random secret of the page. With it the mail also has a code, which works
+         *     only together with the secret (``CodeIn``).
+         */
+        LinkIn: {
             /** Email */
             email: string;
+            /** Challenge */
+            challenge?: string | null;
         };
         /**
          * ApartmentKind
@@ -1799,6 +1826,13 @@ export interface components {
             /** Token */
             token: string;
         };
+        /** CodeIn */
+        CodeIn: {
+            /** Challenge */
+            challenge: string;
+            /** Code */
+            code: string;
+        };
         /**
          * Language
          * @enum {string}
@@ -1812,6 +1846,8 @@ export interface components {
             display_name: string;
             /** @default pl */
             preferred_language?: components["schemas"]["Language"];
+            /** Challenge */
+            challenge?: string | null;
         };
         /** DemoIn */
         DemoIn: {
@@ -4155,7 +4191,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["EmailIn"];
+                "application/json": components["schemas"]["LinkIn"];
             };
         };
         responses: {
@@ -4187,6 +4223,30 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["TokenIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeOut"];
+                };
+            };
+        };
+    };
+    apps_accounts_api_verify_code: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CodeIn"];
             };
         };
         responses: {

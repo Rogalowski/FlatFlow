@@ -5,17 +5,22 @@ import { useRoute } from 'vue-router'
 
 import { api, call } from '@/api/client'
 import PublicCard from '@/components/PublicCard.vue'
+import SentMail from '@/components/SentMail.vue'
 import UiAlert from '@/components/ui/UiAlert.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import { errorMessage } from '@/lib/feedback'
+import { pendingLogin, rememberLogin } from '@/lib/pending-login'
 import { useSessionStore } from '@/stores/session'
 
 const { t } = useI18n()
 const route = useRoute()
 const session = useSessionStore()
 
-const email = ref('')
-const sentTo = ref('')
+const sent = ref(pendingLogin())
+/** The form for a new mail. The last one still counts until another has gone out: its code may be on the
+ *  way, and there is a limit of mails. */
+const asking = ref(!sent.value)
+const email = ref(sent.value?.email ?? '')
 /** Development only (`MAGIC_LINK_IN_RESPONSE`): the backend answers with the link it mailed, or
  *  `null` when it made none (no active account with that address). `undefined`: production. */
 const devLink = ref<string | null | undefined>(undefined)
@@ -33,9 +38,11 @@ async function send() {
   busy.value = true
   problem.value = ''
   try {
-    const answer = await call(api.POST('/api/auth/request-link/', { body: { email: email.value.trim() } }))
+    const body = { email: email.value.trim(), challenge: crypto.randomUUID() }
+    const answer = await call(api.POST('/api/auth/request-link/', { body }))
     devLink.value = answer?.link
-    sentTo.value = email.value.trim()
+    sent.value = rememberLogin(body.email, body.challenge)
+    asking.value = false
   } catch (error) {
     problem.value = errorMessage(error)
   } finally {
@@ -44,8 +51,8 @@ async function send() {
 }
 
 function again() {
-  sentTo.value = ''
-  devLink.value = undefined
+  asking.value = true
+  problem.value = ''
 }
 </script>
 
@@ -60,21 +67,18 @@ function again() {
     <UiAlert v-if="notice" severity="warn" class="mb-4">
       {{ notice }}
     </UiAlert>
-    <template v-if="sentTo">
-      <UiAlert v-if="devLink === null" severity="warn">
+    <SentMail v-if="sent && !asking" :challenge="sent.challenge" :message="t('auth.linkSent', { email: sent.email })" @again="again">
+      <UiAlert v-if="devLink === null" severity="warn" class="mt-4">
         {{ t('auth.devNoLink') }}
       </UiAlert>
-      <UiAlert v-else severity="success">
-        {{ t('auth.linkSent', { email: sentTo }) }}
-      </UiAlert>
-      <p v-if="devLink" class="mt-4 text-sm text-muted">
+      <p v-else-if="devLink" class="mt-4 text-sm text-muted">
         {{ t('auth.devLink') }}
         <a :href="devLink" class="block break-all font-medium text-accent hover:underline">{{ devLink }}</a>
       </p>
-      <UiButton variant="ghost" size="sm" class="mt-4" @click="again">
-        {{ t('auth.otherEmail') }}
-      </UiButton>
-    </template>
+      <p class="mt-5 text-sm text-pretty text-muted">
+        {{ t('auth.invited') }}
+      </p>
+    </SentMail>
     <form v-else class="flex flex-col gap-4" @submit.prevent="send">
       <label class="flex flex-col gap-1.5 text-sm font-medium">
         {{ t('auth.email') }}
@@ -85,6 +89,9 @@ function again() {
       </UiAlert>
       <UiButton type="submit" :loading="busy">
         {{ t('auth.sendLink') }}
+      </UiButton>
+      <UiButton v-if="sent" variant="ghost" @click="asking = false">
+        {{ t('auth.haveCode') }}
       </UiButton>
     </form>
     <p v-if="session.config?.allow_public_signup" class="mt-6 text-center text-sm text-muted">

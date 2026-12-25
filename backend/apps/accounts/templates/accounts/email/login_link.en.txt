@@ -4,7 +4,13 @@ Hi{% if user.last_login %} {{ user.display_name }}{% endif %},
 click the link below to log in to {{ app_name }}:
 
 {{ link }}
+{% if code %}
+In the app installed on your phone or computer, type this code instead:
 
-The link works once and expires in {{ ttl_minutes }} min.
+{{ code }}
+
+Type it only in the window where this e-mail address was just entered. Never give it to anyone.
+{% endif %}
+This message lets you log in once, within {{ ttl_minutes }} min.
 If you did not ask to log in, ignore this message.
 {% endautoescape %}

@@ -36,7 +36,7 @@ describe('the app shell', () => {
     expect(side!.findAll('a').map((a) => a.text())).toEqual(['Pulpit', 'Zakupy', 'Serwis', 'Raporty', 'Ustawienia'])
     expect(bar!.findAll('a').map((a) => a.text())).toEqual(['Pulpit', 'Zakupy', 'Serwis'])
     await bar!.get('button[aria-haspopup="menu"]').trigger('click')
-    expect(bar!.findAll('li').map((li) => li.text())).toEqual(['Raporty', 'Ustawienia', 'Moje konto', 'Kontakt', 'Ciemny motyw', 'Wyloguj'])
+    expect(bar!.findAll('li').map((li) => li.text())).toEqual(['Raporty', 'Ustawienia', 'Moje konto', 'Kontakt', 'Zainstaluj aplikację', 'Ciemny motyw', 'Wyloguj'])
   })
 
   it('switches the dark theme from the side bar and keeps the choice on the device', async () => {

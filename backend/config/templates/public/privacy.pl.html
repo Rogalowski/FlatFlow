@@ -3,6 +3,8 @@
 {% block open_app %}Otwórz aplikację{% endblock %}
 {% block privacy_label %}Polityka prywatności{% endblock %}
 {% block donate_label %}Postaw kawę{% endblock %}
+{% block install_label %}Zainstaluj aplikację{% endblock %}
+{% block author %}Zrobione przez Jacka Rogowskiego{% endblock %}
 {% block contact %}{% include "public/contact_link.html" with look="hover:text-white" label="Kontakt" %}{% endblock %}
 {% block content %}
 {% comment %}
@@ -12,7 +14,7 @@
 {% endcomment %}
 <article class="mx-auto max-w-3xl px-4 py-12 sm:px-6 [&_h2]:mt-8 [&_h2]:text-xl [&_h2]:font-bold [&_h2]:text-brand [&_li]:mt-1 [&_p]:mt-3 [&_ul]:mt-3 [&_ul]:list-disc [&_ul]:pl-5">
   <h1 class="text-3xl font-extrabold tracking-tight text-balance text-brand sm:text-4xl">Polityka prywatności serwisu {{ app_name }}</h1>
-  <p class="text-sm text-muted">Wersja z&nbsp;23.12.2026.</p>
+  <p class="text-sm text-muted">Wersja z&nbsp;25.12.2026.</p>
 
   <h2>1. Kto odpowiada za dane</h2>
   <p>Serwis {{ app_name }} prowadzi Jacek Rogowski, ul.&nbsp;Krzywoustego 71/7, 70-251&nbsp;Szczecin, kontakt: {% include "public/contact_link.html" with look="font-medium text-accent underline hover:text-brand" %}
@@ -77,10 +79,10 @@
   <p>Masz prawo do dostępu do danych, ich sprostowania, usunięcia (konto usuwa się w&nbsp;„Moje konto”), ograniczenia przetwarzania, przeniesienia (np. raport PDF), sprzeciwu i&nbsp;cofnięcia zgody. Napisz na {% include "public/contact_link.html" with look="font-medium text-accent underline hover:text-brand" %} (w&nbsp;imieniu dziecka robi to rodzic albo opiekun). Możesz też złożyć skargę do Prezesa Urzędu Ochrony Danych Osobowych (uodo.gov.pl).</p>
 
   <h2>7. Ciasteczka</h2>
-  <p>Używamy tylko niezbędnych ciasteczek: <code>__Host-sessionid</code> (zalogowanie, do 30 dni{% if allow_demo %}; w&nbsp;demo do 24 godzin{% endif %}) i&nbsp;<code>csrftoken</code> (ochrona formularzy). Nie ma reklam ani skryptów zewnętrznych; statystyki użytkowania (punkt 3) nie zapisują własnych ciasteczek (przypisuje je do konta ciasteczko sesji). Wybrany język i&nbsp;motyw (jasny albo ciemny) zapamiętuje Twoja przeglądarka, a&nbsp;niewysłaną wiadomość do nas trzyma do zamknięcia karty.</p>
+  <p>Używamy tylko niezbędnych ciasteczek: <code>__Host-sessionid</code> (zalogowanie, do 30 dni{% if allow_demo %}; w&nbsp;demo do 24 godzin{% endif %}) i&nbsp;<code>csrftoken</code> (ochrona formularzy). Nie ma reklam ani skryptów zewnętrznych; statystyki użytkowania (punkt 3) nie zapisują własnych ciasteczek (przypisuje je do konta ciasteczko sesji). Wybrany język i&nbsp;motyw (jasny albo ciemny) zapamiętuje Twoja przeglądarka, a&nbsp;niewysłaną wiadomość do nas trzyma do zamknięcia karty. Adres e-mail podany przy logowaniu pamięta po to, żeby można było wpisać kod z&nbsp;wiadomości: do zalogowania, a&nbsp;najdalej do pierwszego otwarcia aplikacji po 15 minutach.</p>
 
   <h2>8. Bezpieczeństwo</h2>
-  <p>Połączenie jest szyfrowane (HTTPS), logowanie odbywa się jednorazowym linkiem bez hasła (w&nbsp;bazie tylko skrót), klucze WhatsApp są zaszyfrowane, a&nbsp;dostęp do danych mieszkania mają tylko jego członkowie; były mieszkaniec dopóty, dopóki osoba prowadząca nie odetnie mu dostępu.</p>
+  <p>Połączenie jest szyfrowane (HTTPS), logowanie odbywa się jednorazowym linkiem albo kodem z&nbsp;e-maila, bez hasła (w&nbsp;bazie tylko skrót), klucze WhatsApp są zaszyfrowane, a&nbsp;dostęp do danych mieszkania mają tylko jego członkowie; były mieszkaniec dopóty, dopóki osoba prowadząca nie odetnie mu dostępu.</p>
 
   <h2>9. Zmiany</h2>
   <p>O&nbsp;zmianie tej polityki poinformujemy w&nbsp;serwisie; aktualna wersja jest zawsze na tej stronie.</p>

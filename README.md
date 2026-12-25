@@ -266,6 +266,9 @@ cd /cytrus/mieszkownik/backend
 Adres proxy zamiast telefonu: `NUM_PROXIES=2` i restart
 (`systemctl --user restart flatflow-prod`).
 
+Aplikacja na telefonie: otwórz `https://mieszkownik.pl/install`, zainstaluj ją i zaloguj się kodem z maila
+(link z maila otwiera przeglądarkę, a nie aplikację). Na iPhonie sprawdź też raport PDF.
+
 ### 4. Pierwszy właściciel i dane 2026 (raz, `ssh flatflow`)
 
 ```bash

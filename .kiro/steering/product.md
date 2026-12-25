@@ -41,7 +41,8 @@ właścicielem-mieszkańcem (`OWNER_RESIDENT`) mieszkania „Na Krzywka”.
    przez `apps/apartments/access.py`. Brak IDOR: obiekt z cudzego mieszkania = 404.
 4. **Sekrety i auth:** nigdy nie commituj `.env`, kluczy, haseł. Tokeny Magic Link tylko jako
    SHA-256, jednorazowe, TTL 15 min (login) / 24 h (zaproszenie), rate limit na
-   `/api/auth/request-link/`.
+   `/api/auth/request-link/`. Kod z tego samego maila (Etap 15): 8 cyfr, 15 min, 5 prób, tylko na
+   stronie, która o niego poprosiła.
 5. **Kontrakt API:** wyłącznie Django Ninja (nie DRF). Od Etapu 4 po każdej zmianie schematów
    regeneruj typy TS (`openapi-typescript`).
 6. **PL/EN:** żadnych polskich stringów zahardkodowanych w komponentach Vue (`vue-i18n`). Maile,

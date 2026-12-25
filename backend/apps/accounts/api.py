@@ -6,12 +6,13 @@ from ninja import Router, Status
 from ninja.security import django_auth
 
 from apps.accounts import deletion, joining, services
-from apps.accounts.models import User
+from apps.accounts.models import MagicLoginToken, User
 from apps.accounts.schemas import (
+    CodeIn,
     DeletionOut,
     DemoIn,
     DevLinkOut,
-    EmailIn,
+    LinkIn,
     MeOut,
     MePatch,
     SignupIn,
@@ -25,12 +26,14 @@ router = Router(tags=["auth"])
 
 
 @router.post("/request-link/", auth=None, response={200: DevLinkOut, 204: None})
-def request_link(request: HttpRequest, payload: EmailIn) -> Status[DevLinkOut | None]:
+def request_link(request: HttpRequest, payload: LinkIn) -> Status[DevLinkOut | None]:
     """Mail a login link (rate limited); 204 whether the account exists or not. Only in
     development (``MAGIC_LINK_IN_RESPONSE``) 200 with the link itself for the login page, or
     ``null`` when no link was made (no active account with that address, revoked access)."""
     services.require_csrf(request)
-    link = services.request_login_link(payload.email, services.client_ip(request))
+    link = services.request_login_link(
+        payload.email, services.client_ip(request), payload.challenge or ""
+    )
     if settings.MAGIC_LINK_IN_RESPONSE:
         return Status(200, DevLinkOut(link=link))
     return Status(204, None)
@@ -40,7 +43,19 @@ def request_link(request: HttpRequest, payload: EmailIn) -> Status[DevLinkOut | 
 def verify_token(request: HttpRequest, payload: TokenIn) -> User:
     """Use up a login or invitation token and open a session; an invitation joins the apartment."""
     services.require_csrf(request)
-    user = joining.accept(services.consume_token(payload.token), timezone.localdate())
+    return _open_session(request, services.consume_token(payload.token))
+
+
+@router.post("/verify-code/", auth=None, response=MeOut)
+def verify_code(request: HttpRequest, payload: CodeIn) -> User:
+    """The code from the same mail instead of the link (stage 15): an app installed on a phone has
+    its own session, and the link opens in the browser."""
+    services.require_csrf(request)
+    return _open_session(request, services.consume_code(payload.challenge, payload.code))
+
+
+def _open_session(request: HttpRequest, token: MagicLoginToken) -> User:
+    user = joining.accept(token, timezone.localdate())
     login(request, user, backend="django.contrib.auth.backends.ModelBackend")
     return user
 
@@ -54,6 +69,7 @@ def signup(request: HttpRequest, payload: SignupIn) -> Status[None]:
         payload.display_name,
         payload.preferred_language,
         services.client_ip(request),
+        payload.challenge or "",
     )
     return Status(204, None)
 

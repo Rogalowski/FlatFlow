@@ -9,10 +9,11 @@ walls, the windows and the crown stand on whole, even numbers of the grid wherev
 the logo (40 x 32) and the tab icon (32, and 16 = half of it) have sharp edges.
 
 Writes into ``frontend/public/`` (Vite copies it into the build, served under ``/static/``):
-``favicon.svg``, ``favicon.ico``, ``apple-touch-icon.png``, ``icon-512.png``, ``og-image.jpg``,
-``og-image-en.jpg``, ``site.webmanifest``. The files are committed; the app does not run this. The
-share images need the font of the app (``pnpm install``). Prints the paths for ``BrandMark.vue``
-and ``config/templates/public/base.html``.
+``favicon.svg``, ``favicon.ico``, ``apple-touch-icon.png``, ``icon-192.png``, ``icon-512.png``,
+``icon-maskable.png``, ``og-image.jpg``, ``og-image-en.jpg``, ``site.webmanifest``. The files are
+committed; the app does not run this. The share images need the font of the app
+(``pnpm install``). Prints the paths for ``BrandMark.vue`` and
+``config/templates/public/base.html``.
 """
 
 import json
@@ -244,15 +245,16 @@ def draw_king(
     fill(outline, background)
 
 
-def icon(size: int, *, rounded: bool = True) -> Image.Image:
-    """The logo on an aubergine square: ``SVG`` in pixels."""
+def icon(size: int, *, rounded: bool = True, part: float = 1) -> Image.Image:
+    """The logo on an aubergine square: ``SVG`` in pixels. ``part``: how large the logo is in it."""
     full = size * SUPERSAMPLING
     scale = full / 32
     image = Image.new("RGBA", (full, full), (0, 0, 0, 0))
     draw = ImageDraw.Draw(image)
     radius = round(8 * scale) if rounded else 0
     draw.rounded_rectangle((0, 0, full - 1, full - 1), radius=radius, fill=AUBERGINE)
-    draw_king(draw, ICON, (0, 0), scale, WHITE, AUBERGINE)
+    margin = full * (1 - part) / 2
+    draw_king(draw, ICON, (margin, margin), scale * part, WHITE, AUBERGINE)
     return image.resize((size, size), Image.Resampling.BOX)
 
 
@@ -285,7 +287,11 @@ def main() -> None:
     largest.save(OUT / "favicon.ico", sizes=sizes, append_images=smaller)
     # iOS rounds the corners itself and shows no transparency
     icon(180, rounded=False).convert("RGB").save(OUT / "apple-touch-icon.png", optimize=True)
-    icon(512).save(OUT / "icon-512.png", optimize=True)
+    for size in (192, 512):
+        icon(size).save(OUT / f"icon-{size}.png", optimize=True)
+    # Android cuts its own shape out of this one: only the circle of 80% in the middle is safe
+    maskable = icon(512, rounded=False, part=0.75).convert("RGB")
+    maskable.save(OUT / "icon-maskable.png", optimize=True)
     for name, *lines in (
         ("og-image", "Wszystko, co", "dotyczy mieszkania,", "w jednym miejscu"),
         ("og-image-en", "Everything", "about your home", "in one place"),
@@ -294,13 +300,23 @@ def main() -> None:
     manifest = {
         "name": NAME,
         "short_name": NAME,
-        "start_url": "/",
+        # The app itself, not the home page for guests; somebody logged in goes on from there. The
+        # id stays the same, or the browser would take it for another app (F7 of stage 15)
+        "id": "/",
+        "start_url": "/login",
+        "scope": "/",
         "display": "standalone",
         "background_color": CANVAS,
         "theme_color": AUBERGINE,
         "icons": [
-            {"src": "/static/apple-touch-icon.png", "sizes": "180x180", "type": "image/png"},
+            {"src": "/static/icon-192.png", "sizes": "192x192", "type": "image/png"},
             {"src": "/static/icon-512.png", "sizes": "512x512", "type": "image/png"},
+            {
+                "src": "/static/icon-maskable.png",
+                "sizes": "512x512",
+                "type": "image/png",
+                "purpose": "maskable",
+            },
         ],
     }
     (OUT / "site.webmanifest").write_text(

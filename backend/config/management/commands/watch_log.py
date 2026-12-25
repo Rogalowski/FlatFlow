@@ -45,7 +45,8 @@ SERIOUS = {
 SUSPICIOUS = {
     "limits": r"Security: (?:rate|daily invitation) limit ",
     "floods": r"Security: request limit ",  # config/middleware.py
-    "links": r"Security: (?:unknown, used or expired link|link) token ",
+    # The links and the codes from the mails
+    "links": r"Security: (?:(?:unknown, used or expired link|link) token|(?:wrong )?login code) ",
     # Django about a refused CSRF check; elsewhere it is the noise of scanners
     "forms": r"Forbidden \(.+\): /api/",
     "refused": r"Security: refused ",

@@ -18,6 +18,7 @@ def test_every_client_route_gets_the_app_shell(
 ) -> None:
     for path in (
         "/login",
+        "/install",
         "/auth/magic?token=abc",
         "/apartments/1/billing/2",
         "/notifications",

@@ -1,14 +1,16 @@
 <script setup lang="ts">
-import { ChartColumn, Coffee, Ellipsis, LogOut, Mail, Moon, Plus, Sun, User } from '@lucide/vue'
+import { ChartColumn, Coffee, Download, Ellipsis, LogOut, Mail, Moon, Plus, Sun, User } from '@lucide/vue'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 
 import AccountDialog from '@/components/AccountDialog.vue'
 import ApartmentSwitcher from '@/components/ApartmentSwitcher.vue'
+import AppCredits from '@/components/AppCredits.vue'
 import BrandMark from '@/components/BrandMark.vue'
 import ContactPanel from '@/components/ContactPanel.vue'
 import DemoBanner from '@/components/DemoBanner.vue'
+import InstallPanel from '@/components/InstallPanel.vue'
 import LanguageSwitch from '@/components/LanguageSwitch.vue'
 import NewApartmentDialog from '@/components/NewApartmentDialog.vue'
 import NotificationBell from '@/components/NotificationBell.vue'
@@ -18,6 +20,7 @@ import UiDialog from '@/components/ui/UiDialog.vue'
 import UiMenu, { type MenuItem } from '@/components/ui/UiMenu.vue'
 import { useConfirm } from '@/lib/confirm'
 import { useFeedback } from '@/lib/feedback'
+import { isInstalledApp } from '@/lib/install'
 import { isDark, setDark } from '@/lib/theme'
 import { sectionsOf, type Section } from '@/navigation'
 import { leaveToLogin } from '@/session-end'
@@ -36,6 +39,7 @@ const confirm = useConfirm()
 const creating = ref(false)
 const accountOpen = ref(false)
 const contactOpen = ref(false)
+const installOpen = ref(false)
 
 watch(
   () => session.apartmentId,
@@ -62,6 +66,7 @@ const moreItems = computed<MenuItem[]>(() => [
   ...(session.me?.is_superuser ? [{ label: t('nav.usage'), command: () => void router.push({ name: 'usage' }) }] : []),
   ...(session.me ? [{ label: t('account.title'), command: () => (accountOpen.value = true) }] : []),
   { label: t('contact.title'), command: () => (contactOpen.value = true) },
+  ...(isInstalledApp.value ? [] : [{ label: t('install.title'), command: () => (installOpen.value = true) }]),
   { label: themeLabel.value, command: () => setDark(!isDark.value) },
   ...(donateUrl.value ? [{ label: t('nav.donate'), command: () => void window.open(donateUrl.value, '_blank', 'noopener,noreferrer') }] : []),
   { label: logoutLabel.value, command: logout },
@@ -156,6 +161,15 @@ onBeforeUnmount(() => {
         {{ t('contact.title') }}
       </button>
       <button
+        v-if="!isInstalledApp"
+        type="button"
+        class="mx-0.5 flex items-center gap-3 rounded-lg px-3 py-2.5 text-left font-medium text-ink/75 transition-colors hover:bg-tint hover:text-brand focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
+        @click="installOpen = true"
+      >
+        <Download class="size-5" />
+        {{ t('install.title') }}
+      </button>
+      <button
         type="button"
         class="mx-0.5 flex items-center gap-3 rounded-lg px-3 py-2.5 font-medium text-ink/75 transition-colors hover:bg-tint hover:text-brand focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
         @click="setDark(!isDark)"
@@ -235,6 +249,7 @@ onBeforeUnmount(() => {
         </UiButton>
       </div>
       <RouterView />
+      <AppCredits class="mt-10" />
     </main>
 
     <!-- Bottom bar (phone) -->
@@ -275,6 +290,9 @@ onBeforeUnmount(() => {
     <AccountDialog v-model:visible="accountOpen" />
     <UiDialog v-model:visible="contactOpen" :header="t('contact.title')">
       <ContactPanel @sent="contactOpen = false" />
+    </UiDialog>
+    <UiDialog v-model:visible="installOpen" :header="t('install.title')">
+      <InstallPanel />
     </UiDialog>
   </div>
 </template>

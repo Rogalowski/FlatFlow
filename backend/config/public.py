@@ -88,6 +88,7 @@ def _page(request: HttpRequest, page: str, language: str) -> HttpResponse:
         "paths": {lang: PAGES[page, lang] for lang in ("pl", "en")},
         "home_url": PAGES["home", language],
         "privacy_url": PAGES["privacy", language],
+        "install_url": f"/install?lang={language}",
         "other_url": PAGES[page, "en" if language == "pl" else "pl"],
         "signed_in": request.user.is_authenticated,
         "allow_signup": settings.ALLOW_PUBLIC_SIGNUP,

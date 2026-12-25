@@ -8,8 +8,8 @@
 #
 # Blokuje (kod wyjścia 1):
 #   - pip-audit na backend/requirements-lock.txt — dokładnie te wersje instaluje
-#     serwer (lista PyPI/OSV nie podaje wagi, więc blokuje każda znana podatność;
-#     wyjątek tylko świadomie: PIP_AUDIT_IGNORE="ID1 ID2"),
+#     serwer (lista PyPI/OSV nie podaje wagi, więc blokuje każda podatność, na którą
+#     jest już wydanie z poprawką; bez takiego wydania jest tylko wypisana),
 #   - pnpm audit --prod od poziomu high — kod, który trafia do przeglądarek,
 #   - bandit (backend, waga medium+) — błędy bezpieczeństwa we własnym kodzie,
 #   - gitleaks (hook z .pre-commit-config.yaml, wszystkie pliki) — sekrety w repo;
@@ -36,12 +36,27 @@ FAILED=()
 step() { echo "    → $*"; }
 
 echo "==> Audyt: zależności backendu (pip-audit, requirements-lock.txt)"
-IGNORE=()
-for id in ${PIP_AUDIT_IGNORE:-}; do IGNORE+=(--ignore-vuln "${id}"); done
-if ! "${PY}" -m pip_audit --progress-spinner off --disable-pip --require-hashes \
-    -r "${ROOT}/backend/requirements-lock.txt" "${IGNORE[@]}"; then
-  FAILED+=("pip-audit")
-fi
+# pip-audit itself fails on every vulnerability, also when there is nothing to update to, so its
+# report decides. No report = the check did not finish; pip-audit has said why
+REPORT="$("${PY}" -m pip_audit --progress-spinner off --disable-pip --require-hashes --strict \
+  --format json --desc off -r "${ROOT}/backend/requirements-lock.txt")"
+if ! "${PY}" - "${REPORT}" <<'PYEOF'; then FAILED+=("pip-audit"); fi
+import json
+import sys
+
+from packaging.version import Version
+
+if not sys.argv[1]:
+    sys.exit("    BLAD: pip-audit nie dokonczyl sprawdzania")
+outdated = False
+for package in json.loads(sys.argv[1])["dependencies"]:
+    for hole in package["vulns"]:
+        newer = [v for v in hole["fix_versions"] if Version(v) > Version(package["version"])]
+        outdated = outdated or bool(newer)
+        told = f"poprawione w {', '.join(newer)}" if newer else "bez wydanej poprawki, nie blokuje"
+        print(f"    {package['name']} {package['version']}: {hole['id']} ({told})")
+sys.exit(1 if outdated else 0)
+PYEOF
 
 echo "==> Audyt: zależności frontendu (pnpm audit)"
 cd "${ROOT}/frontend" || exit 1

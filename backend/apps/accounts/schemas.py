@@ -50,15 +50,25 @@ Email = Annotated[
 DisplayName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
 LastName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
 Phone = Annotated[str, StringConstraints(max_length=30), AfterValidator(_valid_phone)]
+Challenge = Annotated[str, StringConstraints(min_length=32, max_length=64)]
 PaletteColor = Annotated[str, AfterValidator(_valid_palette_color)]
 
 
-class EmailIn(Schema):
+class LinkIn(Schema):
+    """``challenge``: a random secret of the page. With it the mail also has a code, which works
+    only together with the secret (``CodeIn``)."""
+
     email: Email
+    challenge: Challenge | None = None
 
 
 class TokenIn(Schema):
     token: Annotated[str, Field(min_length=1, max_length=200)]
+
+
+class CodeIn(Schema):
+    challenge: Challenge
+    code: Annotated[str, StringConstraints(pattern=r"^[0-9]{8}$")]
 
 
 class DevLinkOut(Schema):
@@ -69,6 +79,7 @@ class SignupIn(Schema):
     email: Email
     display_name: DisplayName
     preferred_language: Language = Language.PL
+    challenge: Challenge | None = None
 
 
 class DemoIn(Schema):

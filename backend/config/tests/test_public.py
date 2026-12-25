@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from django.test import Client
+from PIL import Image
 from pytest_django import Settings
 
 from apps.accounts.models import User
@@ -122,6 +123,37 @@ def test_every_page_has_the_contact_address(
         page = client.get(path).content.decode()
         assert page.count(link) == count, path  # one of them in the footer
         assert f">{label}</a><!--/email_off-->" in page, path
+
+
+def test_every_page_says_how_to_install_the_app_and_who_made_it(
+    db: None, client: Client, vite_build: Path
+) -> None:
+    for path, language, author, links in (
+        ("/", "pl", "Zrobione przez Jacka Rogowskiego", 3),
+        ("/en/", "en", "Made by Jacek Rogowski", 3),
+        ("/prywatnosc", "pl", "Zrobione przez Jacka Rogowskiego", 1),
+        ("/en/privacy", "en", "Made by Jacek Rogowski", 1),
+    ):
+        page = client.get(path).content.decode()
+        assert page.count(f'href="/install?lang={language}"') == links, path
+        footer = page[page.index("<footer") :]
+        assert '<a href="https://mikr.us" target="_blank" rel="noopener noreferrer"' in footer
+        assert "Powered by Mikrus</a>" in footer
+        assert f"<span>{author}</span>" in footer, path
+
+
+def test_the_app_can_be_installed(settings: Settings) -> None:
+    """The browser offers it only with these fields and icons (stage 15)."""
+    public = settings.FRONTEND_DIR / "public"
+    manifest = json.loads((public / "site.webmanifest").read_text(encoding="utf-8"))
+    assert (manifest["id"], manifest["scope"], manifest["display"]) == ("/", "/", "standalone")
+    assert manifest["start_url"] == "/login"
+    sizes = {}
+    for item in manifest["icons"]:
+        with Image.open(public / item["src"].removeprefix("/static/")) as image:
+            assert item["sizes"] == f"{image.width}x{image.height}", item
+        sizes[item.get("purpose", "any"), image.width] = item["type"]
+    assert set(sizes) == {("any", 192), ("any", 512), ("maskable", 512)}
 
 
 def test_the_demo_is_offered_only_when_it_is_on(

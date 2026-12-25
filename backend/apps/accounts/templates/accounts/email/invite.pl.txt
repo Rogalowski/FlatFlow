@@ -7,7 +7,13 @@ media, zakupy, sprzątanie i serwis w jednym miejscu.
 Kliknij, aby dołączyć:
 
 {{ link }}
+{% if code %}
+W aplikacji zainstalowanej na telefonie albo komputerze wpisz zamiast tego kod (ważny {{ ttl_minutes }} min):
 
+{{ code }}
+
+Wpisz go tylko w oknie, w którym podano przed chwilą ten adres e-mail. Nie podawaj go nikomu.
+{% endif %}
 Po dołączeniu {{ apartment.owner.display_name }} zobaczy dane z Twojego konta: imię, nazwisko, telefon i e-mail.
 Jeśli nie znasz tej osoby, zignoruj tę wiadomość.
 

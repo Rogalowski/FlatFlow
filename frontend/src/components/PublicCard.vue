@@ -2,13 +2,15 @@
 /** The frame of the pages without a session (login, sign-up, magic link, account deletion): the
  *  form on the right and, from `lg`, a room and what the app does on the left; on a phone the
  *  room is a strip above the form. Under the form the links to the public home page and the
- *  privacy policy (server pages: plain links). */
+ *  privacy policy (server pages: plain links), and how to install the app. */
 import { Check } from '@lucide/vue'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
+import AppCredits from '@/components/AppCredits.vue'
 import BrandMark from '@/components/BrandMark.vue'
 import LanguageSwitch from '@/components/LanguageSwitch.vue'
+import { isInstalledApp } from '@/lib/install'
 import { room } from '@/lib/rooms'
 
 const { t, locale } = useI18n()
@@ -46,10 +48,14 @@ const points = computed(() => [t('auth.point1'), t('auth.point2'), t('auth.point
       <div class="mx-auto my-auto w-full max-w-sm py-10">
         <slot />
       </div>
-      <nav class="mx-auto flex w-full max-w-sm gap-5 text-sm text-muted">
+      <nav class="mx-auto flex w-full max-w-sm flex-wrap gap-x-5 gap-y-2 text-sm text-muted">
         <a :href="english ? '/en/' : '/'" class="hover:text-brand hover:underline">{{ t('auth.about') }}</a>
         <a :href="english ? '/en/privacy' : '/prywatnosc'" class="hover:text-brand hover:underline">{{ t('auth.privacy') }}</a>
+        <RouterLink v-if="!isInstalledApp" :to="{ name: 'install' }" class="hover:text-brand hover:underline">
+          {{ t('install.title') }}
+        </RouterLink>
       </nav>
+      <AppCredits class="mx-auto mt-4 w-full max-w-sm" />
     </div>
   </main>
 </template>

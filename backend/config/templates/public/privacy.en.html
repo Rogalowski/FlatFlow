@@ -3,6 +3,8 @@
 {% block open_app %}Open the app{% endblock %}
 {% block privacy_label %}Privacy policy{% endblock %}
 {% block donate_label %}Buy me a coffee{% endblock %}
+{% block install_label %}Install the app{% endblock %}
+{% block author %}Made by Jacek Rogowski{% endblock %}
 {% block contact %}{% include "public/contact_link.html" with look="hover:text-white" label="Contact" %}{% endblock %}
 {% block content %}
 {% comment %}
@@ -11,7 +13,7 @@
 {% endcomment %}
 <article class="mx-auto max-w-3xl px-4 py-12 sm:px-6 [&_h2]:mt-8 [&_h2]:text-xl [&_h2]:font-bold [&_h2]:text-brand [&_li]:mt-1 [&_p]:mt-3 [&_ul]:mt-3 [&_ul]:list-disc [&_ul]:pl-5">
   <h1 class="text-3xl font-extrabold tracking-tight text-balance text-brand sm:text-4xl">{{ app_name }} privacy policy</h1>
-  <p class="text-sm text-muted">Version of 23.12.2026. In case of doubt the Polish version applies.</p>
+  <p class="text-sm text-muted">Version of 25.12.2026. In case of doubt the Polish version applies.</p>
 
   <h2>1. Who is responsible for the data</h2>
   <p>{{ app_name }} is run by Jacek Rogowski, ul. Krzywoustego 71/7, 70-251 Szczecin, Poland, contact: {% include "public/contact_link.html" with look="font-medium text-accent underline hover:text-brand" %} (the operator). The
@@ -76,10 +78,10 @@
   <p>You have the right to access your data, to rectify it, to have it erased (you delete the account yourself in “My account”), to restrict processing, to data portability (e.g. the PDF report), to object and to withdraw consent. Write to {% include "public/contact_link.html" with look="font-medium text-accent underline hover:text-brand" %} (for a child, a parent or guardian does it). You may also complain to the Polish supervisory authority, the President of the Personal Data Protection Office (uodo.gov.pl).</p>
 
   <h2>7. Cookies</h2>
-  <p>Only necessary cookies: <code>__Host-sessionid</code> (being logged in, up to 30 days{% if allow_demo %}; in the demo up to 24 hours{% endif %}) and <code>csrftoken</code> (protection of forms). No advertising or third-party scripts; the usage statistics (section 3) set no cookies of their own (the session cookie links them to the account). Your browser remembers the language and the theme (light or dark) you picked, and keeps an unsent message to us until you close the tab.</p>
+  <p>Only necessary cookies: <code>__Host-sessionid</code> (being logged in, up to 30 days{% if allow_demo %}; in the demo up to 24 hours{% endif %}) and <code>csrftoken</code> (protection of forms). No advertising or third-party scripts; the usage statistics (section 3) set no cookies of their own (the session cookie links them to the account). Your browser remembers the language and the theme (light or dark) you picked, and keeps an unsent message to us until you close the tab. It keeps the e-mail address you log in with, so that you can type the code from the message: until you are logged in, or at the latest until the app is first opened after 15 minutes.</p>
 
   <h2>8. Security</h2>
-  <p>The connection is encrypted (HTTPS), you log in with a one-time link and no password (the database keeps only a hash), WhatsApp keys are encrypted, and only an apartment's members have access to its data; a former resident until the person who runs it cuts the access off.</p>
+  <p>The connection is encrypted (HTTPS), you log in with a one-time link or code from an e-mail and no password (the database keeps only a hash), WhatsApp keys are encrypted, and only an apartment's members have access to its data; a former resident until the person who runs it cuts the access off.</p>
 
   <h2>9. Changes</h2>
   <p>We will announce changes to this policy in the service; the current version is always on this page.</p>

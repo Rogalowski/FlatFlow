@@ -218,6 +218,7 @@ LOGGING = {
 ALLOW_PUBLIC_SIGNUP = env.bool("ALLOW_PUBLIC_SIGNUP", default=False)
 # The public demo (stage 14): anybody gets an own copy of the example apartments for a day
 ALLOW_DEMO = env.bool("ALLOW_DEMO", default=False)
+# 15 minutes also in the texts of the app and in frontend/src/lib/pending-login.ts
 MAGIC_LINK_LOGIN_TTL_MINUTES = env.int("MAGIC_LINK_LOGIN_TTL_MINUTES", default=15)
 MAGIC_LINK_INVITE_TTL_HOURS = env.int("MAGIC_LINK_INVITE_TTL_HOURS", default=24)
 MAGIC_LINK_RATE_WINDOW_MINUTES = 10

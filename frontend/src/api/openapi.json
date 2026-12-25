@@ -85,7 +85,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/EmailIn"
+                "$ref": "#/components/schemas/LinkIn"
               }
             }
           },
@@ -119,6 +119,39 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/TokenIn"
+              }
+            }
+          },
+          "required": true
+        }
+      }
+    },
+    "/api/auth/verify-code/": {
+      "post": {
+        "operationId": "apps_accounts_api_verify_code",
+        "summary": "Verify Code",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "The code from the same mail instead of the link (stage 15): an app installed on a phone has\nits own session, and the link opens in the browser.",
+        "tags": [
+          "auth"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CodeIn"
               }
             }
           },
@@ -5617,18 +5650,32 @@
         "title": "DevLinkOut",
         "type": "object"
       },
-      "EmailIn": {
+      "LinkIn": {
+        "description": "``challenge``: a random secret of the page. With it the mail also has a code, which works\nonly together with the secret (``CodeIn``).",
         "properties": {
           "email": {
             "maxLength": 254,
             "title": "Email",
             "type": "string"
+          },
+          "challenge": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "minLength": 32,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Challenge"
           }
         },
         "required": [
           "email"
         ],
-        "title": "EmailIn",
+        "title": "LinkIn",
         "type": "object"
       },
       "ApartmentKind": {
@@ -5806,6 +5853,27 @@
         "title": "TokenIn",
         "type": "object"
       },
+      "CodeIn": {
+        "properties": {
+          "challenge": {
+            "maxLength": 64,
+            "minLength": 32,
+            "title": "Challenge",
+            "type": "string"
+          },
+          "code": {
+            "pattern": "^[0-9]{8}$",
+            "title": "Code",
+            "type": "string"
+          }
+        },
+        "required": [
+          "challenge",
+          "code"
+        ],
+        "title": "CodeIn",
+        "type": "object"
+      },
       "Language": {
         "enum": [
           "pl",
@@ -5834,6 +5902,19 @@
               }
             ],
             "default": "pl"
+          },
+          "challenge": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "minLength": 32,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Challenge"
           }
         },
         "required": [

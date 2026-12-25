@@ -1,20 +1,28 @@
 {
   "name": "Mieszkownik",
   "short_name": "Mieszkownik",
-  "start_url": "/",
+  "id": "/",
+  "start_url": "/login",
+  "scope": "/",
   "display": "standalone",
   "background_color": "#fbf4f3",
   "theme_color": "#3b0f1c",
   "icons": [
     {
-      "src": "/static/apple-touch-icon.png",
-      "sizes": "180x180",
+      "src": "/static/icon-192.png",
+      "sizes": "192x192",
       "type": "image/png"
     },
     {
       "src": "/static/icon-512.png",
       "sizes": "512x512",
       "type": "image/png"
+    },
+    {
+      "src": "/static/icon-maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
   ]
 }

@@ -7,8 +7,8 @@ import { useRoute, useRouter } from 'vue-router'
 import { ApiFailure, api, call } from '@/api/client'
 import PublicCard from '@/components/PublicCard.vue'
 import UiAlert from '@/components/ui/UiAlert.vue'
-import { applyLocale, isLocale } from '@/i18n'
 import { errorMessage } from '@/lib/feedback'
+import { forgetLogin } from '@/lib/pending-login'
 import { useSessionStore } from '@/stores/session'
 
 const { t } = useI18n()
@@ -24,8 +24,8 @@ onMounted(async () => {
     return
   }
   try {
-    session.me = await call(api.POST('/api/auth/verify-token/', { body: { token } }))
-    if (isLocale(session.me.preferred_language)) applyLocale(session.me.preferred_language)
+    session.open(await call(api.POST('/api/auth/verify-token/', { body: { token } })))
+    forgetLogin()
     await router.replace({ name: 'home' })
   } catch (error) {
     // 400 and 422 are about the link; after the others (access cut off, too many requests, no network) it may still work

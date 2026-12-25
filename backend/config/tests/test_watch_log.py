@@ -107,7 +107,7 @@ def watch(**options: Any) -> str:
         ([KILLED], "- błędy serwera (wpisy w logu): 1"),
         ([FAILED], "- nieudane zadania w tle (przypomnienia, wysyłka, kopia): 1"),
         ([CLOSED], "- rejestracja albo demo zamknięte przez limit całego serwera: 1"),
-        ([LIMIT] * 32 + [TOKEN] * 8, "- złe, zużyte albo wygasłe linki z maili: 8"),
+        ([LIMIT] * 32 + [TOKEN] * 8, "- złe, zużyte albo wygasłe linki i kody z maili: 8"),
         ([FLOOD] * 40, "- fale zapytań z jednego adresu, zatrzymane do końca minuty: 40"),
     ],
 )
@@ -201,6 +201,16 @@ def test_a_mail_that_did_not_go_out_is_tried_again(
         watch()
     assert watch()
     assert len(mail.outbox) == 1
+
+
+def test_codes_from_mails_count_as_links() -> None:
+    lines = [
+        "Security: login code without a mail waiting for it",
+        "Security: wrong login code for user 7",
+        "Security: link token of the inactive or changed user 7",
+        TOKEN,
+    ]
+    assert watch_log.count(lines) == {"links": 4}
 
 
 def test_it_reads_the_log_line_by_line(monkeypatch: pytest.MonkeyPatch) -> None:

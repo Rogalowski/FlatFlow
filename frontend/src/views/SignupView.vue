@@ -4,10 +4,12 @@ import { useI18n } from 'vue-i18n'
 
 import { api, call } from '@/api/client'
 import PublicCard from '@/components/PublicCard.vue'
+import SentMail from '@/components/SentMail.vue'
 import UiAlert from '@/components/ui/UiAlert.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import { isLocale } from '@/i18n'
 import { errorMessage } from '@/lib/feedback'
+import { rememberLogin, type PendingLogin } from '@/lib/pending-login'
 import { useSessionStore } from '@/stores/session'
 
 const { t, locale } = useI18n()
@@ -15,7 +17,8 @@ const session = useSessionStore()
 
 const email = ref('')
 const displayName = ref('')
-const sentTo = ref('')
+const sent = ref<PendingLogin | null>(null)
+const asking = ref(true) // as in LoginView: the last mail counts until another has gone out
 const problem = ref('')
 const busy = ref(false)
 
@@ -27,9 +30,11 @@ async function signUp() {
       email: email.value.trim(),
       display_name: displayName.value.trim(),
       preferred_language: isLocale(locale.value) ? locale.value : 'pl',
+      challenge: crypto.randomUUID(),
     }
     await call(api.POST('/api/auth/signup/', { body }))
-    sentTo.value = body.email
+    sent.value = rememberLogin(body.email, body.challenge)
+    asking.value = false
   } catch (error) {
     problem.value = errorMessage(error)
   } finally {
@@ -46,9 +51,12 @@ async function signUp() {
     <UiAlert v-if="!session.config?.allow_public_signup" severity="warn">
       {{ t('errors.signup_disabled') }}
     </UiAlert>
-    <UiAlert v-else-if="sentTo" severity="success">
-      {{ t('auth.signUpSent', { email: sentTo }) }}
-    </UiAlert>
+    <SentMail
+      v-else-if="sent && !asking"
+      :challenge="sent.challenge"
+      :message="t('auth.signUpSent', { email: sent.email })"
+      @again="asking = true"
+    />
     <form v-else class="flex flex-col gap-4" @submit.prevent="signUp">
       <label class="flex flex-col gap-1.5 text-sm font-medium">
         {{ t('auth.displayName') }}
@@ -63,6 +71,9 @@ async function signUp() {
       </UiAlert>
       <UiButton type="submit" :loading="busy">
         {{ t('auth.signUp') }}
+      </UiButton>
+      <UiButton v-if="sent" variant="ghost" @click="asking = false">
+        {{ t('auth.haveCode') }}
       </UiButton>
     </form>
     <p class="mt-6 text-center text-sm text-muted">

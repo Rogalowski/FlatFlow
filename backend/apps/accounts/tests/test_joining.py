@@ -1,6 +1,7 @@
 """An invitation joins a real account with an apartment only when it is accepted: with public signup
 anybody owns an apartment and may type any address (S1, S13 of docs/SECURITY_AUDIT.md)."""
 
+import re
 from collections.abc import Callable
 from datetime import date, timedelta
 from itertools import count
@@ -258,6 +259,29 @@ def test_a_new_person_gets_the_account_with_the_first_click(
     assert (joined.has_account, joined.invited_email, joined.last_name) == (True, "", "Nowak")
     request_link("new@example.com")
     assert "your login link" in mail.outbox[-1].subject or "logowania" in mail.outbox[-1].subject
+
+
+def test_an_invitation_sent_again_has_a_code_for_an_installed_app(
+    base: str, rooms: list[Room], jacek: Client
+) -> None:
+    """The link of an invitation works for a day, its code for 15 minutes (stage 15)."""
+    jacek.post(f"{base}/tenancies/", person(rooms[1], "new@example.com"), JSON)
+    challenge = "x" * 36
+
+    def ask() -> dict[str, str]:
+        MagicLoginToken.objects.update(expires_at=timezone.now())
+        body = {"email": "new@example.com", "challenge": challenge}
+        assert Client().post("/api/auth/request-link/", body, JSON).status_code == 204
+        found = re.search(r"^(\d{4}) (\d{4})$", str(mail.outbox[-1].body), re.MULTILINE)
+        assert found, mail.outbox[-1].body
+        return {"challenge": challenge, "code": "".join(found.groups())}
+
+    late = ask()
+    MagicLoginToken.objects.update(created_at=timezone.now() - timedelta(minutes=16))
+    assert Client().post("/api/auth/verify-code/", late, JSON).json()["code"] == "invalid_code"
+    joined = Client().post("/api/auth/verify-code/", ask(), JSON)
+    assert joined.status_code == 200, joined.json()
+    assert [a["name"] for a in joined.json()["apartments"]] == [Apartment.objects.get().name]
 
 
 def test_an_account_logs_in_without_joining(

@@ -26,7 +26,7 @@ def test_no_page_violates_the_content_security_policy(site: str, page: Page) -> 
         "document.addEventListener('securitypolicyviolation', (e) =>"
         " console.error('Content Security Policy: ' + e.violatedDirective + ' ' + e.blockedURI))"
     )
-    for path in ("/", "/en/", "/prywatnosc", "/login"):
+    for path in ("/", "/en/", "/prywatnosc", "/login", "/install"):
         page.goto(site + path)
         page.wait_for_load_state("networkidle")
 

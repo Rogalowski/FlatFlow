@@ -7,7 +7,13 @@ utilities, shopping, cleaning and maintenance in one place.
 Click to join:
 
 {{ link }}
+{% if code %}
+In the app installed on your phone or computer, type this code instead (valid for {{ ttl_minutes }} min):
 
+{{ code }}
+
+Type it only in the window where this e-mail address was just entered. Never give it to anyone.
+{% endif %}
 Once you join, {{ apartment.owner.display_name }} sees the data of your account: name, last name, phone and e-mail.
 If you do not know this person, ignore this message.
 

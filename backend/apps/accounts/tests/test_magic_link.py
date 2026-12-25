@@ -171,6 +171,7 @@ def test_public_endpoints_require_csrf(owner: User) -> None:
     for path, body in (
         ("/api/auth/request-link/", {"email": owner.email}),
         ("/api/auth/verify-token/", {"token": "x"}),
+        ("/api/auth/verify-code/", {"challenge": "x" * 36, "code": "12345678"}),
         ("/api/auth/signup/", signup),
     ):
         response = client.post(path, body, content_type=JSON)
@@ -308,3 +309,134 @@ def test_prune_auth_forgets_old_requests_and_tokens(owner: User, client: Client)
     call_command("prune_auth", stdout=io.StringIO())
     assert not LinkRequest.objects.exists()
     assert list(MagicLoginToken.objects.all()) == [fresh]
+
+
+# --- The code in the same mail (stage 15): an installed app, where the link opens elsewhere ------
+
+CHALLENGE = "5b1f0c9e-7a34-4d0c-9d5e-2f6f0c1b7a11"
+
+
+def request_code(client: Client, email: str, challenge: str = CHALLENGE) -> Any:
+    body = {"email": email, "challenge": challenge}
+    return client.post("/api/auth/request-link/", body, content_type=JSON)
+
+
+def verify_code(client: Client, code: str, challenge: str = CHALLENGE) -> Any:
+    body = {"challenge": challenge, "code": code}
+    return client.post("/api/auth/verify-code/", body, content_type=JSON)
+
+
+def code_from(message: EmailMessage) -> str:
+    match = re.search(r"^(\d{4}) (\d{4})$", str(message.body), re.MULTILINE)
+    assert match, message.body
+    return "".join(match.groups())
+
+
+def another(code: str) -> str:
+    return f"{(int(code) + 1) % 10**8:08}"
+
+
+def test_the_code_logs_in_once_and_is_stored_hashed(owner: User, client: Client) -> None:
+    assert request_code(client, owner.email).status_code == 204
+    message = mail.outbox[0]
+    code = code_from(message)
+    assert "Nie podawaj go nikomu." in str(message.body)
+    stored = MagicLoginToken.objects.get()
+    assert stored.challenge_hash == sha256(CHALLENGE)
+    assert stored.code_hash == sha256(f"{CHALLENGE}:{code}")
+
+    response = verify_code(client, code)
+    assert response.status_code == 200
+    assert response.json()["email"] == owner.email
+    assert client.get("/api/auth/me/").status_code == 200
+    # One mail, one login: neither the code nor the link works again
+    assert verify_code(Client(), code).json()["code"] == "invalid_code"
+    assert verify(Client(), token_from(message)).json()["code"] == "invalid_token"
+
+
+def test_no_code_after_the_link_nor_without_a_page_that_takes_one(
+    owner: User, client: Client
+) -> None:
+    request_link(client, owner.email)
+    assert not re.search(r"^\d{4} \d{4}$", str(mail.outbox[0].body), re.MULTILINE)
+    assert "kod" not in str(mail.outbox[0].body)
+    request_code(client, owner.email)
+    assert verify(client, token_from(mail.outbox[1])).status_code == 200
+    assert verify_code(Client(), code_from(mail.outbox[1])).status_code == 400
+
+
+def test_five_wrong_codes_and_only_the_link_works(
+    owner: User, client: Client, caplog: pytest.LogCaptureFixture
+) -> None:
+    request_code(client, owner.email)
+    code = code_from(mail.outbox[0])
+    for _ in range(5):
+        answer = verify_code(client, another(code))
+        assert (answer.status_code, answer.json()["code"]) == (400, "invalid_code")
+    assert f"Security: wrong login code for user {owner.pk}" in caplog.text
+    assert code not in caplog.text
+    assert verify_code(client, code).json()["code"] == "invalid_code"
+    assert verify(client, token_from(mail.outbox[0])).status_code == 200
+
+
+def test_the_fifth_try_may_still_be_right(owner: User, client: Client) -> None:
+    request_code(client, owner.email)
+    code = code_from(mail.outbox[0])
+    for _ in range(4):
+        verify_code(client, another(code))
+    assert verify_code(client, code).status_code == 200
+
+
+def test_the_code_belongs_to_the_page_that_asked_for_it(owner: User, client: Client) -> None:
+    """Somebody who asks for the same address has a mail and tries of his own: he can neither use
+    the code of another page nor use up its tries."""
+    request_code(client, owner.email)
+    other = "another-page-" + "x" * 30
+    request_code(Client(), owner.email, other)
+    mine, theirs = code_from(mail.outbox[0]), code_from(mail.outbox[1])
+    assert verify_code(Client(), mine, other).status_code == 400
+    for _ in range(5):
+        verify_code(Client(), another(theirs), other)
+    assert verify_code(client, mine).status_code == 200
+
+
+def test_the_answer_does_not_tell_whether_an_account_exists(
+    owner: User, make_user: Callable[..., User], client: Client
+) -> None:
+    make_user("gone@example.com", is_active=False)
+    request_code(client, owner.email)
+    known = verify_code(client, another(code_from(mail.outbox[0])))
+    for email in ("nobody@example.com", "gone@example.com"):
+        challenge = email.ljust(40, "x")
+        assert request_code(client, email, challenge).status_code == 204
+        unknown = verify_code(client, "12345678", challenge)
+        assert (unknown.status_code, unknown.json()) == (known.status_code, known.json())
+    assert len(mail.outbox) == 1
+
+
+def test_an_old_code_is_refused(owner: User, client: Client) -> None:
+    request_code(client, owner.email)
+    MagicLoginToken.objects.update(expires_at=timezone.now() - timedelta(seconds=1))
+    assert verify_code(client, code_from(mail.outbox[0])).status_code == 400
+
+
+def test_no_code_for_somebody_who_may_not_log_in_any_more(owner: User, client: Client) -> None:
+    request_code(client, owner.email)
+    User.objects.update(is_active=False)
+    assert verify_code(client, code_from(mail.outbox[0])).json()["code"] == "invalid_code"
+
+
+def test_the_shape_of_a_code_and_of_a_challenge(owner: User, client: Client) -> None:
+    for code in ("1234567", "123456789", "1234 5678", "abcdefgh", "١٢٣٤٥٦٧٨"):
+        assert verify_code(client, code).status_code == 422, code
+    assert request_code(client, owner.email, "short").status_code == 422
+    assert mail.outbox == []
+
+
+def test_a_new_account_gets_a_code_too(db: None, client: Client, settings: Settings) -> None:
+    settings.ALLOW_PUBLIC_SIGNUP = True
+    body = {"email": "new@example.com", "display_name": "New", "preferred_language": "en"}
+    body["challenge"] = CHALLENGE
+    assert client.post("/api/auth/signup/", body, content_type=JSON).status_code == 204
+    assert "Never give it to anyone." in str(mail.outbox[0].body)
+    assert verify_code(client, code_from(mail.outbox[0])).json()["display_name"] == "New"

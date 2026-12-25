@@ -42,9 +42,16 @@ export const useSessionStore = defineStore('session', () => {
     return membership.value?.manages.includes(module) ?? false
   }
 
+  /** Somebody is logged in: their data, language and colours. */
+  function open(user: Me): void {
+    me.value = user
+    if (isLocale(user.preferred_language)) applyLocale(user.preferred_language)
+    applyUserTheme(user.color_hex, user.theme_from_color)
+  }
+
   async function refreshMe(): Promise<void> {
     try {
-      me.value = await call(api.GET('/api/auth/me/'))
+      open(await call(api.GET('/api/auth/me/')))
     } catch (error) {
       if (error instanceof ApiFailure && (error.status === 401 || error.status === 403)) {
         me.value = null
@@ -53,8 +60,6 @@ export const useSessionStore = defineStore('session', () => {
       }
       throw error
     }
-    if (isLocale(me.value.preferred_language)) applyLocale(me.value.preferred_language)
-    applyUserTheme(me.value.color_hex, me.value.theme_from_color)
   }
 
   /** Once per page load, before the first route: the config (and CSRF cookie) and `me`. */
@@ -67,9 +72,7 @@ export const useSessionStore = defineStore('session', () => {
 
   async function updateProfile(body: Schemas['MePatch']): Promise<Me> {
     const updated = await call(api.PATCH('/api/auth/me/', { body }))
-    me.value = updated
-    if (isLocale(updated.preferred_language)) applyLocale(updated.preferred_language)
-    applyUserTheme(updated.color_hex, updated.theme_from_color)
+    open(updated)
     profileVersion.value += 1
     return updated
   }
@@ -108,6 +111,7 @@ export const useSessionStore = defineStore('session', () => {
     uses,
     canCreateApartment,
     load,
+    open,
     refreshMe,
     updateProfile,
     setLanguage,

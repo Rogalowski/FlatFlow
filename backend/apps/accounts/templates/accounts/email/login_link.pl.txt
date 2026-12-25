@@ -4,7 +4,13 @@ Cześć{% if user.last_login %} {{ user.display_name }}{% endif %},
 kliknij poniższy link, aby zalogować się do aplikacji {{ app_name }}:
 
 {{ link }}
+{% if code %}
+W aplikacji zainstalowanej na telefonie albo komputerze wpisz zamiast tego kod:
 
-Link działa jeden raz i wygasa po {{ ttl_minutes }} min.
+{{ code }}
+
+Wpisz go tylko w oknie, w którym podano przed chwilą ten adres e-mail. Nie podawaj go nikomu.
+{% endif %}
+Ta wiadomość pozwala zalogować się jeden raz, w ciągu {{ ttl_minutes }} min.
 Jeśli to nie Ty prosiłeś o logowanie, zignoruj tę wiadomość.
 {% endautoescape %}

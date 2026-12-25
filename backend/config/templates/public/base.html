@@ -62,9 +62,14 @@
         <a href="{{ privacy_url }}" class="hover:text-white">{% block privacy_label %}{% endblock %}</a>
         {% if donate_url %}<a href="{{ donate_url }}" target="_blank" rel="noopener noreferrer" class="hover:text-white">{% block donate_label %}{% endblock %}</a>{% endif %}
         {% block contact %}{% endblock %}
+        <a href="{{ install_url }}" class="hover:text-white">{% block install_label %}{% endblock %}</a>
         <a href="{{ paths.pl }}" lang="pl" hreflang="pl" class="hover:text-white">Polski</a>
         <a href="{{ paths.en }}" lang="en" hreflang="en" class="hover:text-white">English</a>
-        <span class="ml-auto">© {{ app_name }}</span>
+        <div class="flex flex-wrap gap-x-5 gap-y-2 lg:ml-auto">
+          <a href="https://mikr.us" target="_blank" rel="noopener noreferrer" class="hover:text-white">Powered by Mikrus</a>
+          <span>{% block author %}{% endblock %}</span>
+          <span>© {{ app_name }}</span>
+        </div>
       </div>
     </footer>
   </body>

@@ -98,7 +98,11 @@ class User(AbstractBaseUser, PermissionsMixin):
 
 
 class MagicLoginToken(models.Model):
-    """One-time login or invitation link. Only the SHA-256 of the raw token is stored."""
+    """One-time login or invitation link. Only the SHA-256 of the raw token is stored.
+
+    The same mail may carry a code (F1-F3 of stage 15) for the app installed on a phone, where the
+    link opens in the browser instead. The code works only with the secret of the page that asked
+    for the mail (``challenge``), and is stored as the SHA-256 of both together."""
 
     class Purpose(models.TextChoices):
         LOGIN = "LOGIN"
@@ -114,6 +118,9 @@ class MagicLoginToken(models.Model):
     apartment = models.ForeignKey(
         "apartments.Apartment", null=True, blank=True, on_delete=models.CASCADE, related_name="+"
     )
+    challenge_hash = models.CharField(max_length=64, blank=True, default="", db_index=True)
+    code_hash = models.CharField(max_length=64, blank=True, default="")
+    code_tries = models.PositiveSmallIntegerField(default=0)
     expires_at = models.DateTimeField()
     used_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)

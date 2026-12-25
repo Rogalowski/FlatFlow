@@ -3,6 +3,8 @@
 {% block open_app %}Open the app{% endblock %}
 {% block privacy_label %}Privacy policy{% endblock %}
 {% block donate_label %}Buy me a coffee{% endblock %}
+{% block install_label %}Install the app{% endblock %}
+{% block author %}Made by Jacek Rogowski{% endblock %}
 {% block contact %}{% include "public/contact_link.html" with look="hover:text-white" label="Contact" %}{% endblock %}
 {% block nav_links %}
 <a href="#who-its-for" class="hidden rounded-lg px-2.5 py-1.5 font-medium text-muted hover:text-brand md:inline">Who it's for</a>
@@ -168,7 +170,7 @@
     </div>
     <ul class="divide-y divide-line">
       <li class="flex gap-4 py-5 first:pt-0 last:pb-0"><span class="shrink-0 text-accent">{% include "public/icon.html" with name="shield" %}</span><div><p class="font-semibold">No passwords</p><p class="mt-1 text-muted">You sign in with a one-time link from your e-mail, valid for 15 minutes. The connection is encrypted.</p></div></li>
-      <li class="flex gap-4 py-5 first:pt-0 last:pb-0"><span class="shrink-0 text-accent">{% include "public/icon.html" with name="phone" %}</span><div><p class="font-semibold">On any screen</p><p class="mt-1 text-muted">In the browser of your phone or computer, nothing to install.</p></div></li>
+      <li class="flex gap-4 py-5 first:pt-0 last:pb-0"><span class="shrink-0 text-accent">{% include "public/icon.html" with name="phone" %}</span><div><p class="font-semibold">On any screen</p><p class="mt-1 text-muted">In the browser of your phone or computer, or as an app with its own icon. <a href="{{ install_url }}" class="font-medium text-accent underline hover:text-brand">How to install it</a></p></div></li>
       <li class="flex gap-4 py-5 first:pt-0 last:pb-0"><span class="shrink-0 text-accent">{% include "public/icon.html" with name="languages" %}</span><div><p class="font-semibold">English and Polish</p><p class="mt-1 text-muted">Everyone picks their language, and their e-mails and PDFs follow it. Built for homes in Poland: amounts in PLN, BLIK and Polish account numbers.</p></div></li>
     </ul>
   </div>
@@ -186,7 +188,7 @@
     <details class="py-4"><summary class="cursor-pointer py-1 text-lg font-semibold marker:text-accent hover:text-brand">And if the person who runs the home in the app moves out?</summary><p class="mt-2 text-pretty text-muted">They hand it over to a successor, who accepts it in the app. Bills and payments stay as they are.</p></details>
     <details class="py-4"><summary class="cursor-pointer py-1 text-lg font-semibold marker:text-accent hover:text-brand">Where do the waste collection dates come from?</summary><p class="mt-2 text-pretty text-muted">From your council's schedule. Collections every one, two or four weeks take a single entry, and if the council offers an .ics calendar file, you can load it. Mieszkownik does not fetch the dates itself, because Polish councils have no common database.</p></details>
     <details class="py-4"><summary class="cursor-pointer py-1 text-lg font-semibold marker:text-accent hover:text-brand">Does a landlord have to live in the flat?</summary><p class="mt-2 text-pretty text-muted">No. A landlord can manage the flat remotely without paying for the utilities, or live with the tenants and pay their share like everyone else.</p></details>
-    <details class="py-4"><summary class="cursor-pointer py-1 text-lg font-semibold marker:text-accent hover:text-brand">Does it work on a phone?</summary><p class="mt-2 text-pretty text-muted">Yes, in the phone's browser, with nothing to install.</p></details>
+    <details class="py-4"><summary class="cursor-pointer py-1 text-lg font-semibold marker:text-accent hover:text-brand">Does it work on a phone?</summary><p class="mt-2 text-pretty text-muted">Yes, in the phone's browser, with nothing to install. If you prefer an icon on the screen, <a href="{{ install_url }}" class="font-medium text-accent underline hover:text-brand">install the app</a> straight from this site, on Android and iPhone, without a store.</p></details>
     <details class="py-4"><summary class="cursor-pointer py-1 text-lg font-semibold marker:text-accent hover:text-brand">What happens to my data when I delete my account?</summary><p class="mt-2 text-pretty text-muted">Your e-mail, surname, phone and notifications are deleted. The other residents' bills keep your first name alone, marked ‘deleted user’, so their bills still add up.</p></details>
   </div>
 </section>
