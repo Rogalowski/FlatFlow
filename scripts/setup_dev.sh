@@ -13,7 +13,7 @@
 # Zawsze (idempotentnie — można puszczać wielokrotnie):
 #   1. Node/npm i pnpm w wersji z frontend/package.json (packageManager)
 #   2. baza z backend/.env (DATABASE_URL) — tworzona, jeśli jej nie ma
-#   3. backend/.venv (Python z launchera py: 3.15/3.14/3.13/3.12); paczki aplikacji
+#   3. backend/.venv (najnowszy dostępny Python >= 3.12 lub PYTHON_LINE); paczki aplikacji
 #      dokładnie z requirements-lock.txt (te same wersje co na serwerze, sprawdzane
 #      sumami SHA-256) + narzędzia z requirements-dev.txt
 #   4. migrate + seed_2026 (idempotentny, gdy komenda jest dostępna)
@@ -226,63 +226,114 @@ unset PGPASSWORD
 # -----------------------------------------------------------------------------
 # 3. backend/.venv
 # -----------------------------------------------------------------------------
-# PYTHON_LINE (e.g. 3.15): the venv on exactly that line — moving to a new Python, or
-# back to the backup's one (--restore). Without it the venv stays on its line.
+# PYTHON_LINE (e.g. 3.15): force that exact line (also used by --restore).
+# Without it, pick the newest installed Python >= 3.12 and upgrade .venv if needed.
 WANT_LINE="${PYTHON_LINE:-}"
 pick_python() {
-  local v c win_py
-  for v in ${WANT_LINE:-3.15 3.14 3.13 3.12}; do
-    if command -v py >/dev/null 2>&1 && py -"$v" -c "import sys" >/dev/null 2>&1; then
-      echo "py -$v"; return 0
+  local want="$WANT_LINE"
+  local venv_dir="$BACKEND/.venv"
+  local cands=() seen=""
+
+  _add_cand() {
+    local p="$1"
+    [ -n "$p" ] || return 0
+    if command -v cygpath >/dev/null 2>&1; then
+      case "$p" in [A-Za-z]:\\*|[A-Za-z]:/*) p="$(cygpath -u "$p" 2>/dev/null || echo "$p")" ;; esac
     fi
-    c="python$v"
-    if command -v "$c" >/dev/null 2>&1 && "$c" -c "import sys" >/dev/null 2>&1; then
-      echo "$c"; return 0
+    case "$p" in "$venv_dir"/*|*/Microsoft/WindowsApps|*/Microsoft/WindowsApps/*) return 0 ;; esac
+    [ -x "$p" ] || return 0
+    case $'\n'"$seen"$'\n' in *$'\n'"$p"$'\n'*) return 0 ;; esac
+    seen+="$p"$'\n'
+    cands+=("$p")
+  }
+
+  local p dir
+  if command -v py >/dev/null 2>&1; then
+    if [ -n "$want" ]; then
+      p="$(py -"$want" -c 'import sys; print(sys.executable)' 2>/dev/null | tr -d '\r' || true)"
+      _add_cand "$p"
+    else
+      while IFS= read -r p; do
+        _add_cand "$p"
+      done <<<"$(py -0p 2>/dev/null | tr -d '\r' | sed -n 's/^[[:space:]]*-[^[:space:]]*[[:space:]]*\(\*[[:space:]]*\)\{0,1\}\([A-Za-z]:[\\/].*\)$/\2/p' || true)"
     fi
-    if [ -n "${LOCALAPPDATA:-}" ]; then
-      for win_py in \
-        "$LOCALAPPDATA/Programs/Python/Python${v//./}/python.exe" \
-        "$LOCALAPPDATA/Python/pythoncore-$v-64/python.exe"; do
-        if [ -x "$win_py" ] && "$win_py" -c "import sys" >/dev/null 2>&1; then
-          echo "$win_py"; return 0
-        fi
-      done
-    fi
-  done
-  for c in python3 python; do
-    if command -v "$c" >/dev/null 2>&1 && "$c" -c "import sys; line = '%d.%d' % sys.version_info[:2]; assert line == '$WANT_LINE' if '$WANT_LINE' else sys.version_info >= (3, 12)" >/dev/null 2>&1; then
-      echo "$c"; return 0
-    fi
-  done
-  return 1
-}
-run_base_py() {
-  local spec="$1"; shift
-  if [[ "$spec" == "py "* ]]; then
-    py "${spec#py }" "$@"
-  else
-    "$spec" "$@"
   fi
+
+  if [ -n "${LOCALAPPDATA:-}" ]; then
+    local local_app
+    local_app="$(cygpath -u "$LOCALAPPDATA" 2>/dev/null || echo "$LOCALAPPDATA")"
+    for p in "$local_app"/Programs/Python/Python*/python.exe "$local_app"/Python/pythoncore-*/python.exe; do
+      _add_cand "$p"
+    done
+  fi
+  for p in "/c/Program Files"/Python*/python.exe "/c/Python"*/python.exe; do
+    _add_cand "$p"
+  done
+
+  local _path_dirs=()
+  IFS=: read -ra _path_dirs <<<"$PATH"
+  for dir in "${_path_dirs[@]}"; do
+    [ -n "$dir" ] && [ -d "$dir" ] || continue
+    case "$dir" in "$venv_dir"*|*/Microsoft/WindowsApps|*/Microsoft/WindowsApps/*) continue ;; esac
+    for p in "$dir"/python3.[0-9]* "$dir"/python3 "$dir"/python3.exe "$dir"/python "$dir"/python.exe; do
+      [[ "${p##*/}" =~ ^python(3(\.[0-9]+)?)?(\.exe)?$ ]] || continue
+      _add_cand "$p"
+    done
+  done
+
+  [ "${#cands[@]}" -gt 0 ] || return 1
+  local best_line="" line_out
+  for p in "${cands[@]}"; do
+    line_out="$("$p" -c '
+import sys
+v = sys.version_info
+if sys.prefix != sys.base_prefix:
+    sys.exit(1)
+want = sys.argv[1]
+if want:
+    if f"{v[0]}.{v[1]}" != want:
+        sys.exit(1)
+elif v < (3, 12):
+    sys.exit(1)
+rel = 1 if v[3] == "final" else 0
+print(f"{rel:01d}.{v[0]:04d}.{v[1]:04d}.{v[2]:04d}\t{sys.executable}")
+' "$want" 2>/dev/null | tr -d '\r' || true)"
+    [ -n "$line_out" ] || continue
+    if [ -z "$best_line" ] || [[ "${line_out%%$'\t'*}" > "${best_line%%$'\t'*}" ]]; then
+      best_line="$line_out"
+    fi
+  done
+  [ -n "$best_line" ] || return 1
+  local chosen="${best_line#*$'\t'}"
+  if command -v cygpath >/dev/null 2>&1; then
+    chosen="$(cygpath -u "$chosen" 2>/dev/null || echo "$chosen")"
+  fi
+  echo "$chosen"
 }
-if venv_ok && [ -n "$WANT_LINE" ] \
-  && [ "$("$PY" -c 'import sys; print("%d.%d" % sys.version_info[:2])' | tr -d '\r')" != "$WANT_LINE" ]; then
-  pick_python >/dev/null \
-    || die "Nie znalazłem Pythona $WANT_LINE — winget install Python.Python.$WANT_LINE (backend/.venv bez zmian)."
-  warn "backend/.venv nie jest na Pythonie $WANT_LINE — usuwam i tworzę od nowa"
-  rm -rf "$BACKEND/.venv" || die "Nie udało się usunąć .venv (zamknij VS Code / procesy Pythona)."
+if [ -n "$WANT_LINE" ]; then
+  BASE_PY="$(pick_python)" || die "Nie znalazłem Pythona $WANT_LINE — winget install Python.Python.$WANT_LINE (backend/.venv bez zmian)."
+else
+  BASE_PY="$(pick_python)" || die "Nie znalazłem Pythona >= 3.12 (ani 'py', ani 'python'). Zainstaluj go (python.org) i uruchom ponownie."
+fi
+BASE_LINE="$("$BASE_PY" -c 'import sys; print("%d.%d" % sys.version_info[:2])' | tr -d '\r')"
+if venv_ok; then
+  CUR_LINE="$("$PY" -c 'import sys; print("%d.%d" % sys.version_info[:2])' | tr -d '\r')"
+  if [ -n "$WANT_LINE" ] && [ "$CUR_LINE" != "$WANT_LINE" ]; then
+    warn "backend/.venv nie jest na Pythonie $WANT_LINE — usuwam i tworzę od nowa"
+    rm -rf "$BACKEND/.venv" || die "Nie udało się usunąć .venv (zamknij VS Code / procesy Pythona)."
+  elif [ -z "$WANT_LINE" ] && [ "$CUR_LINE" != "$BASE_LINE" ] \
+    && "$BASE_PY" -c "import sys; sys.exit(0 if tuple(map(int, sys.argv[1].split('.'))) > tuple(map(int, sys.argv[2].split('.'))) else 1)" "$BASE_LINE" "$CUR_LINE" 2>/dev/null; then
+    warn "backend/.venv jest na Pythonie $CUR_LINE, dostępny nowszy $BASE_LINE — usuwam i tworzę od nowa"
+    rm -rf "$BACKEND/.venv" || die "Nie udało się usunąć .venv (zamknij VS Code / procesy Pythona)."
+  fi
 fi
 if ! venv_ok; then
   if [ -d "$BACKEND/.venv" ]; then
     warn "backend/.venv nie startuje (brak bazowego Pythona) — usuwam i tworzę od nowa"
     rm -rf "$BACKEND/.venv" || die "Nie udało się usunąć .venv (zamknij VS Code / procesy Pythona)."
   fi
-  if [ -n "$WANT_LINE" ]; then
-    BASE_PY="$(pick_python)" || die "Nie znalazłem Pythona $WANT_LINE — winget install Python.Python.$WANT_LINE i uruchom ponownie."
-  else
-    BASE_PY="$(pick_python)" || die "Nie znalazłem Pythona >= 3.12 (ani 'py', ani 'python'). Zainstaluj go (python.org) i uruchom ponownie."
-  fi
-  info "Tworzę backend/.venv z: $BASE_PY ($(run_base_py "$BASE_PY" --version 2>&1))"
-  (cd "$BACKEND" && run_base_py "$BASE_PY" -m venv .venv) || die "Nie udało się utworzyć venv."
+  info "Tworzę backend/.venv z: $BASE_PY ($("$BASE_PY" --version 2>&1))"
+  (cd "$BACKEND" && "$BASE_PY" -m venv .venv) || die "Nie udało się utworzyć venv."
   PY="$BACKEND/.venv/Scripts/python.exe"; [ -x "$PY" ] || PY="$BACKEND/.venv/bin/python"
 fi
 export PYTHONUTF8=1 PYTHONIOENCODING=utf-8
