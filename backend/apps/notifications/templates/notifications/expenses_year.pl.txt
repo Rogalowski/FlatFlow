@@ -1,0 +1,2 @@
+{% autoescape off %}{% if closed %}Zakupy z {{ year }} zamknięte{% else %}Dopisz zakupy z {{ year }}{% endif %}: {{ apartment_name }}
+{% if closed %}Różnice ponad najniższą sumę przeszły na {{ next }}, więc nadal kupuje ten, kto wydał najmniej.{% else %}Jeśli brakuje jakiegoś zakupu z {{ year }}, dopisz go do {{ last_day }} stycznia. Następnego dnia rano aplikacja sama zamknie rok i przeniesie różnice na {{ next }}. Zakupów z {{ year }} dopisanych później już nie przeniesie.{% endif %}{% endautoescape %}

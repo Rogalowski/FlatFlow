@@ -1,0 +1,2 @@
+{% autoescape off %}{% if closed %}Purchases of {{ year }} closed{% else %}Add the purchases of {{ year }}{% endif %}: {{ apartment_name }}
+{% if closed %}The differences above the lowest total moved to {{ next }}, so the person who spent the least still buys next.{% else %}If a purchase of {{ year }} is missing, add it by {{ last_day }} January. The next morning the app closes the year by itself and moves the differences to {{ next }}. Purchases of {{ year }} added later are not carried over.{% endif %}{% endautoescape %}

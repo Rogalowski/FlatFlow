@@ -51,7 +51,8 @@ def build(settings: Settings, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -
         "src": "src/styles/public.css",
         "isEntry": True,
     }
-    manifest = {"src/main.ts": entry, "src/styles/public.css": public}
+    script = {"file": "assets/public-ghi789.js", "src": "src/public.ts", "isEntry": True}
+    manifest = {"src/main.ts": entry, "src/styles/public.css": public, "src/public.ts": script}
     (dist / ".vite" / "manifest.json").write_text(json.dumps(manifest))
     settings.STATICFILES_DIRS = [dist]
     settings.WHITENOISE_USE_FINDERS = True

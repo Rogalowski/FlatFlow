@@ -8,7 +8,7 @@ from django.utils import timezone
 from ninja import File, Router, Status, UploadedFile
 
 from apps.accounts.services import client_ip, current_user
-from apps.apartments import services
+from apps.apartments import payments, services
 from apps.apartments.access import get_membership, member_apartments, require_owner
 from apps.apartments.models import Apartment, OwnershipTransfer, Room, Tenancy
 from apps.apartments.schemas import (
@@ -16,6 +16,7 @@ from apps.apartments.schemas import (
     ApartmentOut,
     ApartmentPatch,
     ArchiveIn,
+    PaymentDetailsIn,
     RemoveIn,
     ReplaceIn,
     ReplaceOut,
@@ -27,6 +28,7 @@ from apps.apartments.schemas import (
     TenancyCreateIn,
     TenancyOut,
     TenancyPatch,
+    TransferCodeIn,
     TransferIn,
     TransferOut,
 )
@@ -58,8 +60,22 @@ def get_apartment(request: HttpRequest, apartment_id: int) -> Apartment:
 
 @router.patch("/{apartment_id}/", response=ApartmentOut)
 def update_apartment(request: HttpRequest, apartment_id: int, payload: ApartmentPatch) -> Apartment:
-    apartment = require_owner(current_user(request), apartment_id)
-    return services.update_apartment(apartment, payload.changes())
+    """New payment details also need ``payment_code`` (409 ``payment_code_required``, with nothing
+    saved), but for the first ones of an apartment where nobody else has lived."""
+    user = current_user(request)
+    apartment = require_owner(user, apartment_id)
+    return services.update_apartment(user, apartment, payload.changes(), timezone.localdate())
+
+
+@router.post("/{apartment_id}/payment-code/", response={204: None})
+def request_payment_code(
+    request: HttpRequest, apartment_id: int, payload: PaymentDetailsIn
+) -> Status[None]:
+    """Mail the owner the code for these payment details; send it with them in the PATCH above."""
+    user = current_user(request)
+    apartment = require_owner(user, apartment_id)
+    payments.request_code(user, apartment, payload.changes(), client_ip(request))
+    return Status(204, None)
 
 
 @router.delete("/{apartment_id}/", response={204: None})
@@ -197,6 +213,17 @@ def remove_person(
 # --- Ownership transfer (K5 of stage 7) ------------------------------------------------------
 
 
+@router.post("/{apartment_id}/transfer-code/", response={204: None})
+def request_transfer_code(
+    request: HttpRequest, apartment_id: int, payload: TransferCodeIn
+) -> Status[None]:
+    """Mail the owner the code for offering the apartment to this address; the offer needs it."""
+    owner = current_user(request)
+    apartment = require_owner(owner, apartment_id)
+    services.request_transfer_code(apartment, owner, payload.email, client_ip(request))
+    return Status(204, None)
+
+
 @router.post("/{apartment_id}/transfer/", response={201: TransferOut})
 def offer_transfer(
     request: HttpRequest, apartment_id: int, payload: TransferIn
@@ -204,7 +231,7 @@ def offer_transfer(
     """The owner offers the apartment to another account; it moves when that person accepts."""
     owner = current_user(request)
     apartment = require_owner(owner, apartment_id)
-    return Status(201, services.offer_transfer(apartment, owner, payload, client_ip(request)))
+    return Status(201, services.offer_transfer(apartment, owner, payload))
 
 
 transfers_router = Router(tags=["apartments"])

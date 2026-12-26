@@ -1,8 +1,10 @@
 """Shared fixtures: users, the "Na Krzywka" apartment with its three rooms, stays, API clients."""
 
+import re
 from collections.abc import Callable
 from datetime import date
 from decimal import Decimal
+from typing import Any
 
 import pytest
 from django.core import mail
@@ -83,6 +85,23 @@ def api(db: None) -> Callable[[User], Client]:
         return client
 
     return login
+
+
+@pytest.fixture
+def offer(db: None) -> Callable[..., Any]:
+    """``offer(client, apartment_id, person)``: the owner offers the apartment with the code
+    from his mail; returns the answer, also the one refusing to send the code."""
+
+    def send(client: Client, apartment_id: int, person: dict[str, str]) -> Any:
+        base, json = f"/api/apartments/{apartment_id}", "application/json"
+        asked = client.post(f"{base}/transfer-code/", {"email": person["email"]}, json)
+        if asked.status_code != 204:
+            return asked
+        code = re.search(r"^(\d{4}) (\d{4})$", str(mail.outbox[-1].body), re.MULTILINE)
+        assert code, mail.outbox[-1].body
+        return client.post(f"{base}/transfer/", person | {"code": "".join(code.groups())}, json)
+
+    return send
 
 
 @pytest.fixture

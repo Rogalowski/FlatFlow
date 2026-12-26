@@ -71,6 +71,7 @@ describe('the tokens of the two themes', () => {
       if (theme === 'dark') expect(contrast(c['--color-on-tile']!, c[`--color-tile-${section}`]!), section).toBeGreaterThanOrEqual(4.5)
     }
     expect(contrast(c['--color-tone-billing']!, c['--color-strong']!)).toBeGreaterThanOrEqual(4.5)
+    expect(contrast('#ffffff', c['--color-band']!)).toBeGreaterThanOrEqual(7) // the text on it is also 80% white
     // The left home of the logo: its yellow window and the background
     for (const beside of [WINDOW, c['--color-surface']!, c['--color-canvas']!]) expect(contrast(c['--color-mark']!, beside)).toBeGreaterThanOrEqual(3)
   })

@@ -13,7 +13,7 @@ from apps.expenses.models import SharedExpense
 from apps.notifications.models import Notification
 
 JSON = "application/json"
-DEC_2026 = date(2026, 12, 15)
+DEC_2026, JAN_2027 = date(2026, 12, 15), date(2027, 1, 1)
 
 
 def buy(apartment: Apartment, who: User, amount: str, day: date = date(2026, 3, 1)) -> None:
@@ -72,7 +72,13 @@ def test_spec7_join_equalization_and_year_rollover(
     assert state["next_user_id"] == przemek.pk  # tie with Remik: the longer stay first
 
     # Closing 2026 carries only the differences above the minimum into 2027
-    carried = services.rollover_year(apartment, owner, 2026, DEC_2026)
+    # not before it is over
+    with pytest.raises(ApiError) as early:
+        services.rollover_year(apartment, owner, 2026, date(2026, 12, 31))
+    assert early.value.code == "year_not_over"
+    assert not services.is_closed(apartment, 2026)
+    carried = services.rollover_year(apartment, owner, 2026, JAN_2027)
+    assert services.is_closed(apartment, 2026)
     assert [(e.paid_by, e.amount, e.billing_year, e.expense_date) for e in carried] == [
         (jacek, D("30.00"), 2027, date(2027, 1, 1))
     ]
@@ -80,7 +86,7 @@ def test_spec7_join_equalization_and_year_rollover(
     assert [r["total"] for r in next_year["residents"]] == [D("30.00"), D("0.00"), D("0.00")]
     assert next_year["next_user_id"] == przemek.pk
     with pytest.raises(ApiError) as twice:
-        services.rollover_year(apartment, owner, 2026, DEC_2026)
+        services.rollover_year(apartment, owner, 2026, JAN_2027)
     assert twice.value.code == "rollover_done"
 
 

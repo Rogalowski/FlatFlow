@@ -452,16 +452,16 @@ def test_the_server_takes_only_so_many_sign_ups_at_a_time(
 
 
 def test_an_account_made_by_an_offer_goes_after_the_offer(
-    apartment: Apartment, base: str, jacek: Client
+    apartment: Apartment, jacek: Client, offer: Callable[..., Any]
 ) -> None:
     body = {"email": "ola@example.com", "display_name": "X", "phone": "+48600100200"}
-    offer = jacek.post(f"{base}/transfer/", body, JSON).json()["id"]
+    made = offer(jacek, apartment.pk, body).json()["id"]
     User.objects.filter(email="ola@example.com").update(
         created_at=timezone.now() - UNCONFIRMED_ACCOUNT_TTL - timedelta(days=1)
     )
     call_command("prune_auth")
     assert User.objects.filter(email="ola@example.com").exists()  # the offer still waits
-    assert jacek.post(f"/api/ownership-transfers/{offer}/cancel/").status_code == 200
+    assert jacek.post(f"/api/ownership-transfers/{made}/cancel/").status_code == 200
     request_link("ola@example.com")
     call_command("prune_auth")
     assert User.objects.filter(email="ola@example.com").exists()  # a link to log in still works

@@ -69,6 +69,9 @@ class Apartment(models.Model):
     currency = models.CharField(max_length=3, default="PLN")
     # The first day of a cleaning week, 0 = Monday (``cleaning.services.set_week_start``)
     week_starts_on = models.PositiveSmallIntegerField(default=0, validators=[MaxValueValidator(6)])
+    # The last year of shared purchases the timer closed (``expenses.services.remind``): each year
+    # once, also when somebody then removes what it carried
+    purchases_closed_year = models.PositiveSmallIntegerField(null=True, blank=True)
     theme_preset = models.CharField(
         max_length=12, choices=Theme.choices, default=Theme.MODERN_TOWER
     )

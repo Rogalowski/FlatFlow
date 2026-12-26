@@ -8,7 +8,8 @@ from django.utils import timezone
 class AuditEntry(models.Model):
     """One change of one object. ``changes`` maps a field to ``[old, new]`` (JSON values;
     Decimal and dates as strings; ``null`` for "none"); people are kept as ids and named when
-    read. The object may be gone: ``object_label`` is its description at the time."""
+    read. The object may be gone: ``object_label`` is its description at the time. No ``actor``:
+    the app did it by itself (closing a year of purchases)."""
 
     class Module(models.TextChoices):
         EXPENSES = "EXPENSES"
@@ -23,7 +24,9 @@ class AuditEntry(models.Model):
     apartment = models.ForeignKey(
         "apartments.Apartment", on_delete=models.CASCADE, related_name="audit_entries"
     )
-    actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, on_delete=models.PROTECT, related_name="+"
+    )
     module = models.CharField(max_length=12, choices=Module.choices)
     action = models.CharField(max_length=12, choices=Action.choices)
     object_type = models.CharField(max_length=60)

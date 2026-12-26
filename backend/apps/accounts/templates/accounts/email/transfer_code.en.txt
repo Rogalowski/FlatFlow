@@ -1,0 +1,15 @@
+{% autoescape off %}{{ app_name }}: code to hand the apartment over
+Hi,
+
+someone (most likely you) wants to hand the apartment {{ apartment_name }} over to another person:
+
+New owner: {{ recipient_email }}
+
+Once that person accepts, they change the settings and the payment details, not you. If this is what you want, type this code in the settings of the apartment:
+
+{{ code }}
+
+The code works once, for {{ ttl_minutes }} min, and only for this person. Never give it to anyone, not even to a person who says they help on behalf of {{ app_name }}.
+
+If it was not you, do not type the code: the apartment stays yours. Someone may be using your account though, so log out on the devices other people can reach.
+{% endautoescape %}

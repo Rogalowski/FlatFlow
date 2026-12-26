@@ -51,6 +51,7 @@ DisplayName = Annotated[str, StringConstraints(strip_whitespace=True, min_length
 LastName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
 Phone = Annotated[str, StringConstraints(max_length=30), AfterValidator(_valid_phone)]
 Challenge = Annotated[str, StringConstraints(min_length=32, max_length=64)]
+MailCode = Annotated[str, StringConstraints(pattern=r"^[0-9]{8}$")]
 PaletteColor = Annotated[str, AfterValidator(_valid_palette_color)]
 
 
@@ -68,7 +69,7 @@ class TokenIn(Schema):
 
 class CodeIn(Schema):
     challenge: Challenge
-    code: Annotated[str, StringConstraints(pattern=r"^[0-9]{8}$")]
+    code: MailCode
 
 
 class DevLinkOut(Schema):

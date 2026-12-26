@@ -27,8 +27,11 @@ from apps.accounts.services import (
     end_sessions,
     give_account,
     refuse_demo,
+    send_approval_code,
     send_link,
+    use_approval_code,
 )
+from apps.apartments import payments
 from apps.apartments.access import Membership, cut_off, is_locked_out, may_create_apartment
 from apps.apartments.models import (
     Apartment,
@@ -112,16 +115,29 @@ def _first_room(apartment: Apartment, language: str) -> Room:
     )
 
 
-def update_apartment(apartment: Apartment, changes: dict[str, Any]) -> Apartment:
+def update_apartment(
+    user: User, apartment: Apartment, changes: dict[str, Any], today: date
+) -> Apartment:
     """The settings. Money owed must not get out of sight: a change to a family (no shares) or
     switching the bills off waits until they are paid (409 ``unpaid_shares``). The other way,
     a person without an account would get bills nobody reads: first an invitation or the end of
     the stay (409 ``people_without_account``). In a rental only the owner edits, so the managers
     lose the role for good, not until the next change. A family does not see the rooms: without one
-    it gets its first."""
+    it gets its first. New payment details need the code from the owner's mail (``payments``);
+    that refusal comes last, so nobody waits for a code in vain."""
+    code = changes.pop("payment_code", "")
+    details = payments.new_details(apartment, changes)
+    changes = {f: value for f, value in changes.items() if f not in payments.FIELDS}
+    approved = details is None or not payments.needs_code(apartment)
+    if details is not None and not approved and code:
+        payments.approve(user, apartment, details, code)
+        approved = True
     kind = changes.get("kind", apartment.kind)
     with transaction.atomic():
         _lock(apartment.pk)
+        if not Apartment.objects.filter(pk=apartment.pk, owner=apartment.owner_id).exists():
+            # Handed over in the meantime: the old owner's account must not come back
+            raise ApiError(409, "transfer_stale", "The apartment has another owner now")
         hides = (kind == ApartmentKind.FAMILY and not apartment.is_family) or (
             apartment.uses(ApartmentModule.BILLING)
             and ApartmentModule.BILLING not in changes.get("modules", apartment.modules)
@@ -132,6 +148,9 @@ def update_apartment(apartment: Apartment, changes: dict[str, Any]) -> Apartment
             living = _not_ended(apartment.tenancies.all(), timezone.localdate())
             if living.filter(user__has_account=False, user__invited_email="").exists():
                 raise ApiError(409, "people_without_account", "Somebody has no e-mail address")
+        if not approved:
+            raise ApiError(409, "payment_code_required", "New payment details need a mailed code")
+        changes |= details or {}
         for field, value in changes.items():
             setattr(apartment, field, value)
         apartment.save(update_fields=list(changes))
@@ -139,6 +158,8 @@ def update_apartment(apartment: Apartment, changes: dict[str, Any]) -> Apartment
             apartment.tenancies.update(manages=[])
         if apartment.is_family and not apartment.rooms.filter(is_active=True).exists():
             _first_room(apartment, apartment.owner.preferred_language)
+    if details is not None:
+        payments.tell(user, apartment, _unpaid_shares(apartment), today)
     return apartment
 
 
@@ -702,17 +723,12 @@ def set_access_revoked(tenancy: Tenancy, revoked: bool) -> Tenancy:
 TRANSFERS_PER_DAY = 5
 
 
-def offer_transfer(
-    apartment: Apartment, owner: User, data: TransferIn, ip: str
-) -> OwnershipTransfer:
-    """Offer the apartment to the account with ``data.email`` (a new one is made with the
-    person's name); it moves when that person accepts. One waiting offer per apartment. The answer
-    does not tell whether the address had an account."""
+def _check_offer(apartment: Apartment, owner: User, email: str) -> None:
+    """What refuses an offer before anything about the address: a waiting offer or the daily limit
+    must not tell whether an account exists."""
     refuse_demo(owner)
-    if data.email == owner.email:
+    if email == owner.email:
         raise ApiError(400, "transfer_to_self", "The apartment is already yours")
-    # Before anything about the address: a waiting offer or the limits must not tell whether
-    # an account exists; every attempt counts (3 per 10 minutes, 5 offers a day)
     if apartment.transfers.filter(status=OwnershipTransfer.Status.PENDING).exists():
         raise ApiError(409, "transfer_pending", "An offer is already waiting")
     since = timezone.now() - timedelta(days=1)
@@ -720,7 +736,31 @@ def offer_transfer(
         TRANSFERS_PER_DAY
     ):
         raise ApiError(429, "rate_limited", "Too many transfer offers today")
+
+
+def request_transfer_code(apartment: Apartment, owner: User, email: str, ip: str) -> None:
+    """Mail the owner the code for offering the apartment to ``email`` (G20 of stage 16): whoever
+    sits down at his unlocked computer could give the apartment to himself. Every attempt counts:
+    3 per 10 minutes, so an offer has the same limit. An address nobody may hand it to is refused
+    only with the code: here the answer would let anybody look for such accounts."""
+    _check_offer(apartment, owner, email)
     check_rate_limit(f"transfer:{owner.pk}", ip)
+    send_approval_code(
+        owner,
+        apartment,
+        MagicLoginToken.Purpose.OFFER,
+        [email],
+        "transfer_code",
+        {"recipient_email": email},
+    )
+
+
+def offer_transfer(apartment: Apartment, owner: User, data: TransferIn) -> OwnershipTransfer:
+    """Offer the apartment to the account with ``data.email`` (a new one is made with the
+    person's name), with the code from the owner's mail; it moves when that person accepts. One
+    waiting offer per apartment. The answer does not tell whether the address had an account."""
+    _check_offer(apartment, owner, data.email)
+    use_approval_code(owner, apartment, MagicLoginToken.Purpose.OFFER, [data.email], data.code)
     recipient = User.objects.filter(email=data.email).first()
     if recipient is not None and not (
         recipient.is_active and recipient.has_account and recipient.demo_id is None
@@ -827,6 +867,7 @@ def respond_transfer(user: User, transfer_id: int, accept: bool, today: date) ->
         related=transfer,
         action_url=f"/apartments/{apartment.pk}" if not accept else "/",
         email=True,
+        obligatory=accept,  # somebody else at his computer could switch the category off first
     )
     if accept:
         notify_members(

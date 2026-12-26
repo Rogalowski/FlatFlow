@@ -49,8 +49,8 @@ SUSPICIOUS = {
     "floods": r"Security: request limit ",  # config/middleware.py
     "bots": r"Security: captcha refused ",
     # The links and the codes from the mails, the ways back from Google
-    "links": r"Security: (?:(?:unknown, used or expired link|link) token|(?:wrong )?login code"
-    r"|Google login) ",
+    "links": r"Security: (?:(?:unknown, used or expired link|link) token"
+    r"|(?:wrong )?(?:login|approval) code|Google login) ",
     # Django about a refused CSRF check; elsewhere it is the noise of scanners
     "forms": r"Forbidden \(.+\): /api/",
     "refused": r"Security: refused ",

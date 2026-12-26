@@ -9,6 +9,7 @@ import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 
 import { api, call } from '@/api/client'
+import CodeInput from '@/components/CodeInput.vue'
 import UiAlert from '@/components/ui/UiAlert.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import { errorMessage } from '@/lib/feedback'
@@ -35,7 +36,7 @@ async function logIn() {
   busy.value = true
   problem.value = ''
   try {
-    const body = { challenge: props.challenge, code: code.value.replace(/\D/g, '') }
+    const body = { challenge: props.challenge, code: code.value }
     session.open(await call(api.POST('/api/auth/verify-code/', { body })))
     await enter()
   } catch (error) {
@@ -75,17 +76,7 @@ onBeforeUnmount(() => {
       <p id="login-code-hint" class="text-sm text-pretty text-muted">
         {{ t('auth.codeHint') }}
       </p>
-      <input
-        id="login-code"
-        v-model="code"
-        class="field text-xl tracking-widest tabular-nums sm:text-xl"
-        inputmode="numeric"
-        autocomplete="one-time-code"
-        pattern="\s*(\d\s*){8}"
-        :title="t('auth.codeFormat')"
-        aria-describedby="login-code-hint"
-        required
-      >
+      <CodeInput id="login-code" v-model="code" aria-describedby="login-code-hint" />
     </div>
     <UiAlert v-if="problem" severity="error">
       {{ problem }}

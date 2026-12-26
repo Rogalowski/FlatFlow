@@ -52,8 +52,14 @@ watch(() => data.data.value, () => (reloads.value += 1))
 const residents = computed(() => data.data.value?.summary.residents ?? [])
 /** In a family only who bought something: a small child has no bar. */
 const spenders = computed(() => (session.isFamily ? residents.value.filter((r) => compare(r.total, '0') !== 0) : residents.value))
-/** The backend closes a year from 1 December of that year on (design N7 of stage 3). */
-const canClose = computed(() => year.value < thisYear || (year.value === thisYear && today().slice(5, 7) === '12'))
+/** The differences are in the next year already. A year can be closed only once it is over. */
+const closed = computed(() => data.data.value?.summary.closed ?? false)
+const canClose = computed(() => year.value < thisYear && !closed.value && session.canManage('EXPENSES'))
+/** From December until the server closes the year on 6 January (`CLOSING_DAY`): what is coming. */
+const closesItself = computed(() => {
+  if (closed.value || residents.value.length < 2 || !data.data.value?.expenses.length) return false
+  return year.value === thisYear ? today().slice(5, 7) === '12' : year.value === thisYear - 1 && today().slice(5) < '01-06'
+})
 const highest = computed(() => residents.value.reduce((top, r) => (compare(r.total, top) > 0 ? r.total : top), '0'))
 
 const ENTRY_TYPES = ['PURCHASE', 'ADJUSTMENT'] as const
@@ -170,6 +176,16 @@ function rollover() {
     },
   })
 }
+/** 1-5 January the queue of the new year does not know the differences of the old one yet. */
+const waitsForOldYear = computed(
+  () => year.value === thisYear && today().slice(5) < '01-06' && residents.value.length > 1
+    && !data.data.value?.expenses.some((e) => e.entry_type === 'YEAR_ROLLOVER'),
+)
+const note = computed(() => {
+  if (closed.value) return t('expenses.closed', { year: year.value, next: year.value + 1 })
+  if (closesItself.value) return t('expenses.closesItself', { year: year.value, next: year.value + 1 })
+  return waitsForOldYear.value ? t('expenses.waitsForOldYear', { previous: year.value - 1 }) : ''
+})
 </script>
 
 <template>
@@ -212,8 +228,11 @@ function rollover() {
             </div>
           </li>
         </ul>
-        <div v-if="session.canManage('EXPENSES') && canClose && !session.isFamily" class="mt-4 border-t border-line pt-3 text-right">
-          <UiButton variant="outline" size="sm" @click="rollover">
+        <div v-if="!session.isFamily && (note || canClose)" class="mt-4 flex flex-wrap items-center justify-end gap-3 border-t border-line pt-3">
+          <p v-if="note" class="mr-auto text-sm text-pretty text-muted">
+            {{ note }}
+          </p>
+          <UiButton v-if="canClose" variant="outline" size="sm" @click="rollover">
             {{ t('expenses.rollover', { next: year + 1 }) }}
           </UiButton>
         </div>

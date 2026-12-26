@@ -86,7 +86,8 @@ Bez `pnpm dev` (albo z `DEBUG=False`) Django bierze skrypty z `frontend/dist`: z
 ## Przypomnienia
 
 Zaległe wpłaty, plan sprzątania w niedzielę od 18:00, wywóz śmieci od 18:00 dnia poprzedniego, dyżury i
-serwis od 08:00:
+serwis od 08:00. W styczniu także zakupy: od 1 stycznia 08:00 prośba o dopisanie brakujących, 6 stycznia 08:00
+zamknięcie poprzedniego roku:
 `.venv\Scripts\python.exe manage.py send_reminders` (opcjonalnie `--now 2026-12-20T18:05`).
 Każde przypomnienie wychodzi raz w swoim oknie, więc komendę można puszczać dowolnie często; na
 serwerze uruchamia ją co 15 min timer `systemd --user` (sekcja „Serwer”). Z `DEBUG=True` maile

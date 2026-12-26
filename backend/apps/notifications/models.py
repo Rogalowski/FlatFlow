@@ -24,6 +24,8 @@ class Notification(models.Model):
         ACTIVITY = "ACTIVITY"
         OWNERSHIP_OFFERED = "OWNERSHIP_OFFERED"
         OWNERSHIP_DECIDED = "OWNERSHIP_DECIDED"
+        PAYEE_CHANGED = "PAYEE_CHANGED"
+        EXPENSES_YEAR = "EXPENSES_YEAR"
 
     recipient = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="notifications"

@@ -790,6 +790,7 @@
             }
           }
         },
+        "description": "New payment details also need ``payment_code`` (409 ``payment_code_required``, with nothing\nsaved), but for the first ones of an apartment where nobody else has lived.",
         "tags": [
           "apartments"
         ],
@@ -831,6 +832,47 @@
         "tags": [
           "apartments"
         ],
+        "security": [
+          {
+            "AccountAuth": []
+          }
+        ]
+      }
+    },
+    "/api/apartments/{apartment_id}/payment-code/": {
+      "post": {
+        "operationId": "apps_apartments_api_request_payment_code",
+        "summary": "Request Payment Code",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "apartment_id",
+            "schema": {
+              "title": "Apartment Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "description": "Mail the owner the code for these payment details; send it with them in the PATCH above.",
+        "tags": [
+          "apartments"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PaymentDetailsIn"
+              }
+            }
+          },
+          "required": true
+        },
         "security": [
           {
             "AccountAuth": []
@@ -1507,6 +1549,47 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/RemoveIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "AccountAuth": []
+          }
+        ]
+      }
+    },
+    "/api/apartments/{apartment_id}/transfer-code/": {
+      "post": {
+        "operationId": "apps_apartments_api_request_transfer_code",
+        "summary": "Request Transfer Code",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "apartment_id",
+            "schema": {
+              "title": "Apartment Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "description": "Mail the owner the code for offering the apartment to this address; the offer needs it.",
+        "tags": [
+          "apartments"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TransferCodeIn"
               }
             }
           },
@@ -3551,7 +3634,7 @@
             }
           }
         },
-        "description": "'Close the year and carry the differences over to the next one'.",
+        "description": "'Close the year and carry the differences over to the next one', once the year is over.\nFrom 6 January the timer does it by itself.",
         "tags": [
           "expenses"
         ],
@@ -6565,7 +6648,7 @@
         "type": "object"
       },
       "AuditOut": {
-        "description": "One change; ``people`` names the user ids in ``changes`` (e.g. ``paid_by_id``).",
+        "description": "One change; ``people`` names the user ids in ``changes`` (e.g. ``paid_by_id``). Without an\n``actor_id`` the app itself made it, under its own name.",
         "properties": {
           "id": {
             "title": "Id",
@@ -6607,8 +6690,15 @@
             "type": "object"
           },
           "actor_id": {
-            "title": "Actor Id",
-            "type": "integer"
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actor Id"
           },
           "actor_name": {
             "title": "Actor Name",
@@ -7592,6 +7682,7 @@
         "type": "string"
       },
       "ApartmentPatch": {
+        "description": "``payment_code``: from the owner's mailbox (``/payment-code/``), for new payment details.",
         "properties": {
           "name": {
             "anyOf": [
@@ -7747,9 +7838,63 @@
                 "type": "null"
               }
             ]
+          },
+          "payment_code": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9]{8}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Payment Code"
           }
         },
         "title": "ApartmentPatch",
+        "type": "object"
+      },
+      "PaymentDetailsIn": {
+        "description": "The payment details to approve with a code; an omitted one stays as it is.",
+        "properties": {
+          "bank_account_iban": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bank Account Iban"
+          },
+          "bank_recipient_name": {
+            "anyOf": [
+              {
+                "maxLength": 140,
+                "minLength": 0,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bank Recipient Name"
+          },
+          "blik_phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Blik Phone"
+          }
+        },
+        "title": "PaymentDetailsIn",
         "type": "object"
       },
       "RoomOut": {
@@ -8540,6 +8685,20 @@
         "title": "RemoveIn",
         "type": "object"
       },
+      "TransferCodeIn": {
+        "properties": {
+          "email": {
+            "maxLength": 254,
+            "title": "Email",
+            "type": "string"
+          }
+        },
+        "required": [
+          "email"
+        ],
+        "title": "TransferCodeIn",
+        "type": "object"
+      },
       "TransferOut": {
         "description": "``to_name``: for the sender the address he typed in, until the person accepts.",
         "properties": {
@@ -8609,11 +8768,16 @@
         "type": "object"
       },
       "TransferIn": {
-        "description": "The next owner by e-mail and name (K5 of stage 7, D6 of stage 13); an existing account\nkeeps its data.",
+        "description": "The next owner by e-mail and name (K5 of stage 7, D6 of stage 13); an existing account\nkeeps its data. ``code``: from the owner's mailbox, for this address (``transfer-code/``).",
         "properties": {
           "email": {
             "maxLength": 254,
             "title": "Email",
+            "type": "string"
+          },
+          "code": {
+            "pattern": "^[0-9]{8}$",
+            "title": "Code",
             "type": "string"
           },
           "display_name": {
@@ -8658,6 +8822,7 @@
         },
         "required": [
           "email",
+          "code",
           "display_name"
         ],
         "title": "TransferIn",
@@ -11169,11 +11334,15 @@
         "type": "object"
       },
       "SummaryOut": {
-        "description": "Yearly sums of the residents; the one with the lowest sum buys next.",
+        "description": "Yearly sums of the residents; the one with the lowest sum buys next. ``closed``: its\ndifferences are in the next year already.",
         "properties": {
           "billing_year": {
             "title": "Billing Year",
             "type": "integer"
+          },
+          "closed": {
+            "title": "Closed",
+            "type": "boolean"
           },
           "total": {
             "title": "Total",
@@ -11200,6 +11369,7 @@
         },
         "required": [
           "billing_year",
+          "closed",
           "total",
           "next_user_id",
           "residents"

@@ -1,6 +1,7 @@
 from datetime import datetime
 from typing import Any
 
+from django.conf import settings
 from django.db.models import Q
 from ninja import Schema
 
@@ -25,7 +26,8 @@ def _people(entry: AuditEntry, context: dict[str, Any]) -> dict[int, str]:
 
 
 class AuditOut(Schema):
-    """One change; ``people`` names the user ids in ``changes`` (e.g. ``paid_by_id``)."""
+    """One change; ``people`` names the user ids in ``changes`` (e.g. ``paid_by_id``). Without an
+    ``actor_id`` the app itself made it, under its own name."""
 
     id: int
     module: str
@@ -35,7 +37,7 @@ class AuditOut(Schema):
     object_label: str
     changes: dict[str, list[Any]]
     people: dict[str, str]
-    actor_id: int
+    actor_id: int | None
     actor_name: str
     actor_color: str
     created_at: datetime
@@ -56,8 +58,10 @@ class AuditOut(Schema):
 
     @staticmethod
     def resolve_actor_name(obj: AuditEntry, context: dict[str, Any]) -> str:
+        if obj.actor is None:
+            return str(settings.APP_NAME)
         return person_name(obj.actor, viewer_language(context))
 
     @staticmethod
     def resolve_actor_color(obj: AuditEntry) -> str:
-        return obj.actor.color_hex
+        return obj.actor.color_hex if obj.actor else ""

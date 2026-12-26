@@ -29,28 +29,29 @@ def test_owner_creates_and_updates_an_apartment(owner: User, api: Callable[[User
     client = api(owner)
     response = client.post(
         "/api/apartments/",
-        {"name": "Na Krzywka", "bank_account_iban": "61 1090 1014 0000 0712 1981 2874"},
+        {
+            "name": "Na Krzywka",
+            "bank_account_iban": "61 1090 1014 0000 0712 1981 2874",
+            "blik_phone": "500 600 700",
+        },
         content_type=JSON,
     )
     assert response.status_code == 201
     data = response.json()
     assert data["bank_account_iban"] == "PL61109010140000071219812874"
+    assert data["blik_phone"] == "500600700"
     assert (data["billing_day"], data["default_payment_due_days"]) == (2, 7)
     assert (data["currency"], data["theme_preset"]) == ("PLN", "MODERN_TOWER")
     assert (data["is_owner"], data["owner_name"], data["cover_image_url"]) == (True, "Jacek", None)
 
     response = client.patch(
         f"/api/apartments/{data['id']}/",
-        {"theme_preset": "LOFT", "blik_phone": "500 600 700", "bank_account_iban": ""},
+        {"theme_preset": "LOFT", "transfer_title_template": " Media "},
         content_type=JSON,
     )
     assert response.status_code == 200
     data = response.json()
-    assert (data["theme_preset"], data["blik_phone"], data["bank_account_iban"]) == (
-        "LOFT",
-        "500600700",
-        "",
-    )
+    assert (data["theme_preset"], data["transfer_title_template"]) == ("LOFT", "Media")
     assert [a["id"] for a in client.get("/api/apartments/").json()] == [data["id"]]
 
 

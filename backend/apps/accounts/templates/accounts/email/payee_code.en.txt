@@ -1,0 +1,17 @@
+{% autoescape off %}{{ app_name }}: code to change the payment details
+Hi,
+
+someone (most likely you) is changing the payment details of the apartment {{ apartment_name }}. After the change the people who pay will see:
+
+Account number: {{ account|default:"none" }}
+Recipient: {{ recipient_name|default:"none" }}
+BLIK to phone: {{ blik|default:"none" }}
+
+If these details are yours, type this code in the settings of the apartment:
+
+{{ code }}
+
+The code works once, for {{ ttl_minutes }} min, and only for these details. Never give it to anyone, not even to a person who says they help on behalf of {{ app_name }}.
+
+If it was not you, do not type the code: the details stay as they are. Someone may be using your account though, so log out on the devices other people can reach.
+{% endautoescape %}

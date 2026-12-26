@@ -2,6 +2,7 @@
 
 from collections.abc import Callable
 from datetime import date, timedelta
+from typing import Any
 
 import pytest
 from django.core import mail
@@ -157,6 +158,7 @@ def test_removing_a_person_closes_every_way_back_to_the_apartment(
     make_tenancy: Callable[..., Tenancy],
     make_user: Callable[..., User],
     api: Callable[[User], Client],
+    offer: Callable[..., Any],
     settings: Settings,
 ) -> None:
     """An earlier stay in another room, a waiting offer of the apartment, the names at the
@@ -168,15 +170,15 @@ def test_removing_a_person_closes_every_way_back_to_the_apartment(
     owner_client, kamil_client = api(owner), api(kamil)
     base = f"/api/apartments/{apartment.pk}"
     body = {"email": kamil.email, "display_name": "Kamil"}
-    offer = owner_client.post(f"{base}/transfer/", body, content_type=JSON)
-    assert offer.status_code == 201, offer.json()
+    made = offer(owner_client, apartment.pk, body)
+    assert made.status_code == 201, made.json()
 
     removed = owner_client.post(f"{tenancy_url(kamil_stay)}remove/", {}, content_type=JSON)
 
     assert removed.status_code == 200, removed.json()
     assert kamil_client.get(f"{base}/").status_code == 403
     assert kamil_client.get("/api/ownership-transfers/").json() == []
-    answer = f"/api/ownership-transfers/{offer.json()['id']}/respond/"
+    answer = f"/api/ownership-transfers/{made.json()['id']}/respond/"
     accepted = kamil_client.post(answer, {"accept": True}, content_type=JSON)
     assert accepted.status_code == 404
     assert OwnershipTransfer.objects.get().status == OwnershipTransfer.Status.CANCELLED

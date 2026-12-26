@@ -83,9 +83,11 @@ właścicielem-mieszkańcem (`OWNER_RESIDENT`) mieszkania „Na Krzywka”.
 - `BillingPeriod` nie ma `unique(apartment, year, month)` (podokresy). `MeterReading.value_before`
   podpowiada się, ale zawsze jest edytowalne (miękkie ostrzeżenie przy luce, np. marzec → kwiecień).
 - `include_rent` domyślnie `False`; publikacja ustawia `due_date = +7 dni`; wpłaty częściowe
-  `UNPAID → PARTIAL → PAID`. Bez kodu QR (Etap 13 D7, zamiast QR ZBP ze specyfikacji): numer konta,
+  `UNPAID → PARTIAL → PAID`. Zmiana konta, odbiorcy i BLIK-a: kod z maila właściciela i powiadomienie
+  dla płacących (`apps/apartments/payments.py`, G16 w `etap-16`). Bez kodu QR (Etap 13 D7, zamiast QR ZBP ze specyfikacji): numer konta,
   odbiorca, tytuł i BLIK z „Kopiuj”.
-- Zakupy: `JOIN_EQUALIZATION` przy wprowadzce, `YEAR_ROLLOVER` na nowy rok.
+- Zakupy: `JOIN_EQUALIZATION` przy wprowadzce, `YEAR_ROLLOVER` na nowy rok (od 1 stycznia ręcznie, 6 stycznia
+  sam; 1 stycznia przypomnienie o brakujących zakupach, G21 w `etap-16`).
 - Wywóz śmieci (`WastePickup`): gotowe daty, nie reguła; dodawanie „co N tygodni”, własne daty albo
   plik `.ics` czytany w przeglądarce. Przypomnienie od 18:00 dnia poprzedniego, raz na osobę i dzień,
   do mieszkańców z kontem.

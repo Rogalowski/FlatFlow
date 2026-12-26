@@ -1,0 +1,2 @@
+{% autoescape off %}Payment details changed: {{ apartment_name }}
+{% if account %}The account now ends in {{ account }}. {% endif %}{% if blik %}The BLIK number now ends in {{ blik }}. {% endif %}{% if not account and not blik %}There is no account or BLIK number now. {% endif %}{% if mine %}If you did not make this change, warn the people who pay at once, put your details back in the settings and change the password of your mailbox.{% else %}Before you pay, make sure with the owner ({{ owner_name }}), best by phone, that the change is theirs.{% endif %}{% endautoescape %}

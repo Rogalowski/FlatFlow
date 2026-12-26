@@ -1,0 +1,15 @@
+{% autoescape off %}{{ app_name }}: kod do przekazania mieszkania
+Cześć,
+
+ktoś (zapewne Ty) chce przekazać mieszkanie {{ apartment_name }} innej osobie:
+
+Nowy właściciel: {{ recipient_email }}
+
+Gdy ta osoba przyjmie propozycję, to ona będzie zmieniać ustawienia i dane do wpłat, nie Ty. Jeśli tego chcesz, wpisz w ustawieniach mieszkania ten kod:
+
+{{ code }}
+
+Kod działa raz, przez {{ ttl_minutes }} min, i tylko dla tej osoby. Nie podawaj go nikomu, nawet osobie, która podaje się za obsługę aplikacji {{ app_name }}.
+
+Jeśli to nie Ty, nie wpisuj kodu: mieszkanie zostanie Twoje. Ktoś może jednak korzystać z Twojego konta, więc wyloguj się na urządzeniach, do których mają dostęp inni.
+{% endautoescape %}

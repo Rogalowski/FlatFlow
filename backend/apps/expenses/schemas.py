@@ -67,9 +67,11 @@ class BalanceOut(Schema):
 
 
 class SummaryOut(Schema):
-    """Yearly sums of the residents; the one with the lowest sum buys next."""
+    """Yearly sums of the residents; the one with the lowest sum buys next. ``closed``: its
+    differences are in the next year already."""
 
     billing_year: int
+    closed: bool
     total: Decimal
     next_user_id: int | None
     residents: list[BalanceOut]

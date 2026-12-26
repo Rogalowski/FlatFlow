@@ -1,7 +1,7 @@
 """The screenshots of the public home page (B10 of stage 9): the dashboard of the fictional
-``seed_demo`` apartment, desktop and phone, as WebP in ``frontend/public/landing/`` (committed,
-copied into the build). Not a test of behaviour: ``pytest -m landing e2e`` after ``pnpm build``,
-whenever the dashboard changes."""
+``seed_demo`` apartment, desktop and phone, light and dark, as WebP in ``frontend/public/landing/``
+(committed, copied into the build). Not a test of behaviour: ``pytest -m landing e2e`` after
+``pnpm build``, whenever the dashboard changes."""
 
 import io
 
@@ -22,9 +22,10 @@ SIZES: dict[str, ViewportSize] = {
 }
 
 
+@pytest.mark.parametrize("theme", ["light", "dark"])
 @pytest.mark.parametrize("size", SIZES)
 def test_landing_shots(
-    live_server: LiveServer, settings: Settings, browser: Browser, size: str
+    live_server: LiveServer, settings: Settings, browser: Browser, size: str, theme: str
 ) -> None:
     call_command("seed_demo", verbosity=0)
     settings.SITE_URL = live_server.url
@@ -32,6 +33,8 @@ def test_landing_shots(
     out = settings.FRONTEND_DIR / "public" / "landing"
     out.mkdir(parents=True, exist_ok=True)
     context = browser.new_context(viewport=SIZES[size], locale="pl-PL", device_scale_factor=1)
+    context.add_init_script(f"localStorage.setItem('mieszkownik.theme', '{theme}')")
+    file = out / f"dashboard-{size}{'-dark' if theme == 'dark' else ''}.webp"
     try:
         page = context.new_page()
         log_in(page, live_server.url, "mieszko@demo.invalid")
@@ -40,5 +43,5 @@ def test_landing_shots(
         shot = page.screenshot(full_page=False)
     finally:
         context.close()
-    Image.open(io.BytesIO(shot)).save(out / f"dashboard-{size}.webp", "WEBP", quality=82)
-    assert (out / f"dashboard-{size}.webp").stat().st_size > 10_000
+    Image.open(io.BytesIO(shot)).save(file, "WEBP", quality=82)
+    assert file.stat().st_size > 10_000

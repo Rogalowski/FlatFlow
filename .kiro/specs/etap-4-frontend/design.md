@@ -62,7 +62,7 @@ Poprawione:
   czynsz pokoju; w edycji pustka = brak czynszu. Test treści żądania.
 - Akcje kończące się zawsze 4xx: edycja zakupu po `created_by_id` (jak backend), akcje pobytów
   według statusu i roli (osobna grupa „Wprowadzą się”), usuwanie wpłaty tylko w opublikowanym
-  okresie, „Zamknij rok” od 1 grudnia, wyczyszczenie taryfy w edycji pozycji, puste pola liczb.
+  okresie, „Zamknij rok” po końcu roku (G21 w `etap-16`), wyczyszczenie taryfy w edycji pozycji, puste pola liczb.
 - Wyścigi: `useLoad` i store mieszkania biorą tylko najnowszą odpowiedź (brak danych przelewu innego
   mieszkania); mieszkanie w sesji zmienia się po zakończeniu nawigacji (`afterEach`), a URL cudzego
   mieszkania nie ładuje go; dialogi czyszczą dane przed wczytaniem; błąd `/api/config/` nie zostawia

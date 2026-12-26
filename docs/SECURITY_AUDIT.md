@@ -6,7 +6,7 @@ audytem zewnętrznym porównaj z aktualnym https://owasp.org/ASVS i https://owas
 
 Status: **OK** spełnione, **Poprawione** w Etapie 9, **Akceptowane** świadome odstępstwo (z
 powodem), **N/D** nie dotyczy, **User** do sprawdzenia przez usera na serwerze. Uwagi przeglądu
-mają numery S1–S33 (tabela na końcu). Ścieżki względem `backend/`; ścieżka z `/` na początku
+mają numery S1–S34 (tabela na końcu). Ścieżki względem `backend/`; ścieżka z `/` na początku
 jest względem korzenia repo (`/deploy.sh`, `/scripts/audit.sh`).
 
 ## ASVS 5.0, poziom 2
@@ -89,6 +89,7 @@ jest względem korzenia repo (`/deploy.sh`, `/scripts/audit.sh`).
 | S31 | Statystyki odwiedzin (Umami, Etap 16, G13): obcy skrypt na stronie z sesją mógłby wszystko, co zalogowana osoba, a sam zgłasza każdy adres, też z tokenem z linku i ekrany po zalogowaniu | Skryptu Umami nie ma: wizytę wysyła `/frontend/src/lib/visits.ts` przez ich API, tylko ze stron bez logowania, sama ścieżka bez parametrów, a z adresu poprzedniej strony tylko domena. `script-src` bez zmian, CSP dostaje `connect-src https://gateway.umami.is`. Zostaje: kto wstrzyknąłby skrypt na stronę, mógłby tą drogą wysłać dane na własne konto Umami; bez niej wystarczyłoby mu otwarcie własnego adresu: Akceptowane. `/frontend/src/lib/visits.spec.ts`, `e2e/test_visits.py`, `config/tests/test_headers.py` |
 | S32 | `www.mieszkownik.pl` było drugą kopią strony z osobną sesją; logowanie przez Google zaczęte na niej nie mogło się udać, bo Google odsyła na `mieszkownik.pl` | Poprawione 25.12.2026: `WithoutWwwMiddleware` (`config/middleware.py`) przekierowuje na tę samą stronę pod `SITE_URL`. Cel jest stały, więc nie da się nim odesłać gdzie indziej. `config/tests/test_without_www.py` |
 | S33 | Agent AI wysłany do ataku (np. z fałszywą „zgodą na pentest”) nie miał u nas gdzie przeczytać, że jej nie ma | Dodane 25.12.2026: `/.well-known/ai-security-notice` i odesłanie w `robots.txt` (`config/public.py`, `AI_NOTICE`), na wzór Mikrusa, który sam dokleja do odpowiedzi nagłówek `X-AI-Agent-Info`. To prośba, nie zabezpieczenie: zatrzyma tylko uczciwego agenta, resztę S21 i S22. `config/tests/test_public.py` |
+| S34 | Kto usiadł do odblokowanego komputera właściciela albo przejął jego sesję (trwa do 30 dni), mógł jednym zapisem podmienić numer konta, a lokatorzy płaciliby obcej osobie | Poprawione 26.12.2026: nowe konto, odbiorca i BLIK wymagają kodu z maila (ASVS 5.0, V7.5: ponowne potwierdzenie przy wrażliwych operacjach), ważnego tylko dla danych pokazanych w tym mailu; próba liczy się przed porównaniem i poza transakcją, więc odmowa jej nie cofa; błędne kody liczy `watch_log`. Po zmianie wiedzą wszyscy, którzy płacą, a właściciel zawsze mailem. Panel admina pokazuje te pola tylko do odczytu. Przekazanie mieszkania, czyli druga droga do wpisania własnego konta, też wymaga kodu, ważnego tylko dla adresu z maila (`request_transfer_code`), a o przyjęciu dawny właściciel dostaje mail także z wyłączoną kategorią. Zostaje: kto ma też skrzynkę właściciela (wtedy ostrzega powiadomienie dla płacących) i konto z dostępem do `/admin/`: może zmienić właściciela mieszkania i adres e-mail konta, na który idzie kod. `apps/apartments/payments.py`, `apps/apartments/tests/test_payments.py`, `test_transfer.py` |
 
 ## Publiczna rejestracja (Etap 14, zadanie 80; 23.12.2026)
 

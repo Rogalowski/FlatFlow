@@ -1,6 +1,7 @@
 """Magic Link flow: tokens, rate limit, link mails (PL/EN), sessions and request helpers."""
 
 import hashlib
+import json
 import logging
 import secrets
 from contextlib import suppress
@@ -16,7 +17,7 @@ from django.db.models import F, QuerySet
 from django.http import HttpRequest
 from django.template.loader import render_to_string
 from django.utils import timezone
-from django.utils.crypto import constant_time_compare
+from django.utils.crypto import constant_time_compare, salted_hmac
 from django.utils.text import slugify
 from ninja.utils import check_csrf
 
@@ -180,7 +181,7 @@ def send_link(
     address = user.mail_address
     refuse_demo(user)
     raw = secrets.token_urlsafe(32)
-    code = f"{secrets.randbelow(10**CODE_DIGITS):0{CODE_DIGITS}}" if challenge else ""
+    code = _new_code() if challenge else ""
     invite = purpose == MagicLoginToken.Purpose.INVITE
     delete = purpose == MagicLoginToken.Purpose.DELETE
     link = f"{settings.SITE_URL}/auth/{'delete' if delete else 'magic'}?token={raw}"
@@ -200,24 +201,75 @@ def send_link(
         code_hash=sha256(f"{challenge}:{code}") if challenge else "",
         expires_at=timezone.now() + ttl,
     )
+    _mail(user, template, {"apartment": apartment, "link": link, "code": code})
+    if settings.DEBUG:
+        # The console mail is quoted-printable (the token is mangled there): print it plainly
+        logger.info("Magic link (%s) for %s: %s", purpose, address, link)
+    return link
+
+
+def _new_code() -> str:
+    return f"{secrets.randbelow(10**CODE_DIGITS):0{CODE_DIGITS}}"
+
+
+def _mail(user: User, template: str, context: dict[str, Any]) -> None:
+    """Mail ``accounts/email/<template>`` (first line = subject) in the user's language."""
+    code = context["code"]
     text = render_to_string(
         f"accounts/email/{template}.{user.preferred_language}.txt",
         {
             "app_name": settings.APP_NAME,
             "user": user,
-            "apartment": apartment,
-            "link": link,
-            "code": f"{code[:4]} {code[4:]}" if code else "",
             "ttl_minutes": settings.MAGIC_LINK_LOGIN_TTL_MINUTES,
             "ttl_hours": settings.MAGIC_LINK_INVITE_TTL_HOURS,
+            **context,
+            "code": f"{code[:4]} {code[4:]}" if code else "",
         },
     )
     subject, body = text.split("\n", 1)
-    send_mail(" ".join(subject.split()), body.strip() + "\n", None, [address])
-    if settings.DEBUG:
-        # The console mail is quoted-printable (the token is mangled there): print it plainly
-        logger.info("Magic link (%s) for %s: %s", purpose, address, link)
-    return link
+    send_mail(" ".join(subject.split()), body.strip() + "\n", None, [user.mail_address])
+
+
+def _approval(purpose: str, user: User, apartment: Apartment, subject: list[str]) -> str:
+    """Ties a code to its owner, apartment and exactly this ``subject``: it approves nothing else.
+    Made with the key of the server, so the hashes in the database do not help to guess a code."""
+    text = json.dumps([user.pk, apartment.pk, *subject])
+    return salted_hmac(f"accounts.approval.{purpose}", text, algorithm="sha256").hexdigest()
+
+
+def send_approval_code(
+    user: User,
+    apartment: Apartment,
+    purpose: str,
+    subject: list[str],
+    template: str,
+    context: dict[str, Any],
+) -> None:
+    """Mail the owner the code that approves ``subject``; one sent for the same purpose and
+    apartment before stops working. The mail must show the whole subject, each value on one line,
+    and does not greet by name: what somebody else typed must not look like our own words."""
+    refuse_demo(user)
+    challenge, code = _approval(purpose, user, apartment, subject), _new_code()
+    user.magic_tokens.filter(purpose=purpose, apartment=apartment, used_at=None).delete()
+    MagicLoginToken.objects.create(
+        token_hash=sha256(secrets.token_urlsafe(32)),  # no link: nobody knows this token
+        address=user.mail_address,
+        user=user,
+        purpose=purpose,
+        apartment=apartment,
+        challenge_hash=sha256(challenge),
+        code_hash=sha256(f"{challenge}:{code}"),
+        expires_at=timezone.now() + timedelta(minutes=settings.MAGIC_LINK_LOGIN_TTL_MINUTES),
+    )
+    name = " ".join(apartment.name.split())
+    _mail(user, template, {"code": code, "apartment_name": name, **context})
+
+
+def use_approval_code(
+    user: User, apartment: Apartment, purpose: str, subject: list[str], code: str
+) -> None:
+    """Use the code up, or 400. Never inside a transaction: undone, a wrong try would not count."""
+    consume_code(_approval(purpose, user, apartment, subject), code, (purpose,))
 
 
 def may_log_in(user: User) -> bool:
@@ -312,15 +364,19 @@ def consume_token(
     return _use(token, refusal)
 
 
-def consume_code(challenge: str, code: str) -> MagicLoginToken:
+def consume_code(
+    challenge: str, code: str, purposes: tuple[str, ...] = LOGIN_PURPOSES
+) -> MagicLoginToken:
     """Use up the token whose mail had this code, on the page that asked for the mail: nobody else
     knows its ``challenge``, so nobody else can use up the tries. One answer to every refusal, also
-    when no mail was sent: it must not tell whether the address has an account."""
+    when no mail was sent: it must not tell whether the address has an account. As with a link, a
+    code of another purpose is refused."""
     now = timezone.now()
+    kind = "login" if purposes == LOGIN_PURPOSES else "approval"
     refusal = ApiError(400, "invalid_code", "The code is wrong, used or has expired")
     tokens = MagicLoginToken.objects.filter(
         challenge_hash=sha256(challenge),
-        purpose__in=LOGIN_PURPOSES,
+        purpose__in=purposes,
         used_at=None,
         expires_at__gt=now,
         # An invitation link lives for a day, its code does not
@@ -331,10 +387,10 @@ def consume_code(challenge: str, code: str) -> MagicLoginToken:
     if token is None or not tokens.filter(pk=token.pk, code_tries__lt=CODE_TRIES).update(
         code_tries=F("code_tries") + 1
     ):
-        logger.warning("Security: login code without a mail waiting for it")
+        logger.warning("Security: %s code without a mail waiting for it", kind)
         raise refusal
     if not constant_time_compare(token.code_hash, sha256(f"{challenge}:{code}")):
-        logger.warning("Security: wrong login code for user %s", token.user_id)
+        logger.warning("Security: wrong %s code for user %s", kind, token.user_id)
         raise refusal
     return _use(token, refusal)
 

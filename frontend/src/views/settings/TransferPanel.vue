@@ -1,7 +1,8 @@
 <script setup lang="ts">
 /**
  * Owner: hand the apartment over to another account (K5 of stage 7). The recipient accepts in
- * the notifications; until then the offer can be withdrawn. The name is for a new account.
+ * the notifications; until then the offer can be withdrawn. The name is for a new account. The
+ * offer goes out with the code from the owner's mail (G20 of stage 16).
  */
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -9,18 +10,17 @@ import { useI18n } from 'vue-i18n'
 import { api, call } from '@/api/client'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiSelect from '@/components/ui/UiSelect.vue'
-import { useConfirm } from '@/lib/confirm'
 import { useFeedback } from '@/lib/feedback'
 import { useLoad } from '@/lib/useLoad'
 import { useSessionStore } from '@/stores/session'
+import MailCodeDialog from '@/views/settings/MailCodeDialog.vue'
 
-const props = defineProps<{ apartmentName: string }>()
+defineProps<{ apartmentName: string }>()
 
 const { t } = useI18n()
 const session = useSessionStore()
 const feedback = useFeedback()
-const confirm = useConfirm()
-const busy = ref(false)
+const asking = ref(false)
 const form = reactive({ email: '', display_name: '', preferred_language: 'pl' as 'pl' | 'en' })
 const languages = computed(() => [
   { value: 'pl', label: t('language.name.pl') },
@@ -33,27 +33,17 @@ const waiting = computed(() =>
   (offers.data.value ?? []).find((o) => o.apartment_id === session.apartmentId && o.from_user_id === session.me?.id) ?? null,
 )
 
-function offer() {
-  confirm.require({
-    message: t('settings.transferConfirm', { email: form.email.trim(), name: props.apartmentName }),
-    accept: async () => {
-      busy.value = true
-      try {
-        await call(
-          api.POST('/api/apartments/{apartment_id}/transfer/', {
-            params: { path: { apartment_id: session.apartmentId! } },
-            body: { email: form.email.trim(), display_name: form.display_name.trim(), preferred_language: form.preferred_language },
-          }),
-        )
-        feedback.done(t('settings.transferSent'))
-        await offers.reload()
-      } catch (error) {
-        feedback.fail(error)
-      } finally {
-        busy.value = false
-      }
-    },
-  })
+const params = computed(() => ({ path: { apartment_id: session.apartmentId! } }))
+const email = computed(() => form.email.trim())
+
+const sendCode = () =>
+  call(api.POST('/api/apartments/{apartment_id}/transfer-code/', { params: params.value, body: { email: email.value } }))
+
+async function offer(code: string) {
+  const body = { email: email.value, display_name: form.display_name.trim(), preferred_language: form.preferred_language, code }
+  await call(api.POST('/api/apartments/{apartment_id}/transfer/', { params: params.value, body }))
+  feedback.done(t('settings.transferSent'))
+  await offers.reload()
 }
 
 async function withdraw(id: number) {
@@ -80,7 +70,7 @@ async function withdraw(id: number) {
         {{ t('settings.transferWithdraw') }}
       </UiButton>
     </div>
-    <form v-else class="grid gap-3 sm:grid-cols-2" @submit.prevent="offer">
+    <form v-else class="grid gap-3 sm:grid-cols-2" @submit.prevent="asking = true">
       <label class="flex flex-col gap-1.5 text-sm font-medium sm:col-span-2">
         {{ t('auth.email') }}
         <input v-model="form.email" type="email" required class="field">
@@ -97,10 +87,18 @@ async function withdraw(id: number) {
         <UiSelect v-model="form.preferred_language" :options="languages" />
       </label>
       <div class="flex justify-end sm:col-span-2">
-        <UiButton type="submit" variant="outline" :loading="busy">
+        <UiButton type="submit" variant="outline">
           {{ t('settings.transferSend') }}
         </UiButton>
       </div>
     </form>
+    <MailCodeDialog
+      v-model:visible="asking"
+      :title="t('settings.transferCodeTitle')"
+      :why="t('settings.transferConfirm', { email, name: apartmentName })"
+      :confirm="t('settings.transferSend')"
+      :send="sendCode"
+      :save="offer"
+    />
   </section>
 </template>

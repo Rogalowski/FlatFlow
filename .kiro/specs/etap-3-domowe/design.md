@@ -22,7 +22,7 @@ Status: **U** uzgodnione, **P** do potwierdzenia, **Q** pytanie.
 | N4 | Mieszkańcy (zakupy, sprzątanie): osoby z pobytem obejmującym dany dzień. Owner bez pobytu (zarządca) nie jest w kolejce zakupów ani grafiku, ale może dodawać i poprawiać wszystkie wpisy | P |
 | N5 | Kolejka: najniższa suma roku wśród mieszkańców aktywnych w dniu odniesienia (dziś przycięte do roku); remis → kolejność pobytów (od najstarszego) | P |
 | N6 | Wyrównanie startowe: kwota = minimum sum **pozostałych** mieszkańców (przykład spec: Jacek 150, Przemek 120 → 120), raz na osobę i rok (409, w bazie częściowy unikat `one_join_equalization_per_year`); data = start pobytu lub dziś | P |
-| N7 | Przeniesienie roku N → N+1: mieszkańcy aktywni 31.12.N; wpisy `YEAR_ROLLOVER` z datą 1.01.N+1 tylko dla nadwyżek > 0; drugi raz → 409. Dozwolone od 1.12.N (wcześniej 400 `year_not_over`); zakupy roku N dopisane po przeniesieniu nie przechodzą już do N+1 | P |
+| N7 | Przeniesienie roku N → N+1: mieszkańcy aktywni 31.12.N; wpisy `YEAR_ROLLOVER` z datą 1.01.N+1 tylko dla nadwyżek > 0; drugi raz → 409. Dozwolone od 1.01.N+1 (wcześniej 400 `year_not_over`; do 26.12.2026 było od 1.12.N), a od 6.01 zamyka timer (G21 w `etap-16`); zakupy roku N dopisane po przeniesieniu nie przechodzą już do N+1 | U |
 | N8 | Zakup Participanta: `paid_by` = on sam; Owner może wskazać dowolnego mieszkańca. `ADJUSTMENT` (może być ujemna), `JOIN_EQUALIZATION`, `YEAR_ROLLOVER` tylko Owner/systemowo. Nowy zakup → powiadomienie In-App dla pozostałych mieszkańców, z informacją o kolejce | P |
 | N9 | Tydzień sprzątania: `week_start` musi być poniedziałkiem, jeden slot na tydzień (409). Przypisanie dzienne musi leżeć w tygodniu; przypisane osoby muszą mieszkać w lokalu w tym tygodniu; slot NIKT nie ma przypisań | P |
 | N10 | Generator rotacji: od `week_start` przez `weeks` tygodni, `people_per_week` osób na tydzień z listy `user_ids` (domyślnie mieszkańcy tych tygodni w kolejności pobytów), cyklicznie. Każdy tydzień bierze kolejne osoby z listy, które mieszkają w lokalu w tym tygodniu (wyprowadzka / wprowadzka w trakcie). Tydzień NIKT i tydzień, który już ma ten obowiązek na cały tydzień, zostają bez zmian i nie zużywają kolejki (następna osoba sprząta w kolejnym tygodniu) | P |
@@ -55,7 +55,7 @@ Poprawione:
 - `send_reminders`: izolacja błędów per pozycja i kod wyjścia, start od 08:00, `last_notified_at`
   serwisu zapisany przed wysyłką, `EMAIL_TIMEOUT` (N14, N15, N23).
 - QR: kodowanie UTF-8 i domyślny margines (N18); `mark-done` bez dat z przyszłości (N13);
-  przeniesienie roku od 1 grudnia (N7); kolejność przypisań `nulls_first` (najpierw całotygodniowe);
+  przeniesienie roku od 1 stycznia następnego roku (N7); kolejność przypisań `nulls_first` (najpierw całotygodniowe);
   parametr `year` ograniczony typem `Year`.
 
 Odrzucone:

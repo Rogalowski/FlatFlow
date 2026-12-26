@@ -1,28 +1,37 @@
 """Shared purchases: yearly sums, the buying queue, join equalization and the year rollover."""
 
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
+from functools import partial
 from typing import TYPE_CHECKING, Any
 
 from django.db import IntegrityError, transaction
 from django.db.models import Sum
+from django.utils import timezone
 
 from apps.accounts.models import User
 from apps.accounts.naming import person_name
 from apps.apartments.access import Membership, cut_off
-from apps.apartments.models import Apartment, ApartmentModule
+from apps.apartments.models import Apartment, ApartmentKind, ApartmentModule
 from apps.apartments.services import residents
 from apps.audit.services import Action, Module, diff, record, snapshot
 from apps.core.errors import ApiError
 from apps.expenses.models import SharedExpense
 from apps.notifications.models import Notification
-from apps.notifications.services import notify, notify_members
+from apps.notifications.services import (
+    REMINDER_HOUR,
+    Reminders,
+    last_notified,
+    notify,
+    notify_members,
+)
 
 if TYPE_CHECKING:
     from apps.expenses.schemas import ExpenseIn
 
 Entry = SharedExpense.EntryType
 ZERO = Decimal("0.00")
+CLOSING_DAY = 6  # of January: five days to add the purchases missing in the old year
 # Fields of a purchase kept in the change log
 LOGGED = ("expense_date", "amount", "description", "paid_by_id", "billing_year", "entry_type")
 
@@ -124,7 +133,7 @@ def add_expense(membership: Membership, user: User, data: ExpenseIn, today: date
 
 
 def _log(
-    actor: User,
+    actor: User | None,
     action: str,
     expense: SharedExpense,
     before: dict[str, Any],
@@ -240,18 +249,25 @@ def equalize_join(
         raise ApiError(409, "already_equalized", "The person is already equalized") from exc
 
 
-def rollover_year(apartment: Apartment, actor: User, year: int, today: date) -> list[SharedExpense]:
-    """Close year N (from 1 December on): the residents of 31.12 carry only what they spent
-    above the minimum into N + 1, so the queue stays fair without growing sums forever."""
-    if today < date(year, 12, 1):
-        raise ApiError(400, "year_not_over", f"Year {year} can be closed from 1 December")
+def is_closed(apartment: Apartment, year: int) -> bool:
+    """The differences of ``year`` are in the next one already."""
+    return apartment.shared_expenses.filter(
+        billing_year=year + 1, entry_type=Entry.YEAR_ROLLOVER
+    ).exists()
+
+
+def rollover_year(
+    apartment: Apartment, actor: User | None, year: int, today: date
+) -> list[SharedExpense]:
+    """Close year N once it is over (its purchases still come until then): the residents of 31.12
+    carry only what they spent above the minimum into N + 1, so the queue stays fair without
+    growing sums forever. No ``actor``: the timer (``remind``), which tells people itself."""
+    if today <= date(year, 12, 31):
+        raise ApiError(400, "year_not_over", f"Year {year} can be closed from 1 January")
     people = _people(apartment, date(year, 12, 31))
     with transaction.atomic():
         Apartment.objects.select_for_update().filter(pk=apartment.pk).first()
-        done = apartment.shared_expenses.filter(
-            billing_year=year + 1, entry_type=Entry.YEAR_ROLLOVER
-        )
-        if done.exists():
+        if is_closed(apartment, year):
             raise ApiError(409, "rollover_done", f"Year {year} has already been carried over")
         sums = totals(apartment, year, people)
         lowest = min(sums.values(), default=ZERO)
@@ -264,14 +280,16 @@ def rollover_year(apartment: Apartment, actor: User, year: int, today: date) -> 
                 amount=sums[person.pk] - lowest,
                 description=f"Przeniesienie z {year} / Carried over from {year}",
                 entry_type=Entry.YEAR_ROLLOVER,
-                created_by=actor,
+                created_by=actor or apartment.owner,
             )
             for person in people
             if sums[person.pk] > lowest
         ]
+        if actor is None:
+            Apartment.objects.filter(pk=apartment.pk).update(purchases_closed_year=year)
         for expense in carried:
             _log(actor, Action.CREATED, expense, {}, notify_others=False)
-        if carried:  # one notice for the whole year, not one per person
+        if carried and actor:  # one notice for the whole year, not one per person
             notify_members(
                 apartment,
                 actor,
@@ -281,3 +299,75 @@ def rollover_year(apartment: Apartment, actor: User, year: int, today: date) -> 
                 action_url=f"/apartments/{apartment.pk}/expenses",
             )
         return carried
+
+
+def remind(now: datetime, run: Reminders) -> None:
+    """In January, from 08:00: first a reminder to add what is missing in the old year, from
+    ``CLOSING_DAY`` on the year closes by itself. Only then: later, or after a break of the
+    server, closing an old year would change a queue people already follow. Not in an apartment
+    where the year was closed by hand, only one person lives, or nothing was written down before
+    ``CLOSING_DAY``: somebody is only now copying the old year in, and nobody was told."""
+    local = timezone.localtime(now)
+    if local.month != 1 or local.hour < REMINDER_HOUR:
+        return
+    year = local.year - 1
+    closing = date(local.year, 1, CLOSING_DAY)
+    bought = SharedExpense.objects.filter(billing_year=year, created_at__date__lt=closing)
+    apartments = (
+        Apartment.objects.filter(pk__in=bought.values("apartment"), owner__demo=None)
+        .exclude(kind=ApartmentKind.FAMILY)  # no queue there
+        .exclude(purchases_closed_year__gte=year)
+        .select_related("owner")
+    )
+    step = _ask_for_missing if local.day < CLOSING_DAY else _close
+    for apartment in apartments:
+        if not apartment.uses(ApartmentModule.EXPENSES) or is_closed(apartment, year):
+            continue
+        people = _people(apartment, date(year, 12, 31))
+        if len(people) > 1:
+            run.attempt(f"purchases {apartment.pk}", partial(step, apartment, people, year, now))
+
+
+def _ask_for_missing(apartment: Apartment, people: list[User], year: int, now: datetime) -> int:
+    waiting = []
+    for person in people:
+        told = last_notified(person, Notification.Event.EXPENSES_YEAR, apartment)
+        if told is None or timezone.localtime(told).year <= year:
+            waiting.append(person)
+    return _tell_year(apartment, waiting, year, now, closed=False)
+
+
+def _close(apartment: Apartment, people: list[User], year: int, now: datetime) -> int:
+    carried = rollover_year(apartment, None, year, timezone.localtime(now).date())
+    if not carried:  # the sums were equal: nothing has changed for anybody
+        return 0
+    everybody = {person.pk: person for person in [apartment.owner, *people]}
+    return _tell_year(apartment, list(everybody.values()), year, now, closed=True)
+
+
+def _tell_year(
+    apartment: Apartment, people: list[User], year: int, now: datetime, *, closed: bool
+) -> int:
+    """To those with an account and access. By e-mail and the messengers only the reminder: after
+    closing nobody has to do anything."""
+    skip = cut_off(apartment)
+    people = [p for p in people if p.has_account and p.is_active and p.pk not in skip]
+    for person in people:
+        notify(
+            person,
+            Notification.Event.EXPENSES_YEAR,
+            {
+                "closed": closed,
+                "year": year,
+                "next": year + 1,
+                "last_day": CLOSING_DAY - 1,
+                "apartment_name": apartment.name,
+            },
+            apartment=apartment,
+            related=apartment,
+            action_url=f"/apartments/{apartment.pk}/expenses",
+            email=not closed,
+            external=not closed,
+            now=now,
+        )
+    return len(people)

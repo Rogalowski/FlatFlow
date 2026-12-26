@@ -288,6 +288,7 @@ def _owner_only(apartment_id: int, tenancy_id: int) -> list[Case]:
     new = {"room_id": 1, "display_name": "X", "start_date": "2026-01-01"}
     return [
         ("patch", f"{base}/", {"bank_account_iban": "61109010140000071219812874"}),
+        ("post", f"{base}/payment-code/", {"bank_account_iban": ""}),
         ("patch", f"{base}/", {"kind": "RENTAL"}),
         ("patch", f"{base}/", {"modules": ["WASTE"]}),
         ("delete", f"{base}/", {}),
@@ -300,7 +301,12 @@ def _owner_only(apartment_id: int, tenancy_id: int) -> list[Case]:
         ("post", f"{stay}/invite/", {}),
         ("post", f"{stay}/remove/", {}),
         ("post", f"{stay}/revoke-access/", {}),
-        ("post", f"{base}/transfer/", {"email": "x@example.com", "display_name": "X"}),
+        ("post", f"{base}/transfer-code/", {"email": "x@example.com"}),
+        (
+            "post",
+            f"{base}/transfer/",
+            {"email": "x@example.com", "display_name": "X", "code": "12345678"},
+        ),
     ]
 
 
@@ -657,7 +663,11 @@ def test_a_duty_is_not_swapped_with_somebody_who_cannot_answer(
 
 
 def test_the_signup_never_opens_a_nameless_person(
-    owner: User, client: Client, api: Callable[[User], Client], settings: Any
+    owner: User,
+    client: Client,
+    api: Callable[[User], Client],
+    offer: Callable[..., Any],
+    settings: Any,
 ) -> None:
     settings.ALLOW_PUBLIC_SIGNUP = True
     leader = api(owner)
@@ -667,8 +677,9 @@ def test_the_signup_never_opens_a_nameless_person(
     assert client.post("/api/auth/signup/", body, JSON).status_code == 204
     assert mail.outbox == []
     # Nor does an apartment go to one
-    transfer = leader.post(f"/api/apartments/{Apartment.objects.get().pk}/transfer/", body, JSON)
-    assert transfer.json()["code"] == "transfer_inactive_user"
+    assert (
+        offer(leader, Apartment.objects.get().pk, body).json()["code"] == "transfer_inactive_user"
+    )
 
 
 @pytest.mark.parametrize("kind", ["SHARED", "RENTAL"])

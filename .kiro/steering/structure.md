@@ -45,7 +45,7 @@ modyfikujących). Endpointy publiczne mają `auth=None` i same wymuszają CSRF.
 |---|---|
 | `/api/config/` | publiczna konfiguracja dla SPA + ciasteczko CSRF |
 | `/api/auth/` | `request-link/`, `verify-token/`, `verify-code/`, `signup/`, `google/` (+ `start/`, `signup/`), `me/`, `logout/`, `me/deletion/` (przeszkody), `me/delete-request/`, `delete-account/` |
-| `/api/apartments/` | mieszkania, `cover/`, `{id}/rooms/`, `{id}/tenancies/` (+ `archive/`, `replace/`, `invite/`, `revoke-access/`, `remove/`), `{id}/transfer/` |
+| `/api/apartments/` | mieszkania, `cover/`, `{id}/rooms/`, `{id}/tenancies/` (+ `archive/`, `replace/`, `invite/`, `revoke-access/`, `remove/`), `{id}/transfer-code/`, `{id}/transfer/`, `{id}/payment-code/` |
 | `/api/apartments/overview/`, `/api/apartments/{id}/dashboard/`, `/api/apartments/{id}/reports/pdf/` (router `reports`, zarejestrowany **przed** `apartments`: `{apartment_id}` Ninja to konwerter `str`) | lista mieszkań przełącznika, pulpit, raport PDF (`year`, `month`, `scope`, `lang`) |
 | `/api/ownership-transfers/` (+ `{id}/respond/`, `{id}/cancel/`) | oczekujące przekazania użytkownika (nadane i otrzymane) |
 | `/api/apartments/{id}/` (router `utilities`, pełne ścieżki) | `utilities/`, `meters/`, `tariffs/` (+ `clone/`), `billing-periods/` (+ `entries/`, `reading-suggestions/`, `recalculate/`, `publish/`, `reopen/`), `analytics/utilities/` |

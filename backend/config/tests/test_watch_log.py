@@ -215,10 +215,12 @@ def test_codes_from_mails_count_as_links() -> None:
     lines = [
         "Security: login code without a mail waiting for it",
         "Security: wrong login code for user 7",
+        "Security: approval code without a mail waiting for it",
+        "Security: wrong approval code for user 7",
         "Security: link token of the inactive or changed user 7",
         TOKEN,
     ]
-    assert watch_log.count(lines) == {"links": 4}
+    assert watch_log.count(lines) == {"links": 6}
 
 
 def test_it_reads_the_log_line_by_line(monkeypatch: pytest.MonkeyPatch) -> None:

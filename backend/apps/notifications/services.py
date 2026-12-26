@@ -50,6 +50,8 @@ EVENTS: dict[str, tuple[str, bool]] = {
     Event.ACTIVITY: (Category.ACCOUNT, False),
     Event.OWNERSHIP_OFFERED: (Category.ACCOUNT, True),
     Event.OWNERSHIP_DECIDED: (Category.ACCOUNT, True),
+    Event.PAYEE_CHANGED: (Category.BILLS, True),
+    Event.EXPENSES_YEAR: (Category.EXPENSES, True),
 }
 
 
@@ -325,12 +327,14 @@ def notify(
     action_url: str = "",
     email: bool = False,
     external: bool = True,
+    obligatory: bool = False,
     now: datetime | None = None,
 ) -> Notification:
     """Render ``notifications/<event>.<language>.txt`` (first line = title) for the recipient,
     store it and, with ``email``, mail it. A failed mail is logged, the notification stays.
     An important event also waits for Telegram / WhatsApp when the user has them on for its
     category (``external=False``: not for this one, e.g. a maintenance item without alerts).
+    ``obligatory``: a warning about the account itself, mailed also with its category off.
     ``context``: the template values, or a function of the language making them (texts built
     in Python). ``now``: the time of a reminder run (default: now)."""
     language = recipient.preferred_language
@@ -357,7 +361,7 @@ def notify(
         _queue(notification, channels)
     if email and recipient.email.endswith(".invalid"):
         email = False  # reserved domain (seeded placeholders): never deliverable
-    if email and not wants(channels, "email", event):
+    if email and not obligatory and not wants(channels, "email", event):
         email = False  # the user turned this category off for e-mail
     if email:
         link = f"\n\n{settings.SITE_URL}{action_url}" if action_url else ""

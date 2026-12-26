@@ -45,7 +45,7 @@ def add(client: Client, url: str, *pickups: dict[str, str]) -> Any:
 def run(at: str) -> str:
     out = StringIO()
     call_command("send_reminders", now=at, stdout=out)
-    return out.getvalue().strip().rpartition("waste ")[2]
+    return out.getvalue().strip().rpartition("waste ")[2].split(",")[0]
 
 
 def test_the_manager_adds_moves_and_removes(

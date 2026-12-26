@@ -43,8 +43,8 @@ def test_a_guest_gets_the_polish_home_page_with_its_seo_tags(
     assert 'href="/prywatnosc"' in page
     assert "noindex" not in page
     # Every image it names is in the repository (frontend/public goes to /static/)
-    images = set(re.findall(r'(?:src|srcset)="/static/([^"]+)"', page))
-    assert len(images) == 10
+    images = set(re.findall(r'(?:src|srcset)="/static/(?!assets/)([^"]+)"', page))
+    assert len(images) == 12  # with the screenshots for the dark theme
     missing = [name for name in images if not (settings.FRONTEND_DIR / "public" / name).is_file()]
     assert missing == []
 
@@ -193,10 +193,6 @@ def test_visits_are_counted_only_with_the_id_of_umami_and_the_policy_says_so(
             assert ('<meta name="umami-website" content="site-id">' in page) is on, path
             # Our own script: nothing of a third party runs next to somebody's session
             assert "umami.is/script" not in page, path
-        scripts = re.findall(
-            r"<script[^>]*public-ghi789.js[^>]*>", client.get("/").content.decode()
-        )
-        assert [('nonce="' in script) for script in scripts] == ([True] if on else [])
         for path in ("/prywatnosc", "/en/privacy"):
             assert ("<li>Umami (Umami" in client.get(path).content.decode()) is on, path
 
@@ -235,13 +231,29 @@ def test_no_page_shows_oversized_icons_before_its_stylesheet(
     for path in ("/", "/en/", "/prywatnosc", "/en/privacy"):
         page = client.get(path).content.decode()
         assert '<link rel="stylesheet" href="/static/assets/public-def456.css"' in page, path
-        # The styles do not wait for a script: there is only the data for search engines
-        assert re.findall(r"<script[^>]*>", page) in ([], ['<script type="application/ld+json">'])
+        # The styles do not wait for a script: the only one that runs before them sets the theme
+        head = page.split('<link rel="stylesheet"')[0]
+        early = re.findall(r"<script[^>]*>", head.replace(' type="application/ld+json"', "", 1))
+        assert len(early) == (2 if "ld+json" in head else 1), path
         assert 'rel="icon" href="/static/favicon.svg?v=6"' in page, path
         icons = re.findall(r"<svg\b[^>]*>", page)
         assert icons, path
         for icon in icons:
             assert re.search(r'\bwidth="\d+" height="\d+"', icon), (path, icon)
+
+
+def test_a_guest_may_choose_the_dark_theme(db: None, client: Client, vite_build: Path) -> None:
+    """The choice of the app and of the public pages is one: kept in the browser, set before the
+    first paint. Every script has the nonce that the Content-Security-Policy asks for."""
+    kept = 'localStorage.getItem("mieszkownik.theme") === "dark"'
+    for path, label in (("/", "Ciemny motyw"), ("/en/privacy", "Dark theme"), ("/login", "")):
+        page = client.get(path).content.decode()
+        assert page.index(kept) < page.index("<body"), path
+        if label:
+            assert f'id="theme-switch" aria-pressed="false" aria-label="{label}"' in page
+            assert len(re.findall(r"<script[^>]*public-ghi789.js[^>]*>", page)) == 1, path
+        for script in re.findall(r"<script[^>]*>", page):
+            assert 'nonce="' in script or "ld+json" in script, (path, script)
 
 
 def test_the_home_page_tells_search_engines_what_it_is(

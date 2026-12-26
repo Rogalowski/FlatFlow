@@ -7,13 +7,14 @@ import UiSelect from '@/components/ui/UiSelect.vue'
 import { computed, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import { api, ApiFailure, call } from '@/api/client'
+import { api, ApiFailure, call, type Schemas } from '@/api/client'
 import CoverArt from '@/components/CoverArt.vue'
 import KindFields from '@/components/KindFields.vue'
 import PhoneInput from '@/components/PhoneInput.vue'
 import { useFeedback } from '@/lib/feedback'
 import { useApartmentStore, type Apartment } from '@/stores/apartment'
 import { useSessionStore, type Kind, type Module } from '@/stores/session'
+import MailCodeDialog from '@/views/settings/MailCodeDialog.vue'
 
 const THEMES = ['MODERN_TOWER', 'FOREST_HOUSE', 'LOFT'] as const
 const MODES = ['BY_MONTH_DAYS', 'ANNUAL_DAILY_RATE'] as const
@@ -29,6 +30,9 @@ const store = useApartmentStore()
 const feedback = useFeedback()
 const busy = ref(false)
 const uploading = ref(false)
+/** What waits for the code from the mail: the server asks for one with new payment details. */
+const waiting = ref<Schemas['ApartmentPatch']>({})
+const asking = ref(false)
 const modes = computed(() => MODES.map((value) => ({ value, label: t(`settings.proration.${value}`) })))
 const form = reactive({
   name: '',
@@ -78,12 +82,33 @@ const consequence = computed(() => {
   return form.kind === 'RENTAL' ? t('kinds.toRental') : ''
 })
 
+async function saved(apartment: Apartment) {
+  store.set(apartment)
+  try {
+    await session.refreshMe()
+    feedback.done()
+  } catch (error) {
+    feedback.fail(error)
+  }
+}
+
+const patch = (body: Schemas['ApartmentPatch']) =>
+  call(api.PATCH('/api/apartments/{apartment_id}/', { params: { path: path.value }, body }))
+
+function sendCode() {
+  const { bank_account_iban, bank_recipient_name, blik_phone } = waiting.value
+  const body = { bank_account_iban, bank_recipient_name, blik_phone }
+  return call(api.POST('/api/apartments/{apartment_id}/payment-code/', { params: { path: path.value }, body }))
+}
+
+const saveWithCode = async (payment_code: string) => saved(await patch({ ...waiting.value, payment_code }))
+
 async function save() {
   if (!form.modules.length) return
   busy.value = true
   try {
     const { bank_account_iban, bank_recipient_name, blik_phone, transfer_title_template } = payments.value ? form : props.apartment
-    const body = {
+    waiting.value = {
       ...form,
       name: form.name.trim(),
       // Typed, then hidden by another kind: a mistake there would stop the save out of sight
@@ -95,11 +120,10 @@ async function save() {
       billing_day: form.billing_day ?? props.apartment.billing_day,
       default_payment_due_days: form.default_payment_due_days ?? props.apartment.default_payment_due_days,
     }
-    store.set(await call(api.PATCH('/api/apartments/{apartment_id}/', { params: { path: path.value }, body })))
-    await session.refreshMe()
-    feedback.done()
+    await saved(await patch(waiting.value))
   } catch (error) {
-    feedback.fail(error)
+    if (error instanceof ApiFailure && error.code === 'payment_code_required') asking.value = true
+    else feedback.fail(error)
   } finally {
     busy.value = false
   }
@@ -205,9 +229,14 @@ async function removeCover() {
     </section>
 
     <section v-if="payments" class="card grid gap-4 p-5 sm:grid-cols-2">
-      <h2 class="font-semibold sm:col-span-2">
-        {{ t('settings.payments') }}
-      </h2>
+      <div class="sm:col-span-2">
+        <h2 class="font-semibold">
+          {{ t('settings.payments') }}
+        </h2>
+        <p v-if="!session.isDemo" class="mt-1 text-sm text-pretty text-muted">
+          {{ t('settings.paymentsHint') }}
+        </p>
+      </div>
       <label class="flex flex-col gap-1.5 text-sm font-medium sm:col-span-2">
         {{ t('billing.account') }}
         <input v-model="form.bank_account_iban" maxlength="40" :placeholder="t('settings.ibanHint')" class="field">
@@ -257,4 +286,12 @@ async function removeCover() {
       </UiButton>
     </div>
   </form>
+  <MailCodeDialog
+    v-model:visible="asking"
+    :title="t('settings.paymentCodeTitle')"
+    :why="t('settings.paymentCodeWhy')"
+    :confirm="t('settings.paymentCodeSave')"
+    :send="sendCode"
+    :save="saveWithCode"
+  />
 </template>

@@ -50,9 +50,9 @@ def summary(request: HttpRequest, apartment_id: int, year: Year | None = None) -
     """Yearly sums of the residents and who buys next."""
     apartment = get_membership(current_user(request), apartment_id).apartment
     today = timezone.localdate()
-    return services.summary(
-        apartment, year or today.year, today, current_user(request).preferred_language
-    )
+    year = year or today.year
+    found = services.summary(apartment, year, today, current_user(request).preferred_language)
+    return found | {"closed": services.is_closed(apartment, year)}
 
 
 @router.post(BASE + "/equalize-join/", response={201: ExpenseOut})
@@ -71,7 +71,8 @@ def equalize_join(
 def rollover_year(
     request: HttpRequest, apartment_id: int, payload: RolloverIn
 ) -> Status[list[SharedExpense]]:
-    """'Close the year and carry the differences over to the next one'."""
+    """'Close the year and carry the differences over to the next one', once the year is over.
+    From 6 January the timer does it by itself."""
     user = current_user(request)
     apartment = require_manager(user, apartment_id, PART)
     carried = services.rollover_year(apartment, user, payload.billing_year, timezone.localdate())

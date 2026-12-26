@@ -59,7 +59,7 @@ EMPTY = (None, "")
 
 
 def record(
-    actor: User,
+    actor: User | None,
     module: str,
     action: str,
     obj: Model,
@@ -70,7 +70,8 @@ def record(
     notify_others: bool = True,
 ) -> AuditEntry | None:
     """Log one change (an update that changed nothing is not logged) and, with
-    ``notify_others``, tell the other members In-App (``ACTIVITY``, G5 of stage 6)."""
+    ``notify_others``, tell the other members In-App (``ACTIVITY``, G5 of stage 6). Without an
+    ``actor`` (the app itself) nobody is told here."""
     if action == Action.UPDATED and not changes:
         return None
     entry = AuditEntry.objects.create(
@@ -83,7 +84,7 @@ def record(
         object_label=label[:200],
         changes=changes,
     )
-    if notify_others:
+    if notify_others and actor is not None:
         names = _names(changes)
         notify_members(
             apartment,

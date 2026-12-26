@@ -421,8 +421,32 @@ export interface paths {
         delete: operations["apps_apartments_api_delete_apartment"];
         options?: never;
         head?: never;
-        /** Update Apartment */
+        /**
+         * Update Apartment
+         * @description New payment details also need ``payment_code`` (409 ``payment_code_required``, with nothing
+         *     saved), but for the first ones of an apartment where nobody else has lived.
+         */
         patch: operations["apps_apartments_api_update_apartment"];
+        trace?: never;
+    };
+    "/api/apartments/{apartment_id}/payment-code/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Request Payment Code
+         * @description Mail the owner the code for these payment details; send it with them in the PATCH above.
+         */
+        post: operations["apps_apartments_api_request_payment_code"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/apartments/{apartment_id}/cover/": {
@@ -606,6 +630,26 @@ export interface paths {
          * @description Remove the person from the apartment: the stay ends and the access is cut off.
          */
         post: operations["apps_apartments_api_remove_person"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/apartments/{apartment_id}/transfer-code/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Request Transfer Code
+         * @description Mail the owner the code for offering the apartment to this address; the offer needs it.
+         */
+        post: operations["apps_apartments_api_request_transfer_code"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1166,7 +1210,8 @@ export interface paths {
         put?: never;
         /**
          * Rollover Year
-         * @description 'Close the year and carry the differences over to the next one'.
+         * @description 'Close the year and carry the differences over to the next one', once the year is over.
+         *     From 6 January the timer does it by itself.
          */
         post: operations["apps_expenses_api_rollover_year"];
         delete?: never;
@@ -2099,7 +2144,8 @@ export interface components {
         };
         /**
          * AuditOut
-         * @description One change; ``people`` names the user ids in ``changes`` (e.g. ``paid_by_id``).
+         * @description One change; ``people`` names the user ids in ``changes`` (e.g. ``paid_by_id``). Without an
+         *     ``actor_id`` the app itself made it, under its own name.
          */
         AuditOut: {
             /** Id */
@@ -2123,7 +2169,7 @@ export interface components {
                 [key: string]: string;
             };
             /** Actor Id */
-            actor_id: number;
+            actor_id: number | null;
             /** Actor Name */
             actor_name: string;
             /** Actor Color */
@@ -2471,7 +2517,10 @@ export interface components {
          * @enum {string}
          */
         Theme: "MODERN_TOWER" | "FOREST_HOUSE" | "LOFT";
-        /** ApartmentPatch */
+        /**
+         * ApartmentPatch
+         * @description ``payment_code``: from the owner's mailbox (``/payment-code/``), for new payment details.
+         */
         ApartmentPatch: {
             /** Name */
             name?: string | null;
@@ -2495,6 +2544,20 @@ export interface components {
             /** Transfer Title Template */
             transfer_title_template?: string | null;
             residents_see?: components["schemas"]["ResidentsSee"] | null;
+            /** Payment Code */
+            payment_code?: string | null;
+        };
+        /**
+         * PaymentDetailsIn
+         * @description The payment details to approve with a code; an omitted one stays as it is.
+         */
+        PaymentDetailsIn: {
+            /** Bank Account Iban */
+            bank_account_iban?: string | null;
+            /** Bank Recipient Name */
+            bank_recipient_name?: string | null;
+            /** Blik Phone */
+            blik_phone?: string | null;
         };
         /** RoomOut */
         RoomOut: {
@@ -2745,6 +2808,11 @@ export interface components {
              */
             revoke_access?: boolean;
         };
+        /** TransferCodeIn */
+        TransferCodeIn: {
+            /** Email */
+            email: string;
+        };
         /**
          * TransferOut
          * @description ``to_name``: for the sender the address he typed in, until the person accepts.
@@ -2777,11 +2845,13 @@ export interface components {
         /**
          * TransferIn
          * @description The next owner by e-mail and name (K5 of stage 7, D6 of stage 13); an existing account
-         *     keeps its data.
+         *     keeps its data. ``code``: from the owner's mailbox, for this address (``transfer-code/``).
          */
         TransferIn: {
             /** Email */
             email: string;
+            /** Code */
+            code: string;
             /** Display Name */
             display_name: string;
             /** Last Name */
@@ -3642,11 +3712,14 @@ export interface components {
         };
         /**
          * SummaryOut
-         * @description Yearly sums of the residents; the one with the lowest sum buys next.
+         * @description Yearly sums of the residents; the one with the lowest sum buys next. ``closed``: its
+         *     differences are in the next year already.
          */
         SummaryOut: {
             /** Billing Year */
             billing_year: number;
+            /** Closed */
+            closed: boolean;
             /** Total */
             total: string;
             /** Next User Id */
@@ -4842,6 +4915,30 @@ export interface operations {
             };
         };
     };
+    apps_apartments_api_request_payment_code: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                apartment_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PaymentDetailsIn"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     apps_apartments_api_upload_cover: {
         parameters: {
             query?: never;
@@ -5193,6 +5290,30 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["TenancyOut"];
                 };
+            };
+        };
+    };
+    apps_apartments_api_request_transfer_code: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                apartment_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TransferCodeIn"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

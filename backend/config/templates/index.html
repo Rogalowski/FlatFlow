@@ -6,8 +6,7 @@
     <meta name="theme-color" content="#3b0f1c">
     <meta name="robots" content="noindex">
     {% include "icons.html" %}
-    {# The dark theme before the first paint; the switch is in frontend/src/lib/theme.ts #}
-    <script nonce="{{ csp_nonce }}">try { if (localStorage.getItem("mieszkownik.theme") === "dark") document.documentElement.dataset.theme = "dark" } catch {}</script>
+    {% include "theme.html" %}
     <title>{{ app_name }}</title>
     <meta property="csp-nonce" nonce="{{ csp_nonce }}">
     {% if umami_website_id %}<meta name="umami-website" content="{{ umami_website_id }}">{% endif %}

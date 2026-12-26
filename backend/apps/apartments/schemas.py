@@ -9,7 +9,7 @@ from pydantic import AfterValidator, Field, StringConstraints
 
 from apps.accounts.models import Language
 from apps.accounts.naming import person_name, viewer_language
-from apps.accounts.schemas import DisplayName, Email, LastName
+from apps.accounts.schemas import DisplayName, Email, LastName, MailCode
 from apps.accounts.schemas import Phone as PersonPhone
 from apps.apartments.models import (
     Apartment,
@@ -81,7 +81,17 @@ class ApartmentIn(Schema):
     residents_see: Apartment.ResidentsSee = Apartment.ResidentsSee.NONE
 
 
+class PaymentDetailsIn(PatchSchema):
+    """The payment details to approve with a code; an omitted one stays as it is."""
+
+    bank_account_iban: Iban | None = None
+    bank_recipient_name: RecipientName | None = None
+    blik_phone: Phone | None = None
+
+
 class ApartmentPatch(PatchSchema):
+    """``payment_code``: from the owner's mailbox (``/payment-code/``), for new payment details."""
+
     name: ApartmentName | None = None
     kind: ApartmentKind | None = None
     modules: Modules | None = None
@@ -95,6 +105,7 @@ class ApartmentPatch(PatchSchema):
     blik_phone: Phone | None = None
     transfer_title_template: TitleTemplate | None = None
     residents_see: Apartment.ResidentsSee | None = None
+    payment_code: MailCode | None = None
 
 
 class ApartmentOut(Schema):
@@ -342,11 +353,16 @@ class ReplaceOut(Schema):
     created: TenancyOut
 
 
+class TransferCodeIn(Schema):
+    email: Email
+
+
 class TransferIn(Schema):
     """The next owner by e-mail and name (K5 of stage 7, D6 of stage 13); an existing account
-    keeps its data."""
+    keeps its data. ``code``: from the owner's mailbox, for this address (``transfer-code/``)."""
 
     email: Email
+    code: MailCode
     display_name: DisplayName
     last_name: LastName | None = None
     phone: PersonPhone | None = None

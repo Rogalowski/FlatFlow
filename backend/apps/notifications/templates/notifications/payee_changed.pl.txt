@@ -1,0 +1,2 @@
+{% autoescape off %}Zmienione dane do wpłat: {{ apartment_name }}
+{% if account %}Konto kończy się teraz na {{ account }}. {% endif %}{% if blik %}Numer BLIK kończy się teraz na {{ blik }}. {% endif %}{% if not account and not blik %}Nie ma teraz numeru konta ani BLIK-a. {% endif %}{% if mine %}Jeśli to nie Twoja zmiana, od razu uprzedź osoby, które płacą, przywróć swoje dane w ustawieniach i zmień hasło do poczty.{% else %}Zanim zapłacisz, upewnij się u właściciela ({{ owner_name }}), najlepiej przez telefon, że to jego zmiana.{% endif %}{% endautoescape %}

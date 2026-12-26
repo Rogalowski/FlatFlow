@@ -25,6 +25,7 @@
   --color-on-fill: #ffffff; /* text on Brand, Accent and Alert */
   --color-strong: #581b2f; /* the background of .card-strong: redder than a Brand button next to it */
   --color-mark: #3b0f1c; /* the left home of the logo: its window is yellow */
+  --color-band: #3b0f1c; /* a dark band of the public pages, white text on it, the same in both themes */
   /* The "Continue with Google" button: prescribed by Google, for both themes */
   --color-google: #ffffff;
   --color-google-line: #747775;

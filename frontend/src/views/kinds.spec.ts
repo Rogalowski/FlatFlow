@@ -9,12 +9,13 @@ import { useOverlayStore } from '@/stores/overlays'
 import { useSessionStore, type Membership, type Module } from '@/stores/session'
 import { ME, membership, signIn } from '@/test/fixtures'
 import { freshPinia, mountApp, settle } from '@/test/mount'
-import { answers, requests } from '@/test/setup'
+import { answers, Reply, requests } from '@/test/setup'
 import PeriodView from '@/views/billing/PeriodView.vue'
 import ExpensesView from '@/views/ExpensesView.vue'
 import ReportsView from '@/views/ReportsView.vue'
 import ApartmentForm from '@/views/settings/ApartmentForm.vue'
 import TenancyDialog from '@/views/settings/TenancyDialog.vue'
+import TransferPanel from '@/views/settings/TransferPanel.vue'
 
 const ROOMS = [{ id: 2, name: 'Dom', is_active: true, base_rent_monthly: null }] as Schemas['RoomOut'][]
 const PLAIN = (text: string) => text.replace(/\u00a0/g, ' ')
@@ -104,6 +105,93 @@ describe('the settings', () => {
     await wrapper.get('form').trigger('submit')
     await settle()
     expect(requests.find((r) => r.method === 'PATCH')?.body).toMatchObject({ kind: 'FAMILY', bank_account_iban: '', bank_recipient_name: 'Jacek' })
+  })
+})
+
+describe('new payment details', () => {
+  const CHANGE = 'PATCH /api/apartments/1/'
+  const old = {
+    id: 1, name: 'Dom', address: '', kind: 'RENTAL', modules: ['BILLING'], billing_day: 2, default_payment_due_days: 7,
+    rent_proration_mode: 'BY_MONTH_DAYS', theme_preset: 'LOFT', bank_account_iban: 'PL61109010140000071219812874',
+    bank_recipient_name: 'Jacek', blik_phone: '', transfer_title_template: '', residents_see: 'NONE', cover_image_url: null,
+  } as unknown as Schemas['ApartmentOut']
+  const account = 'PL27114020040000300201355387'
+
+  it('are saved with the code from the mail, together with the other settings', async () => {
+    const pinia = freshPinia()
+    signIn(pinia, true, { kind: 'RENTAL' })
+    answers.set(CHANGE, new Reply(409, { code: 'payment_code_required', detail: '' }))
+    answers.set('POST /api/apartments/1/payment-code/', undefined)
+    answers.set('GET /api/auth/me/', ME)
+    const wrapper = await mountApp(ApartmentForm, { props: { apartment: old } }, pinia)
+    await wrapper.get('input[maxlength="40"]').setValue('PL27 1140 2004 0000 3002 0135 5387')
+    await wrapper.get('form').trigger('submit')
+    await settle()
+    expect(requests.map((r) => r.method)).toEqual(['PATCH', 'POST'])
+    expect(requests[1]!.body).toEqual({ bank_account_iban: account, bank_recipient_name: 'Jacek', blik_phone: '' })
+    const dialog = wrapper.get('dialog')
+    expect(dialog.text()).toContain(`Kod wysłaliśmy na ${ME.email}.`)
+    expect(useOverlayStore(pinia).toasts).toEqual([])
+
+    answers.set(CHANGE, new Reply(400, { code: 'invalid_code', detail: '' }))
+    await dialog.get('#mail-code').setValue('1234 5678')
+    await dialog.get('form').trigger('submit')
+    await settle()
+    expect(dialog.text()).toContain('Po 15 minutach albo 5 błędnych próbach wyślij nowy kod.')
+
+    answers.set(CHANGE, { ...old, bank_account_iban: account })
+    await dialog.get('form').trigger('submit')
+    await settle()
+    expect(requests.filter((r) => r.method === 'PATCH').at(-1)!.body).toMatchObject({ name: 'Dom', bank_account_iban: account, payment_code: '12345678' })
+    expect(wrapper.find('#mail-code').exists()).toBe(false)
+    expect(useOverlayStore(pinia).toasts.map((m) => m.text)).toEqual(['Zapisano'])
+  })
+
+  it('saved with a code, but the account did not load again: the page says so', async () => {
+    const pinia = freshPinia()
+    signIn(pinia, true, { kind: 'RENTAL' })
+    answers.set(CHANGE, new Reply(409, { code: 'payment_code_required', detail: '' }))
+    answers.set('POST /api/apartments/1/payment-code/', undefined)
+    answers.set('GET /api/auth/me/', new Reply(500, { code: 'server_error', detail: '' }))
+    const wrapper = await mountApp(ApartmentForm, { props: { apartment: old } }, pinia)
+    await wrapper.get('input[maxlength="40"]').setValue(account)
+    await wrapper.get('form').trigger('submit')
+    await settle()
+    answers.set(CHANGE, { ...old, bank_account_iban: account })
+    await wrapper.get('#mail-code').setValue('12345678')
+    await wrapper.get('dialog form').trigger('submit')
+    await settle()
+    expect(useOverlayStore(pinia).toasts).toHaveLength(1)
+    expect(useOverlayStore(pinia).toasts[0]!.text).not.toBe('Zapisano')
+  })
+})
+
+describe('handing the apartment over', () => {
+  it('goes out only with the code from the mail', async () => {
+    const pinia = freshPinia()
+    signIn(pinia, true, { kind: 'RENTAL' })
+    answers.set('GET /api/ownership-transfers/', [])
+    answers.set('POST /api/apartments/1/transfer-code/', undefined)
+    answers.set('POST /api/apartments/1/transfer/', new Reply(201, {}))
+    const wrapper = await mountApp(TransferPanel, { props: { apartmentName: 'Dom' } }, pinia)
+    await settle()
+    await wrapper.get('input[type="email"]').setValue(' jan@example.com ')
+    await wrapper.get('input[maxlength="100"]').setValue('Jan')
+    await wrapper.get('form').trigger('submit')
+    await settle()
+    const posts = () => requests.filter((r) => r.method === 'POST')
+    expect(posts().map((r) => [r.path, r.body])).toEqual([['/api/apartments/1/transfer-code/', { email: 'jan@example.com' }]])
+    const dialog = wrapper.get('dialog')
+    expect(dialog.text()).toContain('Zaproponować przekazanie mieszkania Dom osobie jan@example.com?')
+    await dialog.get('#mail-code').setValue('1234 5678')
+    await dialog.get('form').trigger('submit')
+    await settle()
+    expect(posts().at(-1)).toMatchObject({
+      path: '/api/apartments/1/transfer/',
+      body: { email: 'jan@example.com', display_name: 'Jan', preferred_language: 'pl', code: '12345678' },
+    })
+    expect(wrapper.find('#mail-code').exists()).toBe(false)
+    expect(useOverlayStore(pinia).toasts.map((m) => m.text)).toEqual(['Propozycja wysłana'])
   })
 })
 
@@ -225,7 +313,7 @@ describe('the bills and the shopping of a family', () => {
 
   it('shopping has no queue: who spent how much, without those who bought nothing', async () => {
     answers.set('GET /api/apartments/1/expenses/summary/', {
-      billing_year: 2026, total: '12.50', next_user_id: 9,
+      billing_year: 2026, closed: false, total: '12.50', next_user_id: 9,
       residents: [
         { user_id: 7, display_name: 'Ola', color_hex: '#2563EB', total: '12.50', is_next: false },
         { user_id: 9, display_name: 'Zosia', color_hex: '#1B4332', total: '0.00', is_next: true },

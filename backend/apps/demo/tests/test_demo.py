@@ -214,14 +214,15 @@ def test_what_the_demo_cannot_do(visit: Visit, settings: Settings) -> None:
         post(
             client,
             f"/api/apartments/{home}/transfer/",
-            {"email": "ania@example.com", "display_name": "Ania"},
+            {"email": "ania@example.com", "display_name": "Ania", "code": "12345678"},
         ),
+        post(client, f"/api/apartments/{home}/transfer-code/", {"email": "ania@example.com"}),
         client.post(
             f"/api/apartments/{home}/cover/",
             {"file": django_settings.FRONTEND_DIR.joinpath("public/og-image.jpg").open("rb")},
         ),
     ]
-    assert [(r.status_code, r.json()["code"]) for r in refused] == [(403, "demo_unavailable")] * 7
+    assert [(r.status_code, r.json()["code"]) for r in refused] == [(403, "demo_unavailable")] * 8
     assert mail.outbox == []
     assert not OwnershipTransfer.objects.exists() and not MagicLoginToken.objects.exists()
     # The usage statistics are about the real people
@@ -236,6 +237,7 @@ def test_a_person_of_the_demo_joins_nothing_outside(
     owner: User,
     apartment: Apartment,
     rooms: list[Room],
+    offer: Callable[..., Any],
     settings: Settings,
 ) -> None:
     email = me(visit())["email"]
@@ -253,9 +255,11 @@ def test_a_person_of_the_demo_joins_nothing_outside(
         "room_id": rooms[0].pk,
         "start_date": "2026-01-01",
     }
-    offered = post(client, f"/api/apartments/{apartment.pk}/transfer/", signup)
-    assert (offered.status_code, offered.json()["code"]) == (400, "transfer_inactive_user")
     assert mail.outbox == [] and not MagicLoginToken.objects.exists()
+    offered = offer(client, apartment.pk, signup)
+    assert (offered.status_code, offered.json()["code"]) == (400, "transfer_inactive_user")
+    assert [m.to for m in mail.outbox] == [[owner.email]]  # the code, nothing to the address
+    mail.outbox.clear()
     # The owner may type the made-up address: it stays his note, never the person of the demo
     added = post(client, f"/api/apartments/{apartment.pk}/tenancies/", person)
     assert added.status_code == 201

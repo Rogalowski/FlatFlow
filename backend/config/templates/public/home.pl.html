@@ -13,20 +13,20 @@
 <a href="#kontakt" class="hidden rounded-lg px-2.5 py-1.5 font-medium text-muted hover:text-brand md:inline">Kontakt</a>
 {% endblock %}
 {% block content %}
-<section class="overflow-hidden bg-tone-expenses/40">
+<section class="overflow-hidden bg-tile-expenses/40">
   <div class="grid lg:grid-cols-[1fr_1fr] lg:gap-10">
     <div class="order-2 px-4 pt-8 pb-14 sm:px-6 lg:order-1 lg:py-20 lg:pr-0 lg:pl-[max(1.5rem,calc((100vw-80rem)/2+1.5rem))]">
       <h1 class="text-4xl leading-[1.08] font-extrabold tracking-tight text-balance text-brand sm:text-5xl xl:text-6xl">Wszystko, co dotyczy mieszkania, w&nbsp;jednym miejscu</h1>
       <p class="mt-6 max-w-xl text-lg text-pretty text-ink/80">Mieszkownik liczy koszty mediów, zapisuje wspólne zakupy, układa grafik sprzątania, a&nbsp;o&nbsp;przeglądzie pieca i&nbsp;wywozie śmieci przypomina na czas. Dla rodziny, współlokatorów i&nbsp;właścicieli mieszkań na wynajem. Na telefonie i&nbsp;komputerze, po polsku i&nbsp;po angielsku.</p>
       <div class="mt-8 flex flex-wrap items-center gap-3">
         {% if signed_in %}
-        <a href="/" class="inline-flex min-h-11 items-center rounded-lg bg-brand px-5 py-2.5 font-medium text-white hover:bg-accent">Otwórz aplikację</a>
+        <a href="/" class="inline-flex min-h-11 items-center rounded-lg bg-brand px-5 py-2.5 font-medium text-on-fill hover:bg-accent">Otwórz aplikację</a>
         {% else %}
         {% if allow_demo %}
-        <a href="/demo?lang=pl" class="inline-flex min-h-11 items-center rounded-lg bg-brand px-5 py-2.5 font-medium text-white hover:bg-accent">Wypróbuj demo</a>
+        <a href="/demo?lang=pl" class="inline-flex min-h-11 items-center rounded-lg bg-brand px-5 py-2.5 font-medium text-on-fill hover:bg-accent">Wypróbuj demo</a>
         <a href="/login" class="inline-flex min-h-11 items-center rounded-lg bg-surface px-5 py-2.5 font-medium text-brand hover:border-accent">Zaloguj się</a>
         {% else %}
-        <a href="/login" class="inline-flex min-h-11 items-center rounded-lg bg-brand px-5 py-2.5 font-medium text-white hover:bg-accent">Zaloguj się</a>
+        <a href="/login" class="inline-flex min-h-11 items-center rounded-lg bg-brand px-5 py-2.5 font-medium text-on-fill hover:bg-accent">Zaloguj się</a>
         {% endif %}
         {% if allow_signup %}
         <a href="/signup" class="inline-flex min-h-11 items-center rounded-lg bg-surface px-5 py-2.5 font-medium text-brand hover:border-accent">Załóż konto</a>
@@ -112,9 +112,13 @@
 
 <section class="border-y border-line bg-surface">
   <div class="mx-auto grid max-w-7xl gap-10 px-4 py-16 sm:px-6 lg:grid-cols-[1.5fr_1fr] lg:items-center lg:gap-16 lg:py-20">
-    <picture class="order-2 lg:order-1">
+    <picture class="order-2 in-data-[theme=dark]:hidden lg:order-1">
       <source media="(max-width: 639px)" srcset="{% static 'landing/dashboard-phone.webp' %}" width="390" height="844">
       <img src="{% static 'landing/dashboard-desktop.webp' %}" width="1280" height="860" loading="lazy" alt="Pulpit Mieszkownika: kwota do zapłaty, media z&nbsp;wykresem, zakupy, sprzątanie i&nbsp;wywóz śmieci (dane przykładowe)" class="mx-auto w-full max-w-xs rounded-2xl border border-line shadow-lift sm:max-w-none">
+    </picture>
+    <picture class="order-2 hidden in-data-[theme=dark]:block lg:order-1">
+      <source media="(max-width: 639px)" srcset="{% static 'landing/dashboard-phone-dark.webp' %}" width="390" height="844">
+      <img src="{% static 'landing/dashboard-desktop-dark.webp' %}" width="1280" height="860" loading="lazy" alt="Pulpit Mieszkownika: kwota do zapłaty, media z&nbsp;wykresem, zakupy, sprzątanie i&nbsp;wywóz śmieci (dane przykładowe)" class="mx-auto w-full max-w-xs rounded-2xl border border-line shadow-lift sm:max-w-none">
     </picture>
     <div class="order-1 lg:order-2">
       <h2 class="text-3xl font-extrabold tracking-tight text-balance text-brand sm:text-4xl">Mniej pilnowania, więcej spokoju</h2>
@@ -143,20 +147,20 @@
 <section id="jak-to-dziala" class="mx-auto max-w-7xl scroll-mt-20 px-4 py-16 sm:px-6 lg:py-20">
   <h2 class="text-3xl font-extrabold tracking-tight text-balance text-brand sm:text-4xl">Trzy kroki do porządku</h2>
   <ol class="mt-10 grid gap-8 md:grid-cols-3">
-    <li class="flex gap-4 md:block"><span class="quarter-br flex size-14 shrink-0 bg-brand pt-2 pl-3.5 text-2xl font-bold text-white">1</span><div><p class="text-xl font-bold text-brand md:mt-4">Mieszkanie</p><p class="mt-2 text-pretty text-muted">Wybierasz rodzaj (rodzina, współlokatorzy albo wynajem) i&nbsp;części, których chcesz używać. Potem dodajesz swoje media i&nbsp;taryfy.</p></div></li>
-    <li class="flex gap-4 md:block"><span class="quarter-br flex size-14 shrink-0 bg-brand pt-2 pl-3.5 text-2xl font-bold text-white">2</span><div><p class="text-xl font-bold text-brand md:mt-4">Domownicy</p><p class="mt-2 text-pretty text-muted">Każdy dostaje e-mail z&nbsp;linkiem i&nbsp;loguje się w&nbsp;przeglądarce, bez hasła i&nbsp;bez instalowania aplikacji. W&nbsp;rodzinie dziecko można dodać samym imieniem.</p></div></li>
-    <li class="flex gap-4 md:block"><span class="quarter-br flex size-14 shrink-0 bg-brand pt-2 pl-3.5 text-2xl font-bold text-white">3</span><div><p class="text-xl font-bold text-brand md:mt-4">Raz w&nbsp;miesiącu</p><p class="mt-2 text-pretty text-muted">Wpisujesz odczyty liczników i&nbsp;widzisz koszt miesiąca. Współlokatorzy i&nbsp;lokatorzy dostają powiadomienie z&nbsp;kwotą i&nbsp;terminem, a&nbsp;numer konta i&nbsp;tytuł przelewu czekają w&nbsp;aplikacji i&nbsp;w&nbsp;PDF.</p></div></li>
+    <li class="flex gap-4 md:block"><span class="quarter-br flex size-14 shrink-0 bg-brand pt-2 pl-3.5 text-2xl font-bold text-on-fill">1</span><div><p class="text-xl font-bold text-brand md:mt-4">Mieszkanie</p><p class="mt-2 text-pretty text-muted">Wybierasz rodzaj (rodzina, współlokatorzy albo wynajem) i&nbsp;części, których chcesz używać. Potem dodajesz swoje media i&nbsp;taryfy.</p></div></li>
+    <li class="flex gap-4 md:block"><span class="quarter-br flex size-14 shrink-0 bg-brand pt-2 pl-3.5 text-2xl font-bold text-on-fill">2</span><div><p class="text-xl font-bold text-brand md:mt-4">Domownicy</p><p class="mt-2 text-pretty text-muted">Każdy dostaje e-mail z&nbsp;linkiem i&nbsp;loguje się w&nbsp;przeglądarce, bez hasła i&nbsp;bez instalowania aplikacji. W&nbsp;rodzinie dziecko można dodać samym imieniem.</p></div></li>
+    <li class="flex gap-4 md:block"><span class="quarter-br flex size-14 shrink-0 bg-brand pt-2 pl-3.5 text-2xl font-bold text-on-fill">3</span><div><p class="text-xl font-bold text-brand md:mt-4">Raz w&nbsp;miesiącu</p><p class="mt-2 text-pretty text-muted">Wpisujesz odczyty liczników i&nbsp;widzisz koszt miesiąca. Współlokatorzy i&nbsp;lokatorzy dostają powiadomienie z&nbsp;kwotą i&nbsp;terminem, a&nbsp;numer konta i&nbsp;tytuł przelewu czekają w&nbsp;aplikacji i&nbsp;w&nbsp;PDF.</p></div></li>
   </ol>
 </section>
 
-<section class="bg-brand text-white">
+<section class="bg-band text-white">
   <div class="mx-auto grid max-w-7xl gap-8 px-4 py-16 sm:px-6 lg:grid-cols-2 lg:gap-16 lg:py-20">
     <h2 class="text-3xl font-extrabold tracking-tight text-balance sm:text-4xl">Za darmo, bez KSeF i&nbsp;abonamentu</h2>
     <div class="max-w-prose text-lg text-pretty">
       <p>Mieszkownik to prosta aplikacja do domowych spraw, a&nbsp;nie program księgowy: nie wystawia faktur i&nbsp;nie łączy się z&nbsp;KSeF ani z&nbsp;bankiem. Nie ma płatnych wersji ani reklam.</p>
       {% if donate_url %}
       <p class="mt-4">Jeśli się przydaje, możesz dorzucić się do utrzymania serwera. Wpłata jest dobrowolna i&nbsp;niczego nie odblokowuje.</p>
-      <a href="{{ donate_url }}" target="_blank" rel="noopener noreferrer" class="mt-6 inline-flex min-h-11 items-center rounded-lg bg-white px-5 py-2.5 text-base font-medium text-brand hover:bg-tint">Postaw kawę</a>
+      <a href="{{ donate_url }}" target="_blank" rel="noopener noreferrer" class="mt-6 inline-flex min-h-11 items-center rounded-lg bg-white px-5 py-2.5 text-base font-medium text-band hover:bg-white/90">Postaw kawę</a>
       {% endif %}
     </div>
   </div>
@@ -199,7 +203,7 @@
       <h2 class="text-3xl font-extrabold tracking-tight text-balance text-brand sm:text-4xl">Masz pytanie, problem albo pomysł?</h2>
       <p class="mt-3 text-lg text-pretty text-muted">Napisz, co nie działa albo czego brakuje. Odpowiadamy po polsku i&nbsp;po angielsku.</p>
     </div>
-    {% include "public/contact_link.html" with look="inline-flex min-h-11 max-w-full items-center rounded-lg bg-brand px-5 py-2.5 font-medium break-all text-white hover:bg-accent" %}
+    {% include "public/contact_link.html" with look="inline-flex min-h-11 max-w-full items-center rounded-lg bg-brand px-5 py-2.5 font-medium break-all text-on-fill hover:bg-accent" %}
   </div>
 </section>
 
@@ -210,12 +214,12 @@
     <p class="mt-4 max-w-prose text-pretty text-ink/80">{% if allow_signup %}Dodaj mieszkanie, wybierz potrzebne części i&nbsp;zaproś domowników.{% else %}Jedna osoba dodaje mieszkanie, wybiera potrzebne części i&nbsp;zaprasza domowników.{% endif %} Potem Mieszkownik liczy koszty i&nbsp;przypomina o&nbsp;terminach.</p>
     <div class="mt-7 flex flex-wrap gap-3">
       {% if signed_in %}
-      <a href="/" class="inline-flex min-h-11 items-center rounded-lg bg-brand px-5 py-2.5 font-medium text-white hover:bg-accent">Otwórz aplikację</a>
+      <a href="/" class="inline-flex min-h-11 items-center rounded-lg bg-brand px-5 py-2.5 font-medium text-on-fill hover:bg-accent">Otwórz aplikację</a>
       {% elif allow_signup %}
-      <a href="/signup" class="inline-flex min-h-11 items-center rounded-lg bg-brand px-5 py-2.5 font-medium text-white hover:bg-accent">Załóż konto</a>
+      <a href="/signup" class="inline-flex min-h-11 items-center rounded-lg bg-brand px-5 py-2.5 font-medium text-on-fill hover:bg-accent">Załóż konto</a>
       <a href="/login" class="inline-flex min-h-11 items-center rounded-lg border border-line bg-surface px-5 py-2.5 font-medium text-brand hover:border-accent">Zaloguj się</a>
       {% else %}
-      <a href="/login" class="inline-flex min-h-11 items-center rounded-lg bg-brand px-5 py-2.5 font-medium text-white hover:bg-accent">Zaloguj się</a>
+      <a href="/login" class="inline-flex min-h-11 items-center rounded-lg bg-brand px-5 py-2.5 font-medium text-on-fill hover:bg-accent">Zaloguj się</a>
       {% endif %}
       {% if allow_demo and not signed_in %}
       <a href="/demo?lang=pl" class="inline-flex min-h-11 items-center rounded-lg border border-line bg-surface px-5 py-2.5 font-medium text-brand hover:border-accent">Wypróbuj demo</a>

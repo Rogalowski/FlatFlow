@@ -113,7 +113,7 @@ def test_equalization_and_rollover_are_logged_as_the_owner(
     bought("50.00")
     services.equalize_join(apartment, owner, people["przemek"].pk, 2026, date(2026, 12, 15))
     bought("20.00")
-    services.rollover_year(apartment, owner, 2026, date(2026, 12, 15))
+    services.rollover_year(apartment, owner, 2026, date(2027, 1, 2))
     entries = list(AuditEntry.objects.filter(apartment=apartment))
     assert [
         (e.action, e.actor, e.changes["entry_type"][1], e.changes["amount"][1]) for e in entries
@@ -188,7 +188,7 @@ def test_closing_the_year_is_one_notice_not_one_per_person(
         billing_year=2026,
         amount=D("50.00"),
     )
-    services.rollover_year(apartment, owner, 2026, date(2026, 12, 15))
+    services.rollover_year(apartment, owner, 2026, date(2027, 1, 2))
     told = Notification.objects.filter(event_type="ACTIVITY")
     assert [(n.recipient, n.title) for n in told] == [
         (people["przemek"], "Jacek: zamknięty rok zakupów \N{EN DASH} 2026 → 2027")

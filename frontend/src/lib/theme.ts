@@ -3,6 +3,8 @@
 
 import { ref } from 'vue'
 
+import { keepTheme, pageIsDark } from '@/lib/stored-theme'
+
 export const USER_THEME_CSS_VARS = [
   '--color-brand',
   '--color-accent',
@@ -29,8 +31,6 @@ const DARK_CANVAS: Rgb = { r: 14, g: 13, b: 15 }
 const DARK_SURFACE: Rgb = { r: 22, g: 20, b: 22 }
 const DARK_LINE: Rgb = { r: 52, g: 50, b: 53 }
 const WINDOW: Rgb = { r: 255, g: 215, b: 94 } // the yellow of BrandMark.vue
-
-const STORAGE_KEY = 'mieszkownik.theme' // also read by the script in backend/config/templates/index.html
 
 function parseHex(hex: string): Rgb | null {
   const cleaned = hex.trim().replace(/^#/, '')
@@ -162,20 +162,13 @@ export function deriveUserTheme(colorHex: string, dark = false): DerivedUserThem
   }
 }
 
-/** Whether this device uses the dark theme. The page starts with it: `index.html` sets the attribute
- *  before the first paint. */
-export const isDark = ref(document.documentElement.dataset.theme === 'dark')
+/** Whether this device uses the dark theme. */
+export const isDark = ref(pageIsDark())
 let own: { color: string | null | undefined; enabled: boolean } = { color: null, enabled: false }
 
 export function setDark(dark: boolean): void {
   isDark.value = dark
-  if (dark) document.documentElement.dataset.theme = 'dark'
-  else delete document.documentElement.dataset.theme
-  try {
-    localStorage.setItem(STORAGE_KEY, dark ? 'dark' : 'light')
-  } catch {
-    // Storage blocked by the browser: the choice lasts until the page is closed
-  }
+  keepTheme(dark)
   applyUserTheme(own.color, own.enabled)
 }
 

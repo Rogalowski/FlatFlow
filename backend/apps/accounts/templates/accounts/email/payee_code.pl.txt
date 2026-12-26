@@ -1,0 +1,17 @@
+{% autoescape off %}{{ app_name }}: kod do zmiany danych do wpłat
+Cześć,
+
+ktoś (zapewne Ty) zmienia dane do wpłat w mieszkaniu {{ apartment_name }}. Po zmianie osoby, które płacą, zobaczą:
+
+Numer konta: {{ account|default:"brak" }}
+Odbiorca: {{ recipient_name|default:"brak" }}
+BLIK na telefon: {{ blik|default:"brak" }}
+
+Jeśli to Twoje dane, wpisz w ustawieniach mieszkania ten kod:
+
+{{ code }}
+
+Kod działa raz, przez {{ ttl_minutes }} min, i tylko dla tych danych. Nie podawaj go nikomu, nawet osobie, która podaje się za obsługę aplikacji {{ app_name }}.
+
+Jeśli to nie Ty, nie wpisuj kodu: dane zostaną bez zmian. Ktoś może jednak korzystać z Twojego konta, więc wyloguj się na urządzeniach, do których mają dostęp inni.
+{% endautoescape %}

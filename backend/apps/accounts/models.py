@@ -108,6 +108,9 @@ class MagicLoginToken(models.Model):
         LOGIN = "LOGIN"
         INVITE = "INVITE"
         DELETE = "DELETE"  # confirms deleting the account (K6 of stage 7), never logs in
+        # Codes only, no link; each approves one thing (``services.send_approval_code``)
+        PAYEE = "PAYEE"  # new payment details (``apartments.payments``)
+        OFFER = "OFFER"  # offering the apartment to another owner
 
     token_hash = models.CharField(max_length=64, unique=True)
     # Where the link went. It proves only that this mailbox is somebody's: when the user has
