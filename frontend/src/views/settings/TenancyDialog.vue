@@ -13,6 +13,7 @@ import { useI18n } from 'vue-i18n'
 
 import { api, call, type Schemas } from '@/api/client'
 import DecimalInput from '@/components/DecimalInput.vue'
+import PhoneInput from '@/components/PhoneInput.vue'
 import { isLocale } from '@/i18n'
 import { addDays } from '@/lib/dates'
 import { useFeedback } from '@/lib/feedback'
@@ -131,7 +132,7 @@ async function save() {
     email: form.email.trim() || null,
     display_name: form.display_name.trim(),
     last_name: form.last_name.trim() || null,
-    phone: form.phone.trim() || null,
+    phone: form.phone || null,
     preferred_language: form.preferred_language,
     send_invite: form.send_invite,
     // omitted = the room's base rent (backend); null would mean "no rent"
@@ -249,7 +250,7 @@ async function save() {
         </p>
         <label v-if="session.isRental" class="flex flex-col gap-1.5 text-sm font-medium">
           {{ t('auth.phone') }}
-          <input v-model="form.phone" type="tel" :required="needsContact" maxlength="30" :placeholder="t('auth.phoneHint')" class="field">
+          <PhoneInput v-model="form.phone" :required="needsContact" />
         </label>
         <label v-if="form.email.trim() || !session.isFamily" class="flex flex-col gap-1.5 text-sm font-medium">
           {{ t('language.label') }}
@@ -278,7 +279,7 @@ async function save() {
         </label>
         <label class="flex flex-col gap-1.5 text-sm font-medium">
           {{ t('auth.phone') }}
-          <input v-model="form.phone" type="tel" maxlength="30" :placeholder="t('auth.phoneHint')" class="field" :disabled="!writable.phone">
+          <PhoneInput v-model="form.phone" :disabled="!writable.phone" />
         </label>
       </template>
       <label v-if="(adding || mode === 'edit') && !session.isFamily" class="flex flex-col gap-1.5 text-sm font-medium">

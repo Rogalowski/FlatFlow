@@ -257,6 +257,7 @@ def _cases(apartment_id: int) -> dict[str, list[Case]]:
                 f"{base}/cleaning-slots/generate-rotation/",
                 {"week_start": "2026-06-08", "weeks": 1, "duty_type_id": 999999},
             ),
+            ("post", f"{base}/cleaning-slots/copy-week/", {"week_start": "2026-06-08"}),
             ("patch", f"{base}/cleaning-slots/999999/", {"note": "x"}),
             ("delete", f"{base}/cleaning-slots/999999/", {}),
             (

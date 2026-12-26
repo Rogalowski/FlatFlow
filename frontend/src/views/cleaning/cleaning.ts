@@ -13,6 +13,13 @@ export function weekDays(start: string): string[] {
   return Array.from({ length: 7 }, (_, i) => addDays(start, i))
 }
 
+/** The week before has a duty that this one lacks on the same day (or for the whole week). */
+export function canCopy(before: Slot | null, week: Slot | null): boolean {
+  if (!before || week?.is_skipped) return false
+  const taken = new Set(week?.assignments.map((a) => `${a.duty_type_id} ${a.assigned_date}`))
+  return before.assignments.some((a) => !taken.has(`${a.duty_type_id} ${a.assigned_date && addDays(a.assigned_date, 7)}`))
+}
+
 /** People living in the apartment on any day of the week (as the backend checks it). */
 export function residentsOfWeek(tenancies: Tenancy[], start: string): Person[] {
   const end = addDays(start, 6)

@@ -1,5 +1,6 @@
 from collections.abc import Callable
 from datetime import date, timedelta
+from typing import Any
 
 import pytest
 from django.core import mail
@@ -485,6 +486,95 @@ def test_rotation_follows_who_lives_here_each_week(
     # Kamil lives here until 30.09 (the week of 28.09 is still his turn); from the week of 5.10
     # Przemek, who moved in on 1.10, takes the next turn in line
     assert turns == [["Jacek"], ["Kamil"], ["Przemek"], ["Jacek"]]
+
+
+def test_copies_the_duties_of_the_week_before(
+    apartment: Apartment,
+    rooms: list[Room],
+    owner: User,
+    make_user: Callable[..., User],
+    make_tenancy: Callable[..., Tenancy],
+    duties: dict[str, CleaningDutyType],
+    api: Callable[[User], Client],
+) -> None:
+    kamil = make_user("kamil@example.com", "Kamil")
+    ola = make_user("ola@example.com", "Ola", language="en")
+    make_tenancy(owner, rooms[0])
+    make_tenancy(kamil, rooms[1], end=date(2026, 6, 14), status="ARCHIVED")
+    make_tenancy(ola, rooms[2])
+    jacek = api(owner)
+    whole, kitchen, bathroom = duties.values()
+
+    def duty(kind: CleaningDutyType, *people: User, **fields: str) -> int:
+        slot, _ = apartment.cleaning_slots.get_or_create(
+            week_start=date(2026, 6, 8),
+            defaults={"week_end": date(2026, 6, 14), "iso_year": 2026, "iso_week": 24},
+        )
+        created = jacek.post(
+            url(apartment, f"cleaning-slots/{slot.pk}/assignments/"),
+            {"duty_type_id": kind.pk, "user_ids": [p.pk for p in people], **fields},
+            content_type=JSON,
+        )
+        assert created.status_code == 201, created.json()
+        return int(created.json()["id"])
+
+    def copy(client: Client, week: str = "2026-06-15") -> Any:
+        path = url(apartment, "cleaning-slots/copy-week/")
+        return client.post(path, {"week_start": week}, content_type=JSON)
+
+    assert copy(jacek).json()["code"] == "nothing_to_copy"
+    assert not apartment.cleaning_slots.exists()  # a refusal leaves no empty week
+
+    done = duty(whole, owner, kamil, note="okna")
+    duty(kitchen, ola, assigned_date="2026-06-10")
+    duty(kitchen, kamil, assigned_date="2026-06-11")  # moved out: nobody is left to do it
+    duty(bathroom, ola)
+    CleaningDutyType.objects.filter(pk=bathroom.pk).update(is_active=False)
+    jacek.patch(f"/api/cleaning-assignments/{done}/status/", {"status": "DONE"}, content_type=JSON)
+    Notification.objects.all().delete()
+
+    assert copy(api(ola)).status_code == 403
+    assert copy(api(make_user("obcy@example.com", "Obcy"))).status_code == 404
+    assert copy(jacek, "2026-06-16").json()["code"] == "not_a_week_start"
+    week = copy(jacek)
+    assert week.status_code == 201, week.json()
+    assert [
+        (a["duty_name"], a["assigned_date"], [u["display_name"] for u in a["users"]], a["note"])
+        for a in week.json()["assignments"]
+    ] == [
+        ("Całe mieszkanie", None, ["Jacek"], "okna"),
+        ("Kuchnia", "2026-06-17", ["Ola"], ""),
+    ]
+    assert {a["status"] for a in week.json()["assignments"]} == {"PENDING"}
+    told = Notification.objects.get()  # one notice for the whole week
+    assert (told.recipient, told.title, told.body) == (
+        ola,
+        "Jacek: new cleaning rota \N{EN DASH} 15.06-21.06.2026",
+        "Całe mieszkanie: Jacek\nKuchnia (17.06): Ola",
+    )
+
+    assert copy(jacek).json()["code"] == "nothing_to_copy"  # nothing doubled
+    kept, day_duty = week.json()["assignments"]
+    jacek.patch(
+        url(apartment, f"cleaning-assignments/{kept['id']}/"),
+        {"user_ids": [ola.pk]},
+        content_type=JSON,
+    )
+    jacek.delete(url(apartment, f"cleaning-assignments/{day_duty['id']}/"))
+    again = copy(jacek).json()["assignments"]  # only the missing one; the other keeps its people
+    assert [(a["duty_name"], a["users"][0]["display_name"]) for a in again] == [
+        ("Całe mieszkanie", "Ola"),
+        ("Kuchnia", "Ola"),
+    ]
+
+    apartment.cleaning_slots.create(
+        week_start=date(2026, 6, 22),
+        week_end=date(2026, 6, 28),
+        iso_year=2026,
+        iso_week=26,
+        is_skipped=True,
+    )
+    assert copy(jacek, "2026-06-22").json()["code"] == "slot_skipped"
 
 
 def week_duty(

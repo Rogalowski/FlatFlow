@@ -167,6 +167,12 @@ class RotationIn(Schema):
     user_ids: list[int] | None = None
 
 
+class CopyWeekIn(Schema):
+    """``week_start`` (as in ``SlotIn``): the week that gets the duties of the week before it."""
+
+    week_start: date
+
+
 class SwapIn(Schema):
     """``target_assignment_id``: a duty of the target given in exchange (optional).
     ``from_user_id``: only a manager, for one of the assigned people (his request, H5 of stage

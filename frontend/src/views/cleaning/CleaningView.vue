@@ -14,7 +14,7 @@ import { useConfirm } from '@/lib/confirm'
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import { api, call } from '@/api/client'
+import { api, call, isOffline } from '@/api/client'
 import PageHeader from '@/components/PageHeader.vue'
 import PersonPill from '@/components/PersonPill.vue'
 import StatusTag from '@/components/StatusTag.vue'
@@ -30,8 +30,9 @@ import { useSessionStore } from '@/stores/session'
 import AssignmentDialog from '@/views/cleaning/AssignmentDialog.vue'
 import BookingDialog from '@/views/cleaning/BookingDialog.vue'
 import CalendarRow from '@/views/cleaning/CalendarRow.vue'
-import type { Assignment } from '@/views/cleaning/cleaning'
+import { canCopy, type Assignment } from '@/views/cleaning/cleaning'
 import DutiesDialog from '@/views/cleaning/DutiesDialog.vue'
+import DutyCheck from '@/views/cleaning/DutyCheck.vue'
 import EditAssignmentDialog from '@/views/cleaning/EditAssignmentDialog.vue'
 import RotationDialog from '@/views/cleaning/RotationDialog.vue'
 import SwapDialog from '@/views/cleaning/SwapDialog.vue'
@@ -70,19 +71,24 @@ const title = computed(() => {
 
 const data = useLoad(async () => {
   const path = { apartment_id: session.apartmentId! }
-  const range = { date_from: starts.value[0]!, date_to: addDays(starts.value.at(-1)!, 6) }
+  // With the week before the first one: its duties can be copied
+  const weeks = starts.value
+  const range = { date_from: addDays(weeks[0]!, -7), date_to: addDays(weeks.at(-1)!, 6) }
   const [slots, duties, tenancies, swaps] = await Promise.all([
     call(api.GET('/api/apartments/{apartment_id}/cleaning-slots/', { params: { path, query: range } })),
     call(api.GET('/api/apartments/{apartment_id}/cleaning-duties/', { params: { path } })),
     call(api.GET('/api/apartments/{apartment_id}/tenancies/', { params: { path } })),
     call(api.GET('/api/cleaning-swaps/', { params: { query: { apartment_id: session.apartmentId! } } })),
   ])
-  return { slots, duties, tenancies, swaps }
+  return { weeks, slots, duties, tenancies, swaps }
 })
 watch([() => session.apartmentId, starts, () => session.profileVersion], data.reload, { immediate: true })
 
-const slots = computed(() => data.data.value?.slots ?? [])
-const slotOf = (start: string) => slots.value.find((s) => s.week_start === start) ?? null
+const loaded = computed(() => data.data.value?.slots ?? [])
+const slots = computed(() => loaded.value.filter((s) => s.week_start >= starts.value[0]!))
+const slotOf = (start: string) => loaded.value.find((s) => s.week_start === start) ?? null
+/** Not while other weeks are loading: a week not loaded yet looks empty. */
+const copyable = (start: string) => data.data.value?.weeks === starts.value && canCopy(slotOf(addDays(start, -7)), slotOf(start))
 const pending = computed(() => (data.data.value?.swaps ?? []).filter((s) => s.status === 'PENDING'))
 const listed = computed(() =>
   slots.value.flatMap((s) => s.assignments).sort((a, b) => (a.assigned_date ?? a.week_start).localeCompare(b.assigned_date ?? b.week_start)),
@@ -138,10 +144,12 @@ function unbook() {
 async function act(request: () => Promise<unknown>) {
   try {
     await request()
-    await data.reload()
   } catch (error) {
     feedback.fail(error)
+    if (isOffline(error)) return
   }
+  // Also after a refusal: somebody else may have changed the calendar meanwhile
+  await data.reload()
 }
 
 async function setStatus(status: 'DONE' | 'PENDING') {
@@ -174,6 +182,17 @@ async function toggleSkip(start: string) {
       ? call(api.PATCH('/api/apartments/{apartment_id}/cleaning-slots/{slot_id}/', { params: { path: { apartment_id, slot_id: slot.id } }, body: { is_skipped: !slot.is_skipped } }))
       : call(api.POST('/api/apartments/{apartment_id}/cleaning-slots/', { params: { path: { apartment_id } }, body: { week_start: start, is_skipped: true } })),
   )
+}
+
+const copying = ref(false)
+async function copyWeek(week_start: string) {
+  if (copying.value) return
+  copying.value = true
+  await act(async () => {
+    await call(api.POST('/api/apartments/{apartment_id}/cleaning-slots/copy-week/', { params: { path: { apartment_id: session.apartmentId! } }, body: { week_start } }))
+    feedback.done(t('cleaning.weekCopied'))
+  })
+  copying.value = false
 }
 
 const dayNames = computed(() => weekdaysFrom(isLocale(locale.value) ? locale.value : 'pl', session.weekStartsOn))
@@ -288,9 +307,12 @@ function swapWhen(swap: Swap): string {
         :today="now"
         :month="mode === 'month' ? anchor.slice(0, 7) : undefined"
         :large="mode === 'week'"
+        :copyable="copyable(start)"
         @select="(a) => (selected = a)"
         @add="add"
         @skip="toggleSkip"
+        @copy="copyWeek"
+        @changed="data.reload"
       />
     </div>
 
@@ -298,8 +320,9 @@ function swapWhen(swap: Swap): string {
       <li v-if="!listed.length" class="p-6 text-center text-sm text-muted">
         {{ t('cleaning.empty') }}
       </li>
-      <li v-for="a in listed" :key="a.id">
-        <button type="button" class="flex w-full flex-wrap items-center gap-3 px-4 py-3 text-left hover:bg-canvas" @click="selected = a">
+      <li v-for="a in listed" :key="a.id" class="flex hover:bg-canvas">
+        <DutyCheck :duty="a" class="pl-4" @changed="data.reload" />
+        <button type="button" class="flex min-w-0 flex-1 cursor-pointer flex-wrap items-center gap-3 px-4 py-3 text-left" @click="selected = a">
           <span class="h-7 w-2 rounded-sm ring-1 ring-ink/20" aria-hidden="true" :style="{ backgroundColor: a.color_hex }" />
           <span class="num w-48 text-sm text-muted">{{ a.assigned_date ? day(a.assigned_date) : t('cleaning.week', { from: day(a.week_start), to: day(addDays(a.week_start, 6)) }) }}</span>
           <span class="font-semibold">{{ a.duty_name }}</span>

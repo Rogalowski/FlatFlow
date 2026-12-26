@@ -75,7 +75,7 @@ function open(id: number) {
         <li v-for="period in items" :key="period.id">
           <button
             type="button"
-            class="flex w-full flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 text-left hover:bg-canvas"
+            class="flex w-full cursor-pointer flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 text-left hover:bg-canvas"
             @click="open(period.id)"
           >
             <span class="min-w-24 font-medium">{{ period.label }}</span>

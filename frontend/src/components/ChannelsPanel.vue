@@ -7,6 +7,7 @@ import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { api, call, type Schemas } from '@/api/client'
+import PhoneInput from '@/components/PhoneInput.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiSkeleton from '@/components/ui/UiSkeleton.vue'
 import { useConfirm } from '@/lib/confirm'
@@ -49,7 +50,7 @@ watch(
 async function saveWhatsapp() {
   linking.value = true
   try {
-    data.data.value = await call(api.PUT('/api/notifications/whatsapp/', { body: { phone: whatsapp.phone.trim(), apikey: whatsapp.apikey.trim() } }))
+    data.data.value = await call(api.PUT('/api/notifications/whatsapp/', { body: { phone: whatsapp.phone, apikey: whatsapp.apikey.trim() } }))
     whatsapp.apikey = ''
     feedback.done(t('channels.whatsappSaved'))
   } catch (error) {
@@ -229,7 +230,7 @@ function disconnectTelegram() {
           <p class="text-xs text-muted sm:col-span-3">
             {{ t('channels.whatsappHint') }}
           </p>
-          <input v-model="whatsapp.phone" type="tel" required maxlength="30" :aria-label="t('auth.phone')" :placeholder="t('auth.phoneHint')" class="field">
+          <PhoneInput v-model="whatsapp.phone" required :aria-label="t('auth.phone')" />
           <input v-model="whatsapp.apikey" type="password" required maxlength="64" autocomplete="off" :aria-label="t('channels.whatsappKey')" :placeholder="t('channels.whatsappKey')" class="field">
           <UiButton type="submit" size="sm" :loading="linking">
             {{ t('common.save') }}

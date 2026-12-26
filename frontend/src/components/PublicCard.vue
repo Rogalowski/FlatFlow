@@ -48,7 +48,7 @@ const points = computed(() => [t('auth.point1'), t('auth.point2'), t('auth.point
       <div class="mx-auto my-auto w-full max-w-sm py-10">
         <slot />
       </div>
-      <nav class="mx-auto flex w-full max-w-sm flex-wrap gap-x-5 gap-y-2 text-sm text-muted">
+      <nav class="mx-auto flex w-full max-w-sm flex-wrap justify-center gap-x-5 gap-y-2 text-sm text-muted">
         <a :href="english ? '/en/' : '/'" class="hover:text-brand hover:underline">{{ t('auth.about') }}</a>
         <a :href="english ? '/en/privacy' : '/prywatnosc'" class="hover:text-brand hover:underline">{{ t('auth.privacy') }}</a>
         <RouterLink v-if="!isInstalledApp" :to="{ name: 'install' }" class="hover:text-brand hover:underline">

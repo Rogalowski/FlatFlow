@@ -10,6 +10,7 @@ import { useI18n } from 'vue-i18n'
 import { api, ApiFailure, call } from '@/api/client'
 import CoverArt from '@/components/CoverArt.vue'
 import KindFields from '@/components/KindFields.vue'
+import PhoneInput from '@/components/PhoneInput.vue'
 import { useFeedback } from '@/lib/feedback'
 import { useApartmentStore, type Apartment } from '@/stores/apartment'
 import { useSessionStore, type Kind, type Module } from '@/stores/session'
@@ -217,7 +218,7 @@ async function removeCover() {
       </label>
       <label class="flex flex-col gap-1.5 text-sm font-medium">
         {{ t('billing.blik') }}
-        <input v-model="form.blik_phone" maxlength="16" type="tel" class="field">
+        <PhoneInput v-model="form.blik_phone" />
       </label>
       <label class="flex flex-col gap-1.5 text-sm font-medium sm:col-span-2">
         {{ t('settings.titleTemplate') }}

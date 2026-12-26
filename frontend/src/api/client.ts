@@ -82,6 +82,11 @@ function failure(status: number, error: unknown): ApiFailure {
   return new ApiFailure(status, 'error', '')
 }
 
+/** No answer at all: nothing is known about the change, and a reload would fail as well. */
+export function isOffline(error: unknown): boolean {
+  return error instanceof ApiFailure && error.code === 'network'
+}
+
 /** The data of a successful answer, else an `ApiFailure` (`network` when there is no answer). */
 export async function call<T>(request: Promise<Answer<T>>): Promise<T> {
   let answer: Answer<T>

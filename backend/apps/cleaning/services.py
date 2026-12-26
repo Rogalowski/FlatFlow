@@ -371,6 +371,64 @@ def generate_rotation(
     return slots
 
 
+@transaction.atomic
+def copy_week(apartment: Apartment, week_start: date, actor: User) -> CleaningScheduleSlot:
+    """The duties of the week before, a week later and not done yet. Left out: a duty switched
+    off, one that this week already has (the same day or the whole week, whoever does it) and
+    people who do not live here that week; a duty with nobody left is not copied."""
+    apartment = _lock(apartment)
+    start = _week_start(apartment, week_start)
+    slot = _slot(apartment, start)
+    if slot.is_skipped:
+        raise ApiError(409, "slot_skipped", "Nobody cleans in this week")
+    week = timedelta(weeks=1)
+    taken = set(slot.assignments.values_list("duty_type_id", "assigned_date"))
+    living = {u.pk for u in week_residents(apartment, slot)}
+    before = (
+        Assignment.objects.filter(
+            schedule_slot__apartment=apartment,
+            schedule_slot__week_start=start - week,
+            duty_type__is_active=True,
+        )
+        .select_related("duty_type")
+        .prefetch_related("assigned_users")
+    )
+    copied: list[tuple[Assignment, list[User]]] = []
+    for duty in before:
+        day = duty.assigned_date + week if duty.assigned_date else None
+        people = [u for u in duty.assigned_users.all() if u.pk in living]
+        if not people or (duty.duty_type_id, day) in taken:
+            continue
+        copy = Assignment.objects.create(
+            schedule_slot=slot, duty_type=duty.duty_type, assigned_date=day, note=duty.note
+        )
+        copy.assigned_users.set(people)
+        copied.append((copy, people))
+    if not copied:
+        raise ApiError(409, "nothing_to_copy", "The week before has no duty to copy here")
+
+    def context(language: str) -> dict[str, str]:
+        lines = []
+        for copy, people in copied:
+            day = f" ({copy.assigned_date:%d.%m})" if copy.assigned_date else ""
+            who = ", ".join(person_name(u, language) for u in people)
+            lines.append(f"{copy.duty_type.name}{day}: {who}")
+        return {
+            "label": f"{slot.week_start:%d.%m}-{slot.week_end:%d.%m.%Y}",
+            "details": "\n".join(lines),
+        }
+
+    notify_members(
+        apartment,
+        actor,
+        "CLEANING_ROTATION",
+        context,
+        day=max(timezone.localdate(), start),
+        action_url=f"/apartments/{apartment.pk}/cleaning",
+    )
+    return slot
+
+
 # --- Status ------------------------------------------------------------------------------------
 
 

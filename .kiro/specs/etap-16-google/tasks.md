@@ -14,6 +14,8 @@
 - [x] 107. Przekierowanie z `www` (G14): `WithoutWwwMiddleware`
 - [x] 108. Zakaz pentestów i testów obciążeniowych na Mikrusie: `CLAUDE.md`, `.kiro/steering/mikrus.md`, plik dla
   agentów AI (G15), próba limitu i skan ZAP przestawione na lokalną kopię
+- [x] 109. Poprawki z użycia: `PhoneInput` (`+48` od razu, błąd przy polu), stopka na środku, kursor na liście mediów;
+  sprzątanie: „Duplikuj z poprzedniego” i odhaczanie w kalendarzu (H12, H13 w `etap-10`)
 - [ ] 101. [user] klucze Google są na serwerze; zostaje adres powrotu `https://mieszkownik.pl/auth/google` w Google
   Cloud, bo teraz Google odmawia (`redirect_uri_mismatch`; README, „Serwer”, krok 10)
 - [ ] 102. [user] `init_dev_env.py --example`, commit, deploy i próba na telefonie (Android, iPhone, też

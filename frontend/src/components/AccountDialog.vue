@@ -9,6 +9,7 @@ import ChannelsPanel from '@/components/ChannelsPanel.vue'
 import ContactPanel from '@/components/ContactPanel.vue'
 import DeleteAccountPanel from '@/components/DeleteAccountPanel.vue'
 import PersonBadge from '@/components/PersonBadge.vue'
+import PhoneInput from '@/components/PhoneInput.vue'
 import RolesPanel from '@/components/RolesPanel.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiDialog from '@/components/ui/UiDialog.vue'
@@ -87,7 +88,7 @@ async function save() {
       display_name: form.display_name.trim(),
       // only sent when typed in: an empty field stays as it is (older accounts, K9)
       ...(form.last_name.trim() ? { last_name: form.last_name.trim() } : {}),
-      ...(form.phone.trim() ? { phone: form.phone.trim() } : {}),
+      ...(form.phone ? { phone: form.phone } : {}),
       preferred_language: form.preferred_language,
       // only a new one: a colour outside the palette must not block saving the rest
       ...(form.color_hex !== session.me?.color_hex ? { color_hex: form.color_hex } : {}),
@@ -124,7 +125,7 @@ async function save() {
         </label>
         <label class="flex flex-col gap-1.5 text-sm font-medium">
           {{ t('auth.phone') }}
-          <input v-model="form.phone" type="tel" maxlength="30" autocomplete="tel" :placeholder="t('auth.phoneHint')" class="field">
+          <PhoneInput v-model="form.phone" autocomplete="tel" />
         </label>
         <p class="-mt-2 text-xs text-muted sm:col-span-2">
           {{ t('account.privateHint') }}

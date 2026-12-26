@@ -569,7 +569,7 @@ describe('a new resident', () => {
     await wrapper.find('form').trigger('submit')
     await settle()
     const body = requests.find((r) => r.path === '/api/apartments/1/tenancies/')?.body as Record<string, unknown>
-    expect(body).toMatchObject({ room_id: 2, display_name: 'Przemek', last_name: 'Nowak', phone: '+48 600 100 200', email: 'przemek@example.com' })
+    expect(body).toMatchObject({ room_id: 2, display_name: 'Przemek', last_name: 'Nowak', phone: '+48600100200', email: 'przemek@example.com' })
     expect(body).not.toHaveProperty('monthly_rent')
   })
 })

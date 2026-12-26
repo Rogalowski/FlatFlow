@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /** One week: the whole-week duties above the seven days with their own duties. `large`: the view of
  *  a single week, on a phone a list of its days. */
-import { Plus } from '@lucide/vue'
+import { Copy, Plus } from '@lucide/vue'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -12,8 +12,8 @@ import { useSessionStore } from '@/stores/session'
 import { weekDays, type Assignment, type Slot } from '@/views/cleaning/cleaning'
 import DutyChip from '@/views/cleaning/DutyChip.vue'
 
-const props = defineProps<{ start: string; week: Slot | null; today: string; month?: string; large?: boolean }>()
-const emit = defineEmits<{ select: [assignment: Assignment]; add: [start: string, date: string | null]; skip: [start: string] }>()
+const props = defineProps<{ start: string; week: Slot | null; today: string; month?: string; large?: boolean; copyable?: boolean }>()
+const emit = defineEmits<{ select: [assignment: Assignment]; add: [start: string, date: string | null]; skip: [start: string]; copy: [start: string]; changed: [] }>()
 
 const { t, locale } = useI18n()
 const session = useSessionStore()
@@ -40,6 +40,14 @@ function onDay(date: string): Assignment[] {
           {{ week?.is_skipped ? t('cleaning.unskip') : t('cleaning.skip') }}
         </button>
         <button
+          v-if="copyable"
+          type="button"
+          class="flex items-center gap-1 text-sm font-medium text-accent hover:underline"
+          @click="emit('copy', start)"
+        >
+          <Copy class="size-4" />{{ t('cleaning.copyWeek') }}
+        </button>
+        <button
           v-if="!week?.is_skipped"
           type="button"
           class="flex items-center gap-1 text-sm font-medium text-accent hover:underline"
@@ -58,7 +66,7 @@ function onDay(date: string): Assignment[] {
       </button>
     </div>
     <div v-if="whole.length" class="flex flex-wrap gap-2 px-3 pb-3">
-      <DutyChip v-for="a in whole" :key="a.id" :duty="a" @click="emit('select', a)" />
+      <DutyChip v-for="a in whole" :key="a.id" :duty="a" @select="emit('select', a)" @changed="emit('changed')" />
     </div>
     <div class="grid border-t border-line" :class="large ? 'grid-cols-1 sm:grid-cols-7' : 'grid-cols-7'">
       <div
@@ -87,7 +95,7 @@ function onDay(date: string): Assignment[] {
           </button>
         </span>
         <span class="flex min-w-0 flex-col items-stretch gap-1.5" :class="large ? 'flex-1 sm:flex-none' : ''">
-          <DutyChip v-for="a in onDay(date)" :key="a.id" :duty="a" :compact="!large" @click="emit('select', a)" />
+          <DutyChip v-for="a in onDay(date)" :key="a.id" :duty="a" :compact="!large" @select="emit('select', a)" @changed="emit('changed')" />
         </span>
       </div>
     </div>

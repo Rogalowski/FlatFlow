@@ -1287,6 +1287,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/apartments/{apartment_id}/cleaning-slots/copy-week/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Copy Week
+         * @description The duties of the week before, once more in this week.
+         */
+        post: operations["apps_cleaning_api_copy_week"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/apartments/{apartment_id}/cleaning-slots/{slot_id}/": {
         parameters: {
             query?: never;
@@ -3806,6 +3826,17 @@ export interface components {
             people_per_week?: number;
             /** User Ids */
             user_ids?: number[] | null;
+        };
+        /**
+         * CopyWeekIn
+         * @description ``week_start`` (as in ``SlotIn``): the week that gets the duties of the week before it.
+         */
+        CopyWeekIn: {
+            /**
+             * Week Start
+             * Format: date
+             */
+            week_start: string;
         };
         /** SlotPatch */
         SlotPatch: {
@@ -6469,6 +6500,32 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SlotOut"][];
+                };
+            };
+        };
+    };
+    apps_cleaning_api_copy_week: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                apartment_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CopyWeekIn"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SlotOut"];
                 };
             };
         };

@@ -99,11 +99,47 @@ describe('the calendar', () => {
     expect(ola).toEqual(['Ola', 'rgb(255, 255, 255)'])
   })
 
+  it('is ticked off in the calendar by the person of the duty, without a question', async () => {
+    const mine = { ...kitchen, users: [person(ME.id, ME.display_name)] }
+    const wrapper = await calendar([slot('2026-12-21', '2026-12-27', [mine, { ...kitchen, id: 6, duty_name: 'Łazienka', status: 'DONE' }])], false)
+    expect(wrapper.findAll('input[type="checkbox"]')).toHaveLength(1) // somebody else's: only a sign
+    expect(wrapper.find('[role="img"][aria-label="Wykonane"]').exists()).toBe(true)
+
+    const box = () => wrapper.get<HTMLInputElement>('input[aria-label="Kuchnia: Zrobione"]').element
+    answers.set('PATCH /api/cleaning-assignments/5/status/', {})
+    answers.set('GET /api/apartments/1/cleaning-slots/', [slot('2026-12-21', '2026-12-27', [{ ...mine, status: 'DONE' }])])
+    box().click()
+    await settle()
+    expect(requests.findLast((r) => r.method === 'PATCH')?.body).toEqual({ status: 'DONE' })
+    expect(wrapper.find('dialog[open]').exists()).toBe(false)
+    expect(box().checked).toBe(true)
+
+    // Refused: the box goes back to what is saved, and the calendar is loaded again
+    const loads = () => requests.filter((r) => r.path.includes('cleaning-slots')).length
+    let before = loads()
+    answers.delete('PATCH /api/cleaning-assignments/5/status/')
+    box().click()
+    expect(box().checked).toBe(false)
+    box().click() // still saving: one change at a time
+    expect(box().checked).toBe(false)
+    await settle()
+    expect(requests.filter((r) => r.method === 'PATCH').map((r) => r.body)).toEqual([{ status: 'DONE' }, { status: 'PENDING' }])
+    expect([box().checked, loads()]).toEqual([true, before + 1])
+
+    // No connection: the calendar stays on the screen
+    before = loads()
+    answers.set('PATCH /api/cleaning-assignments/5/status/', () => Promise.reject(new TypeError('Failed to fetch')))
+    box().click()
+    await settle()
+    expect([box().checked, loads()]).toEqual([true, before])
+  })
+
   it('starts the weeks on the chosen day, and changes it after a question', async () => {
     const wrapper = await calendar([slot('2026-12-19', '2026-12-25', [kitchen])], true, 5)
     expect(wrapper.text()).toContain('sobniepon')
     expect(wrapper.text()).toContain('19.12.2026 – 25.12.2026')
-    expect(requests.findLast((r) => r.path.includes('cleaning-slots'))?.path).toContain('date_from=2026-11-28')
+    // December from Saturday 28 November, and the week before it
+    expect(requests.findLast((r) => r.path.includes('cleaning-slots'))?.path).toContain('date_from=2026-11-21')
 
     const select = wrapper.get<HTMLSelectElement>('select')
     expect(select.element.selectedOptions[0]!.text).toBe('sobota')
@@ -122,6 +158,24 @@ describe('the calendar', () => {
     await settle()
     expect(requests.find((r) => r.method === 'PUT')?.body).toEqual({ week_starts_on: 6 })
     expect(wrapper.text()).toContain('nieponwt')
+  })
+
+  it('copies the week before where something of it is missing', async () => {
+    const wednesday = { ...kitchen, id: 7, assigned_date: '2026-12-16' }
+    const before = slot('2026-12-14', '2026-12-20', [{ ...kitchen, week_start: '2026-12-14' }, wednesday])
+    const copies = (wrapper: Awaited<ReturnType<typeof calendar>>) => wrapper.findAll('button').filter((b) => b.text() === 'Duplikuj z poprzedniego')
+
+    const wrapper = await calendar([before, slot('2026-12-21', '2026-12-27', [kitchen])])
+    expect(copies(wrapper)).toHaveLength(2) // Wednesday is missing on 21.12, everything on 28.12
+    answers.set('POST /api/apartments/1/cleaning-slots/copy-week/', {})
+    await copies(wrapper)[0]!.trigger('click')
+    await settle()
+    expect(requests.findLast((r) => r.method === 'POST')?.body).toEqual({ week_start: '2026-12-21' })
+
+    const whole = slot('2026-12-21', '2026-12-27', [kitchen, { ...wednesday, assigned_date: '2026-12-23' }])
+    const nobody = { ...slot('2026-12-28', '2027-01-03', []), is_skipped: true }
+    expect(copies(await calendar([before, whole, nobody]))).toHaveLength(0)
+    expect(copies(await calendar([before], false))).toHaveLength(0) // a resident only books
   })
 
   it('offers the first day of the week only to those who run the rota', async () => {

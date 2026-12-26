@@ -22,6 +22,7 @@ from apps.cleaning.schemas import (
     AssignmentOut,
     AssignmentPatch,
     BookingIn,
+    CopyWeekIn,
     DutyIn,
     DutyOut,
     DutyPatch,
@@ -118,6 +119,17 @@ def generate_rotation(
     return Status(
         201, list(services.weeks(apartment, None, None).filter(pk__in=[s.pk for s in slots]))
     )
+
+
+@router.post(APARTMENT + "/cleaning-slots/copy-week/", response={201: SlotOut})
+def copy_week(
+    request: HttpRequest, apartment_id: int, payload: CopyWeekIn
+) -> Status[CleaningScheduleSlot]:
+    """The duties of the week before, once more in this week."""
+    user = current_user(request)
+    apartment = require_manager(user, apartment_id, PART)
+    slot = services.copy_week(apartment, payload.week_start, user)
+    return Status(201, services.weeks(apartment, None, None).get(pk=slot.pk))
 
 
 @router.patch(APARTMENT + "/cleaning-slots/{slot_id}/", response=SlotOut)

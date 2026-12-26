@@ -4057,6 +4057,54 @@
         ]
       }
     },
+    "/api/apartments/{apartment_id}/cleaning-slots/copy-week/": {
+      "post": {
+        "operationId": "apps_cleaning_api_copy_week",
+        "summary": "Copy Week",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "apartment_id",
+            "schema": {
+              "title": "Apartment Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SlotOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "The duties of the week before, once more in this week.",
+        "tags": [
+          "cleaning"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CopyWeekIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "AccountAuth": []
+          }
+        ]
+      }
+    },
     "/api/apartments/{apartment_id}/cleaning-slots/{slot_id}/": {
       "patch": {
         "operationId": "apps_cleaning_api_update_slot",
@@ -11600,6 +11648,21 @@
           "duty_type_id"
         ],
         "title": "RotationIn",
+        "type": "object"
+      },
+      "CopyWeekIn": {
+        "description": "``week_start`` (as in ``SlotIn``): the week that gets the duties of the week before it.",
+        "properties": {
+          "week_start": {
+            "format": "date",
+            "title": "Week Start",
+            "type": "string"
+          }
+        },
+        "required": [
+          "week_start"
+        ],
+        "title": "CopyWeekIn",
         "type": "object"
       },
       "SlotPatch": {
